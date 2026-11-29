@@ -1,9 +1,9 @@
 import { createPortal } from 'react-dom'
-import { ChevronDown, LifeBuoy, Settings, UserRound } from 'lucide-react'
+import { ChevronDown, LifeBuoy, Settings } from 'lucide-react'
+import { guestAvatarUrl } from '../person-avatar'
 import { usePopover } from './use-popover'
 
 const links = [
-  { label: 'Profile', href: '/profile/', icon: UserRound },
   { label: 'Setting', href: '/settings/', icon: Settings },
   { label: 'Help & Support', href: '/privacy/#contact', icon: LifeBuoy },
 ]
@@ -23,7 +23,7 @@ export default function ProfileMenu() {
         aria-controls={style ? id : undefined}
         onClick={toggle}
       >
-        <img src="/placeholder-user.jpg" alt="" />
+        <img className="user-avatar" src={guestAvatarUrl} alt="" />
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {style &&
@@ -39,6 +39,16 @@ export default function ProfileMenu() {
             style={style}
           >
             <nav aria-label="Account navigation">
+              <a href="/profile/">
+                <img
+                  className="user-avatar"
+                  src={guestAvatarUrl}
+                  alt=""
+                  width={16}
+                  height={16}
+                />
+                Profile
+              </a>
               {links.map(({ label, href, icon: Icon }) => (
                 <a key={href} href={href}>
                   <Icon size={16} aria-hidden="true" />

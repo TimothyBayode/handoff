@@ -1,3 +1,4 @@
+import { guestAvatarUrl } from '../person-avatar'
 import { toggleTheme, useTheme } from '../theme'
 
 function AppearanceSetting() {
@@ -22,9 +23,18 @@ export default function AccountPage({ page }: { page: 'profile' | 'settings' }) 
       </a>
       <h1>{page === 'profile' ? 'Profile' : 'Setting'}</h1>
       {page === 'profile' ? (
-        <section>
-          <h2>Guest profile</h2>
-          <p>You&apos;re browsing Relay as a guest.</p>
+        <section className="guest-profile">
+          <img
+            className="user-avatar"
+            src={guestAvatarUrl}
+            alt=""
+            width={64}
+            height={64}
+          />
+          <div>
+            <h2>Guest profile</h2>
+            <p>You&apos;re browsing Relay as a guest.</p>
+          </div>
         </section>
       ) : (
         <AppearanceSetting />

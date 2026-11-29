@@ -12,9 +12,9 @@ export default function PrivacyPage() {
         <p>
           The marketplace displays sample agent listings in your browser. It
           does not include analytics, an account system, Pi authentication, Pi
-          payments, or document uploads. Saved agents and filters are kept in
-          memory for this visit only. Your hosting provider may retain ordinary
-          access logs such as IP addresses and request times.
+          payments, or document uploads. Likes, stars, saved agents, and filters
+          are kept in memory for this visit only. Your hosting provider may
+          retain ordinary access logs such as IP addresses and request times.
         </p>
       </section>
 

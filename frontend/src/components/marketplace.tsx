@@ -1,8 +1,17 @@
 import { Avatar, Style } from '@dicebear/core'
 import bottts from '@dicebear/styles/bottts.json' with { type: 'json' }
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 import {
   Activity,
+  Bookmark,
   BriefcaseBusiness,
   ChevronDown,
   ChevronUp,
@@ -20,6 +29,7 @@ import {
   TextAlignStart,
   X,
 } from 'lucide-react'
+import { personAvatarUrl } from '../person-avatar'
 import { toggleTheme, useTheme } from '../theme'
 import AgentSearch from './agent-search'
 import Notifications from './notifications'
@@ -32,23 +42,26 @@ type Agent = {
   description: string
   rating: string
   reviews: string
+  stats: { hires: number; likes: number; bookmarks: number }
   author: string
-  initials: string
+  authorId: string
+  authorAvatarUrl: string
   category: string
   pricing: 'Free' | 'Paid' | 'Premium'
   avatarUrl: string
   score: number
 }
 
-const agentListings: Omit<Agent, 'avatarUrl'>[] = [
+const agentListings: Omit<Agent, 'avatarUrl' | 'authorAvatarUrl'>[] = [
   {
     title: 'Buyer Persona Builder',
     description:
       "Most messaging fails because it's written for a generic buyer. This agent helps you define who you're really talking to.",
     rating: '4.39',
     reviews: '1.4K',
+    stats: { hires: 128, likes: 364, bookmarks: 92 },
     author: 'Shaalin Parekh',
-    initials: 'SP',
+    authorId: 'preview-person-01',
     category: 'Marketing',
     pricing: 'Premium',
     score: 94,
@@ -59,8 +72,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'This agent evaluates your HubSpot App Marketplace listing and helps you grow your reach.',
     rating: '4.32',
     reviews: '1.2K',
+    stats: { hires: 96, likes: 278, bookmarks: 81 },
     author: 'Hugh Durkin',
-    initials: 'HD',
+    authorId: 'preview-person-02',
     category: 'CRM',
     pricing: 'Premium',
     score: 91,
@@ -71,8 +85,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Generate domain ideas and provide data on which ones are available for your next big idea.',
     rating: '4.40',
     reviews: '2.4K',
+    stats: { hires: 213, likes: 486, bookmarks: 159 },
     author: 'Arlene McCoy',
-    initials: 'AM',
+    authorId: 'preview-person-03',
     category: 'Productivity',
     pricing: 'Paid',
     score: 89,
@@ -83,8 +98,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Walk into every meeting armed with your prospect’s own words and the context that matters.',
     rating: '4.30',
     reviews: '1.6K',
+    stats: { hires: 171, likes: 327, bookmarks: 103 },
     author: 'Cody Fisher',
-    initials: 'CF',
+    authorId: 'preview-person-04',
     category: 'Sales',
     pricing: 'Free',
     score: 86,
@@ -95,8 +111,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Creates engaging scripts for various types of video content, such as product demos and social clips.',
     rating: '4.39',
     reviews: '1.4K',
+    stats: { hires: 112, likes: 308, bookmarks: 97 },
     author: 'Darlene Robertson',
-    initials: 'DR',
+    authorId: 'preview-person-05',
     category: 'Writing & Content',
     pricing: 'Premium',
     score: 84,
@@ -107,8 +124,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'This agent summarizes the latest posts from a number of LinkedIn creators you follow.',
     rating: '4.39',
     reviews: '1.4K',
+    stats: { hires: 118, likes: 297, bookmarks: 106 },
     author: 'Brooklyn Simmons',
-    initials: 'BS',
+    authorId: 'preview-person-06',
     category: 'Marketing',
     pricing: 'Paid',
     score: 82,
@@ -119,8 +137,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'This agent helps you build your brand foundation by defining your voice and values.',
     rating: '4.39',
     reviews: '1.4K',
+    stats: { hires: 105, likes: 335, bookmarks: 114 },
     author: 'Eleanor Pena',
-    initials: 'EP',
+    authorId: 'preview-person-07',
     category: 'Marketing',
     pricing: 'Premium',
     score: 79,
@@ -131,8 +150,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Automatically generates funny, on-trend memes by picking the right format and caption.',
     rating: '4.39',
     reviews: '1.4K',
+    stats: { hires: 189, likes: 442, bookmarks: 76 },
     author: 'Leslie Alexander',
-    initials: 'LA',
+    authorId: 'preview-person-08',
     category: 'Other',
     pricing: 'Free',
     score: 77,
@@ -143,8 +163,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Keep every customer conversation thoughtful, timely, and focused on the next best step.',
     rating: '4.28',
     reviews: '986',
+    stats: { hires: 84, likes: 219, bookmarks: 69 },
     author: 'Marvin McKinney',
-    initials: 'MM',
+    authorId: 'preview-person-09',
     category: 'Customer Service',
     pricing: 'Free',
     score: 75,
@@ -155,8 +176,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Draft clear campaign concepts and polished copy for every channel in your launch.',
     rating: '4.36',
     reviews: '812',
+    stats: { hires: 72, likes: 185, bookmarks: 63 },
     author: 'Esther Howard',
-    initials: 'EH',
+    authorId: 'preview-person-10',
     category: 'Marketing',
     pricing: 'Paid',
     score: 72,
@@ -167,8 +189,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Turn long meetings into clean summaries, decisions, and action items your team can use.',
     rating: '4.31',
     reviews: '730',
+    stats: { hires: 64, likes: 163, bookmarks: 54 },
     author: 'Jenny Wilson',
-    initials: 'JW',
+    authorId: 'preview-person-11',
     category: 'Productivity',
     pricing: 'Free',
     score: 70,
@@ -179,8 +202,9 @@ const agentListings: Omit<Agent, 'avatarUrl'>[] = [
       'Improve your outreach with concise, personal emails built around your prospect’s needs.',
     rating: '4.26',
     reviews: '654',
+    stats: { hires: 53, likes: 149, bookmarks: 48 },
     author: 'Robert Fox',
-    initials: 'RF',
+    authorId: 'preview-person-12',
     category: 'Sales',
     pricing: 'Premium',
     score: 68,
@@ -198,6 +222,7 @@ const avatarBackgrounds = [
 ]
 const agents: Agent[] = agentListings.map((agent) => ({
   ...agent,
+  authorAvatarUrl: personAvatarUrl(agent.authorId),
   avatarUrl: new Avatar(avatarStyle, {
     // The catalogue uses agent titles as keys, including for saved agents.
     seed: agent.title,
@@ -336,28 +361,88 @@ function Header() {
   )
 }
 
+function DialogActionCount({
+  id,
+  value,
+  unit,
+}: {
+  id: string
+  value: number | string
+  unit: string
+}) {
+  return (
+    <span id={id} className="dialog-action-count">
+      {value}
+      <span className="sr-only"> {unit}</span>
+    </span>
+  )
+}
+
+function AgentBookmark({
+  title,
+  saved,
+  onSave,
+  bookmarkTotal,
+  showLabel,
+}: {
+  title: string
+  saved: boolean
+  onSave: () => void
+  bookmarkTotal?: number
+  showLabel?: boolean
+}) {
+  const countId = useId()
+  return (
+    <button
+      type="button"
+      className={saved ? 'save-button saved' : 'save-button'}
+      onClick={onSave}
+      aria-label={saved ? `Remove ${title} from saved agents` : `Save ${title}`}
+      aria-describedby={bookmarkTotal === undefined ? undefined : countId}
+      aria-pressed={saved}
+    >
+      <Bookmark size={20} fill={saved ? 'currentColor' : 'none'} />
+      {showLabel && <span>Save</span>}
+      {bookmarkTotal !== undefined && (
+        <DialogActionCount
+          id={countId}
+          value={bookmarkTotal + (saved ? 1 : 0)}
+          unit="bookmarks"
+        />
+      )}
+    </button>
+  )
+}
+
 function AgentCard({
   agent,
   saved,
+  listView,
   onSave,
   onOpen,
 }: {
   agent: Agent
   saved: boolean
+  listView: boolean
   onSave: () => void
   onOpen: () => void
 }) {
+  const emblem = (
+    <img
+      className="agent-emblem"
+      src={agent.avatarUrl}
+      alt=""
+      decoding="async"
+    />
+  )
+
   return (
     <article className="agent-card">
       <div className="card-banner">
         <span className="pricing-badge">{agent.pricing}</span>
+        {listView && emblem}
       </div>
-      <img
-        className="agent-emblem"
-        src={agent.avatarUrl}
-        alt=""
-        decoding="async"
-      />
+      {!listView && emblem}
       <div className="card-content">
         <h2 title={agent.title}>{agent.title}</h2>
         <p className="agent-description">{agent.description}</p>
@@ -368,10 +453,13 @@ function AgentCard({
           </span>
         </div>
         <div className="author">
-          <span className="avatar" aria-hidden="true">
-            {agent.initials}
-          </span>
-          <span>{agent.author}</span>
+          <img
+            className="avatar"
+            src={agent.authorAvatarUrl}
+            alt=""
+            decoding="async"
+          />
+          <strong>{agent.author}</strong>
         </div>
         <div className="card-actions">
           <button
@@ -382,32 +470,56 @@ function AgentCard({
             <Send size={15} fill="currentColor" />
             Go
           </button>
-          <button
-            className={`save-button ${saved ? 'saved' : ''}`}
-            onClick={onSave}
-            aria-label={
-              saved
-                ? `Remove ${agent.title} from saved agents`
-                : `Save ${agent.title}`
-            }
-            aria-pressed={saved}
-          >
-            <Heart size={20} fill={saved ? 'currentColor' : 'none'} />
-          </button>
+          <AgentBookmark
+            title={agent.title}
+            saved={saved}
+            onSave={onSave}
+            showLabel={listView}
+          />
         </div>
       </div>
     </article>
   )
 }
 
+function isDialogBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false
+
+  // The native backdrop and the dialog's padding both target the dialog.
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+  return (
+    event.clientX < left ||
+    event.clientX >= right ||
+    event.clientY < top ||
+    event.clientY >= bottom
+  )
+}
+
 function AgentDetails({
   agent,
+  saved,
+  liked,
+  starred,
+  onSave,
+  onLike,
+  onStar,
   onClose,
 }: {
   agent: Agent
+  saved: boolean
+  liked: boolean
+  starred: boolean
+  onSave: () => void
+  onLike: () => void
+  onStar: () => void
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
+  const countId = useId()
+  // Use the existing sample review count as the starting star total.
+  const stars = reviewCount(agent.reviews) + (starred ? 1 : 0)
+
   useEffect(() => {
     const node = dialog.current
     node?.showModal()
@@ -419,6 +531,14 @@ function AgentDetails({
       ref={dialog}
       className="agent-dialog"
       aria-labelledby="dialog-title"
+      onPointerDown={(event) => {
+        pressedBackdrop.current = isDialogBackdrop(event)
+      }}
+      onClick={(event) => {
+        const shouldClose = pressedBackdrop.current && isDialogBackdrop(event)
+        pressedBackdrop.current = false
+        if (shouldClose) event.currentTarget.close()
+      }}
       onClose={(event) => {
         // Ignore a stale close event from React Strict Mode's effect cleanup if
         // the dialog has already reopened for the active preview.
@@ -433,24 +553,77 @@ function AgentDetails({
         <X size={20} />
       </button>
       <img className="dialog-avatar" src={agent.avatarUrl} alt="" />
-      <span className="dialog-kicker">
-        {agent.pricing} agent · {agent.category}
-      </span>
       <h2 id="dialog-title">{agent.title}</h2>
       <p>{agent.description}</p>
       <div className="dialog-meta">
-        <span>
-          <Star size={16} fill="currentColor" /> {agent.rating} ({agent.reviews}{' '}
-          reviews)
-        </span>
-        <span>Built by {agent.author}</span>
+        Built by <strong>{agent.author}</strong>
       </div>
       <p className="dialog-preview-note">
-        Sample listing. Agent launches and Pi checkout are not connected yet.
+        Sample listing and statistics. Agent launches and Pi checkout are not
+        connected yet.
       </p>
-      <button className="dialog-launch" disabled>
-        <Send size={15} fill="currentColor" /> Launch coming soon
-      </button>
+      <div className="dialog-actions">
+        <button
+          type="button"
+          className="go-button dialog-launch"
+          aria-label="Hire"
+          aria-describedby={`${countId}-hires`}
+        >
+          <Send size={15} fill="currentColor" />
+          <span className="dialog-launch-label">
+            <span>Hire</span>
+            <DialogActionCount
+              id={`${countId}-hires`}
+              value={agent.stats.hires}
+              unit="hires"
+            />
+          </span>
+        </button>
+        <button
+          type="button"
+          className="save-button"
+          onClick={onLike}
+          aria-label="Like agent"
+          aria-pressed={liked}
+          aria-describedby={`${countId}-likes`}
+        >
+          <Heart
+            className="dialog-like-icon"
+            size={20}
+            fill={liked ? 'currentColor' : 'none'}
+          />
+          <DialogActionCount
+            id={`${countId}-likes`}
+            value={agent.stats.likes + (liked ? 1 : 0)}
+            unit="likes"
+          />
+        </button>
+        <button
+          type="button"
+          className="save-button"
+          onClick={onStar}
+          aria-label="Star agent"
+          aria-pressed={starred}
+          aria-describedby={`${countId}-stars`}
+        >
+          <Star
+            className="dialog-star-icon"
+            size={20}
+            fill={starred ? 'currentColor' : 'none'}
+          />
+          <DialogActionCount
+            id={`${countId}-stars`}
+            value={stars.toLocaleString('en-US')}
+            unit="stars"
+          />
+        </button>
+        <AgentBookmark
+          title={agent.title}
+          saved={saved}
+          onSave={onSave}
+          bookmarkTotal={agent.stats.bookmarks}
+        />
+      </div>
     </dialog>
   )
 }
@@ -458,21 +631,27 @@ function AgentDetails({
 const reviewCount = (value: string) =>
   parseFloat(value) * (value.endsWith('K') ? 1000 : 1)
 
+function toggleValue(values: string[], value: string) {
+  return values.includes(value)
+    ? values.filter((item) => item !== value)
+    : [...values, value]
+}
+
 export default function Marketplace() {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [sort, setSort] = useState<AgentSort>('Relevance')
   const [saved, setSaved] = useState<string[]>([])
+  const [liked, setLiked] = useState<string[]>([])
+  const [starred, setStarred] = useState<string[]>([])
   const [listView, setListView] = useState(false)
+  const [viewSliding, setViewSliding] = useState(false)
+  const viewTrack = useRef<HTMLDivElement>(null)
   const filters = usePopover({ dismissOnScroll: false })
   const [showSaved, setShowSaved] = useState(false)
   const [openedAgent, setOpenedAgent] = useState<Agent | null>(null)
   const toggle = (value: string) =>
-    setSelected((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    )
+    setSelected((current) => toggleValue(current, value))
   const visibleAgents = useMemo(() => {
     const term = query.trim().toLowerCase()
     const filtered = agents.filter((agent) => {
@@ -500,18 +679,56 @@ export default function Marketplace() {
       )
     return filtered
   }, [query, selected, sort, showSaved, saved])
-  const toggleSave = (title: string) =>
-    setSaved((current) =>
-      current.includes(title)
-        ? current.filter((item) => item !== title)
-        : [...current, title],
+
+  useLayoutEffect(() => {
+    if (!viewSliding) return
+
+    const animation = viewTrack.current?.getAnimations?.()[0]
+    if (!animation) {
+      setViewSliding(false)
+      return
+    }
+
+    let current = true
+    const finish = () => {
+      if (current) setViewSliding(false)
+    }
+    void animation.finished.then(finish, finish)
+    return () => {
+      current = false
+    }
+  }, [listView, viewSliding])
+
+  function switchView(nextListView: boolean) {
+    if (nextListView === listView) return
+    setViewSliding(
+      visibleAgents.length > 0 &&
+        'inert' in HTMLElement.prototype &&
+        window.matchMedia('(prefers-reduced-motion: no-preference)').matches,
     )
+    setListView(nextListView)
+  }
+
+  const toggleSave = (title: string) =>
+    setSaved((current) => toggleValue(current, title))
   const clearAll = () => {
     setQuery('')
     setSelected([])
     setShowSaved(false)
     setSort('Relevance')
   }
+  const agentView = listView ? 'list' : 'grid'
+  const renderAgentCards = (inListView: boolean) =>
+    visibleAgents.map((agent) => (
+      <AgentCard
+        key={agent.title}
+        agent={agent}
+        saved={saved.includes(agent.title)}
+        listView={inListView}
+        onSave={() => toggleSave(agent.title)}
+        onOpen={() => setOpenedAgent(agent)}
+      />
+    ))
 
   return (
     <div className="app-shell" id="top">
@@ -690,35 +907,59 @@ export default function Marketplace() {
               </div>
               <div className="result-controls">
                 <SortMenu value={sort} onChange={setSort} />
-                <button
-                  className={`view-button ${!listView ? 'view-active' : ''}`}
-                  aria-label="Grid view"
-                  aria-pressed={!listView}
-                  onClick={() => setListView(false)}
+                <div
+                  className="view-toggle"
+                  data-view={agentView}
+                  role="group"
+                  aria-label="Agent view"
                 >
-                  <LayoutGrid size={21} aria-hidden="true" />
-                </button>
-                <button
-                  className={`view-button ${listView ? 'view-active' : ''}`}
-                  aria-label="List view"
-                  aria-pressed={listView}
-                  onClick={() => setListView(true)}
-                >
-                  <TextAlignStart size={21} aria-hidden="true" />
-                </button>
+                  <button
+                    className="view-button"
+                    aria-label="Grid view"
+                    aria-pressed={!listView}
+                    onClick={() => switchView(false)}
+                  >
+                    <LayoutGrid size={21} aria-hidden="true" />
+                  </button>
+                  <button
+                    className="view-button"
+                    aria-label="List view"
+                    aria-pressed={listView}
+                    onClick={() => switchView(true)}
+                  >
+                    <TextAlignStart size={21} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
             {visibleAgents.length ? (
-              <div className={`agent-grid ${listView ? 'list-view' : ''}`}>
-                {visibleAgents.map((agent) => (
-                  <AgentCard
-                    key={agent.title}
-                    agent={agent}
-                    saved={saved.includes(agent.title)}
-                    onSave={() => toggleSave(agent.title)}
-                    onOpen={() => setOpenedAgent(agent)}
-                  />
-                ))}
+              <div
+                className="agent-view-viewport"
+                data-sliding={viewSliding || undefined}
+              >
+                <div
+                  className="agent-view-track"
+                  data-view={agentView}
+                  ref={viewTrack}
+                >
+                  {['grid', 'list'].map((view) => {
+                    const active = view === agentView
+                    return (
+                      <div
+                        key={view}
+                        className="agent-view-pane"
+                        inert={!active}
+                        aria-hidden={active ? undefined : true}
+                      >
+                        {(active || viewSliding) && (
+                          <div className={view === 'list' ? 'agent-grid list-view' : 'agent-grid'}>
+                            {renderAgentCards(view === 'list')}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             ) : (
               <div className="empty-state">
@@ -731,16 +972,19 @@ export default function Marketplace() {
           </section>{' '}
         </section>
       </main>
-      <footer className="preview-footer">
-        <p>
-          Design preview · Sample listings. Pi login, checkout, publishing and
-          agent launches are not connected yet.
-        </p>
-        <a href="/privacy/">Privacy &amp; limits</a>
-      </footer>
       {openedAgent && (
         <AgentDetails
           agent={openedAgent}
+          saved={saved.includes(openedAgent.title)}
+          liked={liked.includes(openedAgent.title)}
+          starred={starred.includes(openedAgent.title)}
+          onSave={() => toggleSave(openedAgent.title)}
+          onLike={() =>
+            setLiked((current) => toggleValue(current, openedAgent.title))
+          }
+          onStar={() =>
+            setStarred((current) => toggleValue(current, openedAgent.title))
+          }
           onClose={() => setOpenedAgent(null)}
         />
       )}

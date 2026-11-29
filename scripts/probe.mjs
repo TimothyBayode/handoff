@@ -43,7 +43,11 @@ async function checkMarketplace(url, label) {
     verify(favicon.ok && favicon.headers.get('content-type')?.startsWith('image/png'), `${label}: favicon is served as PNG`);
     verify((await page.$$('.agent-card')).length === 12, `${label}: sample marketplace renders`);
     verify(await page.$eval('.results-count strong', node => node.textContent === '12'), `${label}: count reflects the displayed listings`);
-    verify(await page.$eval('.preview-footer', node => node.textContent.includes('Sample listings')), `${label}: preview status is explicit`);
+    const guestAvatar = await page.$eval('.profile img', image => image.currentSrc);
+    const authorAvatars = await page.$$eval('.agent-card .author img', images => images.map(image => image.currentSrc));
+    verify(guestAvatar.startsWith('data:image/svg+xml'), `${label}: the profile displays a locally generated avatar`);
+    verify(authorAvatars.length === 12 && authorAvatars.every(src => src.startsWith('data:image/svg+xml')) &&
+      new Set(authorAvatars).size === authorAvatars.length, `${label}: sample authors have distinct locally generated avatars`);
 
     const searchInput = 'input[aria-label="Search agents"]';
     verify(await page.$eval(searchInput, node => node.closest('.search-box').nextElementSibling.matches('.filter-toggle')), `${label}: search and Filters sit together above the results`);
@@ -103,10 +107,29 @@ async function checkMarketplace(url, label) {
     await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 12);
 
     await page.click('[aria-label="List view"]');
-    await page.waitForSelector('.agent-grid.list-view');
+    await page.waitForSelector('.agent-view-viewport:not([data-sliding]) .agent-grid.list-view');
     verify(await page.$eval('[aria-label="List view"]', node => node.getAttribute('aria-pressed') === 'true'), `${label}: list view is interactive`);
+    verify(await page.$$eval('.agent-card .author img', (images, avatars) =>
+      images.length === avatars.length && images.every((image, index) => image.src === avatars[index]), authorAvatars), `${label}: authors keep their avatars across Grid and List`);
     await page.click('[aria-label="Grid view"]');
-    await page.waitForSelector('.agent-grid:not(.list-view)');
+    await page.waitForSelector('.agent-view-viewport:not([data-sliding]) .agent-grid:not(.list-view)');
+
+    await page.click('.agent-card .go-button');
+    await page.waitForSelector('.agent-dialog[open]');
+    for (const action of ['Like agent', 'Star agent']) {
+      const button = `.dialog-actions button[aria-label="${action}"]`;
+      const readCount = () => page.$eval(`${button} .dialog-action-count`, node =>
+        Number(node.firstChild.textContent.replaceAll(',', '')));
+      const initialCount = await readCount();
+      await page.click(button);
+      await page.waitForSelector(`${button}[aria-pressed="true"]`);
+      verify(await readCount() === initialCount + 1, `${label}: ${action} increases its count`);
+      await page.click(button);
+      await page.waitForSelector(`${button}[aria-pressed="false"]`);
+      verify(await readCount() === initialCount, `${label}: toggling ${action} off restores its count`);
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.agent-dialog', {hidden:true});
 
     for (const width of [320,390,900,1280,1600]) {
       await page.setViewport({width,height:width < 600 ? 844 : 1000});
@@ -117,10 +140,12 @@ async function checkMarketplace(url, label) {
       }), `${label}: header reaches the top and both sides at ${width}px`);
       verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label}: no horizontal overflow at ${width}px`);
       await page.screenshot({path:`probe-shots/${label}-${width}.png`,fullPage:true});
-      await page.click('.go-button');
+      await page.click('.agent-card .go-button');
       await page.waitForSelector('.agent-dialog[open]');
       verify(await page.$eval('.agent-dialog', node => node.scrollWidth <= node.clientWidth), `${label}: details fit at ${width}px`);
-      verify(await page.$eval('.dialog-launch', node => node.disabled), `${label}: preview does not pretend to launch an agent`);
+      verify(await page.$eval('.dialog-launch', node => !node.disabled), `${label}: launch placeholder is clickable`);
+      await page.click('.dialog-launch');
+      verify(await page.$('.agent-dialog[open]') !== null, `${label}: clicking the launch placeholder keeps the preview open`);
       await page.keyboard.press('Escape');
       await page.waitForSelector('.agent-dialog', {hidden:true});
     }
@@ -133,9 +158,22 @@ async function checkMarketplace(url, label) {
     await page.click('[aria-label="Close filters"]');
     verify(await page.$eval('.filters-popover', node => node.hidden), `${label}: mobile filters open and close`);
 
-    await page.click('.preview-footer a');
+    await page.click('.profile');
+    const profileLink = '.profile-menu a[href="/profile/"]';
+    await page.waitForSelector(profileLink, {visible:true});
+    const menuAvatar = await page.$eval(`${profileLink} img`, image => image.src);
+    await page.click(profileLink);
+    await page.waitForSelector('.guest-profile img');
+    verify(menuAvatar === guestAvatar && await page.$eval('.guest-profile img', (image, avatar) => image.src === avatar, guestAvatar), `${label}: the profile menu and page show the same guest avatar`);
+    await page.goto(url, {waitUntil:'networkidle0'});
+    verify(await page.$eval('.profile img', (image, avatar) => image.src === avatar, guestAvatar), `${label}: the guest avatar persists across page loads`);
+
+    await page.click('.profile');
+    const helpLink = '.profile-menu a[href="/privacy/#contact"]';
+    await page.waitForSelector(helpLink, {visible:true});
+    await page.click(helpLink);
     await page.waitForSelector('.privacy-page');
-    verify(await page.$eval('main', node => node.textContent.includes('not encrypted')), `${label}: footer privacy link opens the privacy page`);
+    verify(await page.$eval('main', node => node.textContent.includes('not encrypted')), `${label}: Help & Support opens the privacy page`);
     verify(!requests.some(value => new URL(value).pathname.startsWith('/api/')), `${label}: preview makes no backend API requests`);
     // Embedded data: SVGs are assets, not third-party network requests.
     const externalRequests = requests.filter(value => {

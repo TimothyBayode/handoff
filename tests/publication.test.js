@@ -48,8 +48,7 @@ test('frontend uses Vite, React, TypeScript, and Tailwind without a global reset
   assert.doesNotMatch(html, /Analytics|@vercel\/analytics/);
   const marketplace = await readFile(new URL('../frontend/src/components/marketplace.tsx', import.meta.url), 'utf8');
   const profileMenu = await readFile(new URL('../frontend/src/components/profile-menu.tsx', import.meta.url), 'utf8');
-  assert.match(profileMenu, /\/placeholder-user\.jpg/);
-  assert.doesNotMatch(profileMenu, /https?:\/\//);
+  assert.doesNotMatch(profileMenu, /https?:\/\/|\/placeholder-user\.jpg/);
   assert.doesNotMatch(marketplace, /https?:\/\//);
 });
 

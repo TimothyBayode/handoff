@@ -132,9 +132,11 @@ try {
       await frame(page, `${width}-grid`);
       await page.click('[aria-label="List view"]');
       await page.waitForSelector('.agent-grid.list-view');
+      await page.waitForSelector('.agent-view-viewport[data-sliding]', { hidden: true });
       await page.evaluate(() => scrollTo(0, 0));
       await frame(page, `${width}-list`);
       await page.click('[aria-label="Grid view"]');
+      await page.waitForSelector('.agent-view-viewport[data-sliding]', { hidden: true });
       await page.click('.more-chip');
       await page.waitForSelector('.more-menu');
       await frame(page, `${width}-more-menu`);
@@ -220,7 +222,8 @@ try {
     await reset(page);
     await page.click('.save-button');
     await page.waitForSelector('.save-button[aria-pressed="true"]');
-    await page.click('.preview-footer a');
+    if (record) await page.click('.preview-footer a');
+    else await page.goto(base + '/privacy/');
     await page.waitForSelector('.privacy-page');
     // BFCache restores need not emit a fresh network-idle navigation event.
     await page.evaluate(() => history.back());

@@ -6,7 +6,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react'
-import { Command, Search } from 'lucide-react'
+import { Command, Search, X } from 'lucide-react'
 import { usePopoverBackdrop } from './use-popover'
 
 export default function AgentSearch({
@@ -80,21 +80,30 @@ export default function AgentSearch({
     }
   }, [activeId])
 
-  function selectSuggestion(title: string) {
-    onQueryChange(title)
+  function closeAndFocusInput() {
     input.current?.focus({ preventScroll: true })
     close()
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function selectSuggestion(title: string) {
+    onQueryChange(title)
+    closeAndFocusInput()
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) {
       return
     }
 
     if (open && event.key === 'Escape') {
       event.preventDefault()
-      close()
-    } else if (open && event.key === 'Enter') {
+      closeAndFocusInput()
+      return
+    }
+
+    if (event.target !== input.current) return
+
+    if (open && event.key === 'Enter') {
       event.preventDefault()
       if (activeSuggestion) selectSuggestion(activeSuggestion.title)
       else close()
@@ -117,38 +126,50 @@ export default function AgentSearch({
       ref={box}
       className="search-box"
       data-open={open || undefined}
+      onKeyDown={handleKeyDown}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) close()
       }}
     >
       <div className="search-surface">
-        <label className="search-field">
-          <Search size={22} aria-hidden="true" />
-          <input
-            ref={input}
-            role="combobox"
-            aria-label="Search agents"
-            aria-autocomplete="list"
-            aria-keyshortcuts="Meta+K Control+K"
-            aria-expanded={open}
-            aria-controls={open ? listId : undefined}
-            aria-activedescendant={activeId}
-            autoComplete="off"
-            placeholder="Search agents, use cases, categories"
-            value={query}
-            onFocus={() => setOpen(true)}
-            onClick={() => setOpen(true)}
-            onKeyDown={handleKeyDown}
-            onChange={(event) => {
-              onQueryChange(event.target.value)
-              setActiveIndex(-1)
-              setOpen(true)
-            }}
-          />
-          <span className="shortcut" aria-hidden="true">
-            <Command size={13} /> K
-          </span>
-        </label>
+        <div className="search-field">
+          <label className="search-entry">
+            <Search size={22} aria-hidden="true" />
+            <input
+              ref={input}
+              role="combobox"
+              aria-label="Search agents"
+              aria-autocomplete="list"
+              aria-keyshortcuts="Meta+K Control+K"
+              aria-expanded={open}
+              aria-controls={open ? listId : undefined}
+              aria-activedescendant={activeId}
+              autoComplete="off"
+              placeholder="Search agents, use cases, categories"
+              value={query}
+              onFocus={() => setOpen(true)}
+              onClick={() => setOpen(true)}
+              onChange={(event) => {
+                onQueryChange(event.target.value)
+                setActiveIndex(-1)
+                setOpen(true)
+              }}
+            />
+            <span className="shortcut" aria-hidden="true">
+              <Command size={13} /> K
+            </span>
+          </label>
+          {open && (
+            <button
+              type="button"
+              className="icon-button popover-close"
+              aria-label="Close search suggestions"
+              onClick={closeAndFocusInput}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {open && (
           <div className="search-suggestions">
             <div className="search-suggestion-content">

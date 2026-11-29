@@ -52,7 +52,7 @@ const sampleNotifications = [
 ]
 
 export default function Notifications() {
-  const { id, trigger, panel, open, style, toggle } = usePopover({ animate: true })
+  const { id, trigger, panel, open, style, toggle, close } = usePopover({ animate: true })
   const [allRead, setAllRead] = useState(false)
   const unreadCount = allRead ? 0 : sampleNotifications.length
 
@@ -96,17 +96,27 @@ export default function Notifications() {
                   {allRead ? 'All read' : `${unreadCount} unread`}
                 </p>
               </div>
-              <button
-                type="button"
-                className="notification-read"
-                disabled={allRead}
-                onClick={() => {
-                  panel.current?.focus({ preventScroll: true })
-                  setAllRead(true)
-                }}
-              >
-                Mark all as read
-              </button>
+              <div className="notification-actions">
+                <button
+                  type="button"
+                  className="notification-read"
+                  disabled={allRead}
+                  onClick={() => {
+                    panel.current?.focus({ preventScroll: true })
+                    setAllRead(true)
+                  }}
+                >
+                  Mark all as read
+                </button>
+                <button
+                  type="button"
+                  className="icon-button popover-close"
+                  aria-label="Close notification panel"
+                  onClick={close}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
             <ul
               className="notification-list"

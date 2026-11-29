@@ -2,6 +2,10 @@ Agent avatars are generated with DiceBear Core using the Bottts style, a remix
 of Bottts by Pablo Stanley (https://bottts.com/), free for personal and
 commercial use. Relay applies its own background palette.
 
+Author and user avatars use the Cameo style by DiceBear
+(https://www.dicebear.com/styles/cameo/), released under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
 DiceBear Core — MIT License
 
 Copyright (c) 2026 Florian Körner
