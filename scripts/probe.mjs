@@ -151,6 +151,31 @@ async function checkMarketplace(url, label) {
     }
 
     await page.setViewport({width:390,height:844});
+    await page.goto(url, {waitUntil:'networkidle0'});
+    verify(await page.$eval('.main-nav', node => {
+      const style = getComputedStyle(node);
+      const bounds = node.getBoundingClientRect();
+      return style.position === 'fixed' && bounds.bottom <= innerHeight && bounds.bottom > innerHeight - 100 &&
+        [...node.querySelectorAll('button')].every(button => button.hasAttribute('aria-label') &&
+          getComputedStyle(button.querySelector('.nav-label')).display === 'none');
+    }), `${label}: mobile navigation floats at the bottom and shows icons only`);
+    await page.evaluate(async () => {
+      scrollTo(0, 80);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    verify(await page.$eval('.main-nav', node => scrollY > 0 && !node.hasAttribute('data-scroll-hidden') &&
+      getComputedStyle(node).opacity === '1'), `${label}: mobile navigation stays visible if the page restores its scroll position`);
+    await page.click('.main-nav button[aria-label="Activity"]');
+    await page.waitForSelector('.main-nav button[aria-label="Activity"][aria-pressed="true"]');
+    await page.mouse.move(195, 450);
+    await page.mouse.wheel({deltaY:240});
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.main-nav')).visibility === 'hidden');
+    verify(await page.$eval('.main-nav', node => getComputedStyle(node).opacity === '0'), `${label}: mobile navigation fades out when scrolling down`);
+    await page.mouse.wheel({deltaY:-60});
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.main-nav')).opacity === '1');
+    verify(await page.evaluate(() => scrollY > 0), `${label}: mobile navigation returns on upward scroll before reaching the top`);
+    await page.evaluate(() => scrollTo(0, 0));
+
     await page.click('[aria-label="Show filters"]');
     await page.waitForSelector('.filters-popover:not([hidden])', {visible:true});
     await page.click('.filter-option input[aria-label="Marketing"]');
