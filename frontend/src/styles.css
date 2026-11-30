@@ -42,6 +42,11 @@
 }
 html {
   --header-height: 64px;
+  --catalogue-section-size: 20px;
+  --catalogue-card-title-size: 17px;
+  --catalogue-control-size: 14px;
+  --catalogue-body-size: 13px;
+  --catalogue-body-leading: 1.55;
   min-width: 320px;
   background: var(--background);
   scroll-padding-top: var(--header-height);
@@ -59,13 +64,16 @@ body {
     .notification-panel-heading, .notification-read, .notification-item, .popover-close,
     .filter-top, .filter-actions, .filter-actions button, .filter-section, .filter-count, .filter-option,
     .filter-option input, .filter-heading svg, .clear-button, .search-surface,
-    .search-field input, .search-suggestion-list button, .shortcut, .filter-toggle,
+    .search-field input, .search-suggestion-list button, .shortcut, .search-row > .icon-button,
     .results-panel, .results-count, .results-count strong, .clear-saved, .sort-label,
     .sort-value, .sort-menu button, .view-button, .agent-card, .pricing-badge, .agent-emblem,
     .agent-description, .rating, .go-button, .save-button,
     .empty-state, .empty-state strong, .empty-state button, .agent-dialog,
     .dialog-close, .dialog-avatar, .agent-dialog p, .dialog-meta,
-    .privacy-page, .privacy-page p, .privacy-page a
+    .privacy-page, .privacy-page p, .privacy-page a,
+    .hires-panel, .hires-menu-button, .hires-dialog,
+    .hire-button, .hire-summary-card, .hire-live-card, .hire-detail-card, .hire-mobile-card,
+    .hire-filters button, .hire-prompt, .hire-table, .hire-table th, .hire-export-options button
   ),
   :root.theme-changing .search-field input::placeholder,
   :root.theme-changing .card-banner::after {
@@ -129,6 +137,7 @@ button {
   padding: 9px 14px;
   border-radius: 20px;
   white-space: nowrap;
+  text-decoration: none;
   font-size: 14px;
   cursor: pointer;
 }
@@ -563,7 +572,7 @@ select:focus-visible {
   background: var(--card);
 }
 .search-surface,
-.filter-toggle {
+.search-row > .icon-button {
   box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
 }
 .search-box[data-open] .search-surface {
@@ -595,7 +604,7 @@ select:focus-visible {
   flex: 1;
   color: var(--foreground);
   background: transparent;
-  font-size: 14px;
+  font-size: var(--catalogue-control-size);
 }
 .search-field input::placeholder {
   color: var(--muted-foreground);
@@ -669,7 +678,7 @@ select:focus-visible {
   border-radius: 12px;
   font-size: 12px;
 }
-.filter-toggle {
+.search-row > .icon-button {
   flex: none;
   border-radius: 16px;
   width: 52px;
@@ -697,7 +706,7 @@ select:focus-visible {
 }
 .results-count strong {
   color: var(--foreground);
-  font-size: 20px;
+  font-size: var(--catalogue-section-size);
   font-weight: 600;
 }
 .clear-saved {
@@ -902,7 +911,7 @@ select:focus-visible {
 }
 .card-content h2 {
   margin: 0 0 7px;
-  font-size: 17px;
+  font-size: var(--catalogue-card-title-size);
   line-height: 1.25;
   font-weight: 600;
   white-space: nowrap;
@@ -912,8 +921,8 @@ select:focus-visible {
 }
 .agent-description {
   color: var(--muted-foreground);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: var(--catalogue-body-size);
+  line-height: var(--catalogue-body-leading);
   height: 40px;
   margin: 0 0 12px;
   overflow: hidden;
@@ -1315,6 +1324,11 @@ select:focus-visible {
 @media (max-width: 640px) {
   html {
     --header-height: 52px;
+    --catalogue-section-size: 17px;
+    --catalogue-card-title-size: 13px;
+    --catalogue-control-size: 12px;
+    --catalogue-body-size: 11px;
+    --catalogue-body-leading: 1.45;
   }
   .app-shell {
     --mobile-nav-height: 58px;
@@ -1445,16 +1459,13 @@ select:focus-visible {
   .search-field {
     padding: 0 12px;
   }
-  .search-field input {
-    font-size: 12px;
-  }
   .search-entry > svg {
     width: 18px;
   }
   .shortcut {
     display: none;
   }
-  .filter-toggle {
+  .search-row > .icon-button {
     width: 46px;
     height: 46px;
     border-radius: 14px;
@@ -1472,9 +1483,6 @@ select:focus-visible {
   .results-count {
     font-size: 14px;
     align-items: center;
-  }
-  .results-count strong {
-    font-size: 17px;
   }
   .sort-label {
     font-size: 0;
@@ -1525,13 +1533,10 @@ select:focus-visible {
     padding: 24px 6px 0;
   }
   .card-content h2 {
-    font-size: 13px;
     margin-bottom: 6px;
   }
   .agent-description {
-    font-size: 11px;
     height: 35px;
-    line-height: 1.45;
     margin-bottom: 8px;
   }
   .rating {

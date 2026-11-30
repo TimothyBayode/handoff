@@ -17,7 +17,7 @@ export function frontendPolicy(scriptHashes = [], frameAncestors = ["'none'"]) {
   return `default-src 'self'; script-src ${scripts}; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors ${frameAncestors.join(' ')}`;
 }
 
-export function deploymentConfig(scriptHashes = []) {
+export function deploymentConfig(scriptHashes = [], previewPaths = []) {
   return {
     version: 3,
     routes: [
@@ -38,6 +38,7 @@ export function deploymentConfig(scriptHashes = []) {
       { src: '/profile/$', dest: '/profile/index.html' },
       { src: '/settings$', status: 308, headers: { Location: '/settings/' } },
       { src: '/settings/$', dest: '/settings/index.html' },
+      ...previewPaths.map(path => ({ src: `^${path.slice(0, -1)}/?$`, dest: `${path}index.html` })),
       { handle: 'filesystem' },
       { src: '/.*', status: 404, dest: '/404.html' }
     ],

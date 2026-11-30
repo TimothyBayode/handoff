@@ -209,8 +209,48 @@ async function checkMarketplace(url, label) {
   } finally { await context.close(); }
 }
 
+async function checkHires(url, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.setViewport({width:1280,height:950});
+    await page.goto(url, {waitUntil:'networkidle0'});
+    await Promise.all([
+      page.waitForNavigation({waitUntil:'networkidle0'}),
+      page.click('.main-nav a[aria-label="My Hires"]'),
+    ]);
+    verify(await page.title() === 'My Hires — Relay' &&
+      await page.$('.hire-preview-label') && (await page.$$('.hire-live-card')).length === 5,
+    `${label}: My Hires opens the labeled preview with live sample jobs`);
+    await page.$$eval('.hire-filters button', buttons => buttons.find(button => button.textContent === 'Active').click());
+    await page.waitForFunction(() => document.querySelectorAll('.hire-table tbody tr').length === 1);
+    verify(await page.$('.hire-table [data-status="running"]') &&
+      await page.$eval('.hire-summary-card > strong', node => node.textContent === '10'),
+    `${label}: Active filters to Running without changing totals`);
+    await page.type('[aria-label="Search hires"]', 'no matching hire');
+    await page.waitForSelector('.hire-empty');
+    await page.$$eval('.hire-ask > .hire-prompts button', buttons =>
+      buttons.find(button => button.textContent === 'Show failed hires').click());
+    await page.waitForSelector('.hire-table [data-status="failed"]');
+    verify(await page.$eval('[aria-label="Search hires"]', input => input.value === ''),
+      `${label}: Ask Relay status shortcuts clear the search`);
+    await page.setViewport({width:390,height:844});
+    await page.waitForSelector('.hire-mobile-card', {visible:true});
+    await Promise.all([
+      page.waitForNavigation({waitUntil:'networkidle0'}),
+      page.click('.hire-mobile-card'),
+    ]);
+    verify(new URL(page.url()).pathname === '/hires/outreach-review/' &&
+      await page.$eval('.hire-detail-heading h1', node => node.textContent === 'Review the outbound email sequence'),
+    `${label}: the mobile hire card opens its pre-rendered detail page`);
+  } finally { await context.close(); }
+}
+
 try {
   await checkMarketplace(base, 'local');
+  await checkHires(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
 
   const staticApp = express();
@@ -223,6 +263,7 @@ try {
     const previewBase = process.env.RELAY_PREVIEW_URL || `http://127.0.0.1:${staticServer.address().port}`;
     if (process.env.RELAY_PREVIEW_URL) assert.equal(new URL(previewBase).protocol,'https:');
     await checkMarketplace(previewBase, 'catalogue');
+    await checkHires(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/relay.db','/server/store.js','/frontend/app/page.tsx','/.env','/.relay-csp.json']) {
       const response = await fetch(previewBase + path);
       verify(response.status === 404, `public preview refuses ${path}`);

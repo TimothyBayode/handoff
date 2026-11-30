@@ -1,5 +1,3 @@
-import { Avatar, Style } from '@dicebear/core'
-import bottts from '@dicebear/styles/bottts.json' with { type: 'json' }
 import {
   useEffect,
   useId,
@@ -11,30 +9,23 @@ import {
   type MouseEvent,
 } from 'react'
 import {
-  Activity,
   Bookmark,
-  BotMessageSquare,
-  BriefcaseBusiness,
   ChevronDown,
   ChevronUp,
-  Compass,
   Funnel,
   Heart,
   LayoutGrid,
-  Moon,
-  ReceiptText,
   Search,
   Send,
   Star,
-  Sun,
   TextAlignStart,
   X,
 } from 'lucide-react'
+import { agentAvatarUrl } from '../agent-avatar'
 import { personAvatarUrl } from '../person-avatar'
-import { toggleTheme, useTheme } from '../theme'
+import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
 import AgentSearch from './agent-search'
-import Notifications from './notifications'
-import ProfileMenu from './profile-menu'
+import SiteHeader from './site-header'
 import SortMenu, { type AgentSort } from './sort-menu'
 import { usePopover } from './use-popover'
 
@@ -212,25 +203,10 @@ const agentListings: Omit<Agent, 'avatarUrl' | 'authorAvatarUrl'>[] = [
   },
 ]
 
-const avatarStyle = new Style(bottts)
-const avatarBackgrounds = [
-  '#dbeafe',
-  '#dcfce7',
-  '#fef3c7',
-  '#ede9fe',
-  '#fce7f3',
-  '#cffafe',
-]
 const agents: Agent[] = agentListings.map((agent) => ({
   ...agent,
   authorAvatarUrl: personAvatarUrl(agent.authorId),
-  avatarUrl: new Avatar(avatarStyle, {
-    // The catalogue uses agent titles as keys, including for saved agents.
-    seed: agent.title,
-    size: 128,
-    scale: 0.9,
-    backgroundColor: avatarBackgrounds,
-  }).toDataUri(),
+  avatarUrl: agentAvatarUrl(agent.title),
 }))
 
 const categories: [string, string][] = [
@@ -253,25 +229,6 @@ const sections = [
   'Rating',
   'Publish Date',
 ]
-const nav = [
-  { label: 'Discover', icon: Compass },
-  { label: 'My Hires', icon: BriefcaseBusiness },
-  { label: 'Activity', icon: Activity },
-  { label: 'Transactions', icon: ReceiptText },
-  { label: 'Ask Relay', icon: BotMessageSquare },
-]
-const mobileViewportQuery = '(max-width: 640px)'
-
-function isMobileViewport() {
-  return window.matchMedia(mobileViewportQuery).matches
-}
-
-function subscribeToMobileViewport(onChange: () => void) {
-  const viewport = window.matchMedia(mobileViewportQuery)
-  viewport.addEventListener('change', onChange)
-  return () => viewport.removeEventListener('change', onChange)
-}
-
 function CheckGroup({
   title,
   options,
@@ -319,146 +276,6 @@ function CheckGroup({
         </div>
       )}
     </section>
-  )
-}
-
-function Header() {
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [navHidden, setNavHidden] = useState(false)
-  const navigation = useRef<HTMLElement>(null)
-  const dark = useTheme() === 'dark'
-
-  useEffect(() => {
-    const mobile = window.matchMedia(mobileViewportQuery)
-    const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']
-    // Ignore elastic overscroll at either end of the page.
-    const scrollPosition = () => {
-      const { scrollHeight, clientHeight } = document.documentElement
-      return Math.max(0, Math.min(window.scrollY, scrollHeight - clientHeight))
-    }
-    let previousY = scrollPosition()
-    let hasScrollInput = false
-
-    function startTrackingScroll() {
-      if (mobile.matches) hasScrollInput = true
-    }
-
-    function handleWheel(event: WheelEvent) {
-      if (event.deltaY && !event.ctrlKey && !event.defaultPrevented) {
-        startTrackingScroll()
-      }
-    }
-
-    function handleScrollKey(event: KeyboardEvent) {
-      if (hasScrollInput || event.defaultPrevented || !scrollKeys.includes(event.key)) return
-
-      const target = event.target
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.matches('input, textarea, select') ||
-          (event.key === ' ' && target.matches('button')))
-      ) {
-        return
-      }
-
-      startTrackingScroll()
-    }
-
-    function handleScroll() {
-      if (!mobile.matches) return
-
-      const y = scrollPosition()
-      // Automatic repositioning updates the baseline without hiding the bar.
-      if (!hasScrollInput) {
-        previousY = y
-        return
-      }
-      if (y > 0 && Math.abs(y - previousY) < 4) return
-
-      const focused = document.activeElement
-      const keyboardFocus =
-        navigation.current?.contains(focused) && focused?.matches(':focus-visible')
-      setNavHidden(y > previousY && !keyboardFocus)
-      previousY = y
-    }
-
-    function resetScrollPosition() {
-      previousY = scrollPosition()
-      hasScrollInput = false
-      setNavHidden(false)
-    }
-
-    function handlePageShow(event: PageTransitionEvent) {
-      if (event.persisted) resetScrollPosition()
-    }
-
-    const subscriptions = new AbortController()
-    const { signal } = subscriptions
-    const passive = { passive: true, signal }
-    window.addEventListener('wheel', handleWheel, passive)
-    window.addEventListener('touchmove', startTrackingScroll, passive)
-    window.addEventListener('keydown', handleScrollKey, { signal })
-    window.addEventListener('scroll', handleScroll, passive)
-    window.addEventListener('pageshow', handlePageShow, { signal })
-    mobile.addEventListener('change', resetScrollPosition, { signal })
-    return () => subscriptions.abort()
-  }, [])
-
-  return (
-    <header className={`topbar ${dark ? 'dark-mode' : ''}`}>
-      <a className="brand" href="#top" aria-label="Relay home">
-        <img
-          className="brand-wordmark brand-wordmark--light"
-          src="/wordmark-white.png"
-          width={1600}
-          height={500}
-          alt=""
-        />
-        <img
-          className="brand-wordmark brand-wordmark--dark"
-          src="/wordmark-black.png"
-          width={1600}
-          height={500}
-          alt=""
-        />
-      </a>
-      <nav
-        ref={navigation}
-        className="main-nav"
-        aria-label="Main navigation"
-        data-active-index={activeIndex}
-        data-scroll-hidden={navHidden || undefined}
-      >
-        {nav.map(({ label, icon: Icon }, index) => (
-          <button
-            key={label}
-            type="button"
-            className={activeIndex === index ? 'nav-item active' : 'nav-item'}
-            aria-label={label}
-            aria-pressed={activeIndex === index}
-            onClick={() => setActiveIndex(index)}
-          >
-            <Icon size={16} aria-hidden="true" />
-            <span className="nav-label">{label}</span>
-          </button>
-        ))}
-      </nav>
-      <div className="header-actions">
-        <button
-          className="icon-button theme-button"
-          aria-label="Toggle color theme"
-          aria-pressed={dark}
-          onClick={toggleTheme}
-        >
-          <Sun className="theme-icon--light" size={20} aria-hidden="true" />
-          <Moon className="theme-icon--dark" size={20} aria-hidden="true" />
-        </button>
-        <Notifications />
-        <span className="header-divider" />
-        <ProfileMenu />
-      </div>
-    </header>
   )
 }
 
@@ -757,6 +574,13 @@ export default function Marketplace() {
   const filters = usePopover({ dismissOnScroll: false })
   const [showSaved, setShowSaved] = useState(false)
   const [openedAgent, setOpenedAgent] = useState<Agent | null>(null)
+
+  useEffect(() => {
+    const title = new URLSearchParams(window.location.search).get('agent')
+    const requestedAgent = agents.find((agent) => agent.title === title)
+    if (requestedAgent) setOpenedAgent(requestedAgent)
+  }, [])
+
   const toggle = (value: string) =>
     setSelected((current) => toggleValue(current, value))
   const visibleAgents = useMemo(() => {
@@ -839,7 +663,7 @@ export default function Marketplace() {
 
   return (
     <div className="app-shell" id="top">
-      <Header />
+      <SiteHeader />
       <main className="workspace">
         <div className="search-row">
           <AgentSearch

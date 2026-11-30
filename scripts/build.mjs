@@ -16,7 +16,7 @@ await build({ configFile, publicDir: false, build: {
   outDir: resolve('frontend/.ssr'),
   emptyOutDir: true
 } });
-const { render } = await import(pathToFileURL(resolve('frontend/.ssr/entry-server.js')).href);
+const { render, previewPagePaths } = await import(pathToFileURL(resolve('frontend/.ssr/entry-server.js')).href);
 const template = await readFile('frontend/out/index.html', 'utf8');
 if (!template.includes('<!--app-html-->') || !template.includes('<!--app-head-->')) {
   throw new Error('The pre-render placeholders are missing from the frontend template.');
@@ -28,11 +28,13 @@ for (const [file, pathname] of Object.entries({
   'settings/index.html': '/settings/',
   '404.html': '/404.html',
   '404/index.html': '/404/',
-  '_not-found/index.html': '/_not-found/'
+  '_not-found/index.html': '/_not-found/',
+  ...Object.fromEntries(previewPagePaths.map(path => [`${path.slice(1)}index.html`, path]))
 })) {
   const page = render(pathname);
   const html = template.replace('<!--app-head-->', () => page.headHtml)
-    .replace('<!--app-html-->', () => page.appHtml);
+    .replace('<!--app-html-->', () => page.appHtml)
+    .replace(/<title>.*?<\/title>/, title => page.title ? `<title>${page.title}</title>` : title);
   const output = join('frontend/out', file);
   await mkdir(resolve(output, '..'), { recursive: true });
   await writeFile(output, html);
@@ -58,5 +60,5 @@ await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
   recursive: true, filter: path => basename(path) !== '.relay-csp.json'
 });
-await writeFile('.vercel/output/config.json', `${JSON.stringify(deploymentConfig(scriptHashes), null, 2)}\n`);
+await writeFile('.vercel/output/config.json', `${JSON.stringify(deploymentConfig(scriptHashes, previewPagePaths), null, 2)}\n`);
 console.log('Built the static marketplace in frontend/out and .vercel/output. No backend data included.');

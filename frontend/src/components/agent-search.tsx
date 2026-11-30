@@ -6,7 +6,8 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react'
-import { Command, Search, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import SearchField from './search-field'
 import { usePopoverBackdrop } from './use-popover'
 
 export default function AgentSearch({
@@ -30,35 +31,10 @@ export default function AgentSearch({
 
   usePopoverBackdrop(open)
 
+  const openSearch = useCallback(() => setOpen(true), [])
   const close = useCallback(() => {
     setOpen(false)
     setActiveIndex(-1)
-  }, [])
-
-  useEffect(() => {
-    function openWithShortcut(event: globalThis.KeyboardEvent) {
-      const field = input.current
-      if (
-        !field ||
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.repeat ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.metaKey || event.ctrlKey) ||
-        event.key.toLowerCase() !== 'k' ||
-        document.querySelector('dialog:modal')
-      ) {
-        return
-      }
-
-      event.preventDefault()
-      field.focus()
-      setOpen(true)
-    }
-
-    document.addEventListener('keydown', openWithShortcut)
-    return () => document.removeEventListener('keydown', openWithShortcut)
   }, [])
 
   useEffect(() => {
@@ -132,34 +108,25 @@ export default function AgentSearch({
       }}
     >
       <div className="search-surface">
-        <div className="search-field">
-          <label className="search-entry">
-            <Search size={22} aria-hidden="true" />
-            <input
-              ref={input}
-              role="combobox"
-              aria-label="Search agents"
-              aria-autocomplete="list"
-              aria-keyshortcuts="Meta+K Control+K"
-              aria-expanded={open}
-              aria-controls={open ? listId : undefined}
-              aria-activedescendant={activeId}
-              autoComplete="off"
-              placeholder="Search agents, use cases, categories"
-              value={query}
-              onFocus={() => setOpen(true)}
-              onClick={() => setOpen(true)}
-              onChange={(event) => {
-                onQueryChange(event.target.value)
-                setActiveIndex(-1)
-                setOpen(true)
-              }}
-            />
-            <span className="shortcut" aria-hidden="true">
-              <Command size={13} /> K
-            </span>
-          </label>
-          {open && (
+        <SearchField
+          inputRef={input}
+          onShortcut={openSearch}
+          role="combobox"
+          aria-label="Search agents"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={activeId}
+          placeholder="Search agents, use cases, categories"
+          value={query}
+          onFocus={openSearch}
+          onClick={openSearch}
+          onChange={(event) => {
+            onQueryChange(event.target.value)
+            setActiveIndex(-1)
+            setOpen(true)
+          }}
+          trailing={open && (
             <button
               type="button"
               className="icon-button popover-close"
@@ -169,7 +136,7 @@ export default function AgentSearch({
               <X size={16} aria-hidden="true" />
             </button>
           )}
-        </div>
+        />
         {open && (
           <div className="search-suggestions">
             <div className="search-suggestion-content">

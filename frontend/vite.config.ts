@@ -44,7 +44,10 @@ function prerenderedPages(): Plugin {
                 ? undefined
                 : template
                     .replace('<!--app-head-->', () => page.headHtml)
-                    .replace('<!--app-html-->', () => page.appHtml),
+                    .replace('<!--app-html-->', () => page.appHtml)
+                    .replace(/<title>.*?<\/title>/, (title) =>
+                      page.title ? `<title>${page.title}</title>` : title,
+                    ),
             )
           } catch (error) {
             server.ssrFixStacktrace(error as Error)
