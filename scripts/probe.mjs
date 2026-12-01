@@ -222,8 +222,9 @@ async function checkHires(url, label) {
       page.click('.main-nav a[aria-label="My Hires"]'),
     ]);
     verify(await page.title() === 'My Hires — Relay' &&
-      await page.$('.hire-preview-label') && (await page.$$('.hire-live-card')).length === 5,
-    `${label}: My Hires opens the labeled preview with live sample jobs`);
+      await page.$eval('.hires-panel h1', heading => heading.textContent === 'My Hires') &&
+      (await page.$$('.hire-live-card')).length === 5,
+    `${label}: My Hires opens with active sample jobs`);
     await page.$$eval('.hire-filters button', buttons => buttons.find(button => button.textContent === 'Active').click());
     await page.waitForFunction(() => document.querySelectorAll('.hire-table tbody tr').length === 1);
     verify(await page.$('.hire-table [data-status="running"]') &&

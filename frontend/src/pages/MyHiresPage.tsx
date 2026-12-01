@@ -52,10 +52,7 @@ export default function MyHiresPage() {
     >
       <div className="hires-panel">
         <header>
-          <div className="hire-title-row">
-            <h1>My Hires</h1>
-            <span className="hire-preview-label">Preview · Sample data</span>
-          </div>
+          <h1 className="hire-dashboard-title">My Hires</h1>
           <p className="hire-muted">Track agent jobs, review results, and see what each hire cost.</p>
         </header>
         <HireSummary hires={previewHires} />
