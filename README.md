@@ -9,10 +9,10 @@ agent listings with search, category/pricing filters, sorting, saved views, and
 agent details. Navigation, additional metadata filters, publishing, accounts,
 checkout, and agent launches are preview-only until backend integration is ready.
 
-The existing Follow-up Desk backend still turns a Pi invoice register into a
-source-linked follow-up queue. Its API supports scoped grants, drafting, review,
-and approved exports. The new marketplace does not call those APIs yet, and the
-previous invoice-workspace UI has been replaced.
+Follow-up Desk turns a Pi invoice register into a source-linked follow-up queue.
+Its local API supports scoped grants, drafting, review, and approved exports.
+See the [API contract](docs/API.md) for the separate workspace and marketplace
+origins and how to call them. The marketplace still shows sample data.
 
 ## Project layout
 
@@ -31,7 +31,7 @@ previous invoice-workspace UI has been replaced.
 Dependencies and scripts are managed by the root `package.json` and
 `package-lock.json`. There is no separate frontend install or pnpm lockfile.
 
-## Existing backend capabilities
+## Backend capabilities
 
 - CSV import with strict validation and exact Pi amounts.
 - Hash-bound, expiring permission grants with immediate revocation.
@@ -39,11 +39,13 @@ Dependencies and scripts are managed by the root `package.json` and
 - Optional local-model drafting through a loopback or Docker Model Runner API.
 - Draft approval, dismissal, approved text exports, and local activity history.
 - Persistence across restarts without replaying interrupted runs.
-- A static marketplace preview deployable on Vercel, separate from the backend.
+- Hosted Pi sign-in, server-verified Testnet checkout, and signed device
+  activation, disabled until configured. The hosted service uses Postgres.
 
-Pi authentication, payments, signed device entitlements, third-party publishing,
-and SoloHost distribution are not implemented. There is no cloud fallback,
-autonomous message sending, or payment-status verification.
+The purchase flow is tested with Pi protocol fixtures. Real Pi sign-in and a
+Testnet payment still need platform verification. Mainnet checkout, third-party
+publishing, and SoloHost distribution are unavailable. Relay does not send
+messages or check invoice payment status, and there is no cloud-model fallback.
 
 ## Run locally
 
@@ -69,6 +71,17 @@ npm start
 last frontend build; run `npm run build` first if no export exists. The marketplace
 remains a sample preview in either mode and does not import invoices or start runs.
 
+For the marketplace and its commerce API at `http://127.0.0.1:4311`, run
+`npm run build` followed by `npm run storefront`. Commerce is disabled by default.
+An enabled local storefront without a Postgres URL uses a separate PGlite store.
+The storefront does not expose workspace routes.
+
+With Docker and Compose, `docker compose up --build` serves the local workspace
+API and sample marketplace at `http://127.0.0.1:18431`. Its named data volume
+survives `docker compose down`. On Docker Desktop with Model Runner enabled, use
+`docker compose -f compose.yaml -f compose.model.yaml up --build` to include
+SmolLM2. The first launch downloads the model and uses the same data volume.
+
 ### Backend invoice format
 
 ```csv
@@ -87,27 +100,31 @@ controls and disk encryption. The runtime is for one operator, not a shared host
 
 ## Local AI
 
-Set both `RELAY_MODEL_URL` and `RELAY_MODEL_NAME` to a real local
-OpenAI-compatible model endpoint and model ID. Restart the backend and check
-`/api/model` before requesting a `local-model` run through the API. Only loopback
-and Docker Model Runner HTTP hosts are accepted. Model output is validated and
-cannot invoke tools.
+Set `RELAY_MODEL_URL` to a local OpenAI-compatible endpoint that supports JSON
+Schema output and `RELAY_MODEL_NAME` to its model ID. Restart the backend and
+check `/api/model` before choosing `local-model`. Relay sends only batch row
+numbers and days overdue to the model. It validates the follow-up questions and
+inserts invoice IDs, customer names, due dates, and amounts from the register.
+Only loopback and Docker Model Runner endpoints are accepted.
 
 A missing or failed model does not turn into a cloud or template run. Templates
-are a separate, explicit drafting method. Real inference and SoloHost installation
-must be verified on a supported desktop; the marketplace preview does not verify them.
+are a separate, explicit drafting method. The sample marketplace does not test
+inference or verify that the desktop package is installed.
 
 ## Vercel
 
-`npm run build` builds the Vite browser assets, pre-renders the same React pages
-into `frontend/out/`, and generates a
-Vercel Build Output API deployment in `.vercel/output/`. Keep the Vercel project
-root at the repository root; `vercel.json` sets the build command and export path.
+`npm run build` builds the Vite browser assets and pre-renders the React pages
+into `frontend/out/`. `npm run build:vercel` also packages the isolated Node
+commerce function alongside the static files in `.vercel/output/`. Keep the
+Vercel project root at the repository root. The build command in `vercel.json`
+generates the Build Output API artifact and routes only `/api/commerce/*` to the
+function.
 The generated deployment configuration includes strict CSP, self-hosted assets
 only, and the existing 404s for unknown routes. Browser code is loaded from
 external modules, so arbitrary inline scripts and eval remain blocked. No documents,
-database, or runtime data are included. The local SQLite server is never deployed
-to Vercel. The future payment service will require durable hosted storage.
+database, or runtime data are included. Vercel never receives the local SQLite
+workspace or the development PGlite store. Hosted commerce needs a persistent
+Postgres URL with TLS verification.
 The Vercel project follows `main`. Unknown routes return 404 rather than serving
 the marketplace as a workspace API response. Generated build output is ignored
 by Git. The build-only renderer in `frontend/.ssr/` is neither deployed nor served
@@ -127,17 +144,28 @@ wallet seeds, and private environment values must never be added to frontend
 code, public environment variables, Git, logs, or chat. Redacted `.env.example`
 files can be shared; real environment files and Pi validation keys stay ignored.
 
+See `.env.example` for the server settings. `RELAY_PI_AUTH_ENABLED`,
+`RELAY_PI_CHECKOUT_ENABLED`, and `RELAY_DEVICE_ACTIVATION_ENABLED` are off by
+default. Set `RELAY_DATABASE_URL` or a managed `DATABASE_URL`/`POSTGRES_URL`
+before enabling hosted sign-in. Testnet checkout also needs a Staging app
+wallet, its public merchant address, the server API key, and an explicit price.
+For signed activation, give the workspace only the exact commerce origin,
+entitlement public key, and matching key ID. The signing key stays on the
+commerce service.
+
 ## Verification
 
 ```sh
 npm test
 npm run check
-npm run build
+npm run build:vercel
 npm run probe
 ```
 
 `npm run check` checks JavaScript syntax and runs the frontend TypeScript checker.
-Backend tests use real SQLite and HTTP fixtures.
+Backend tests use real SQLite, embedded Postgres, and HTTP fixtures. The commerce
+artifact test loads the bundled function independently and checks the route,
+default-off flags, and workspace isolation.
 The browser probe tests the exported marketplace on both the local backend host
 and a static host, including mobile layouts, filtering, sorting, saved views,
 details, privacy links, CSP, and the absence of backend/third-party requests.

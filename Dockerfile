@@ -14,7 +14,7 @@ RUN npm ci --omit=dev --no-audit --no-fund
 COPY shared ./shared
 COPY server ./server
 COPY --from=build /app/frontend/out ./frontend/out
-RUN mkdir /data && chown node:node /data
+RUN mkdir -m 0700 /data && chown node:node /data
 USER node
 ENV RELAY_HOST=0.0.0.0 RELAY_PORT=8080 RELAY_DB=/data/relay.db
 EXPOSE 8080

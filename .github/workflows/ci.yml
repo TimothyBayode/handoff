@@ -19,7 +19,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run check
       - run: npm test
-      - run: npm run build
+      - run: npm run build:vercel
       - name: Install browser verifier
         run: npm install --no-save --package-lock=false --no-audit --no-fund puppeteer@25.16.0
       - name: Locate Chromium

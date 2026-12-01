@@ -8,7 +8,7 @@ test('Vercel uses the static frontend export and generated deployment configurat
   const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.equal(config.outputDirectory, 'frontend/out');
   assert.equal(config.framework, null);
-  assert.equal(config.buildCommand, 'npm run build');
+  assert.equal(config.buildCommand, 'npm run build:vercel');
   assert.equal(config.routes, undefined);
   const output = deploymentConfig();
   assert.equal(output.version, 3);

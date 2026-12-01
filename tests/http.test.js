@@ -43,6 +43,16 @@ test('anonymous workspace reads are refused', async t => {
   const response = await fetch(base + '/api/workspace');
   assert.equal(response.status,401);
 });
+test('workspace activation routes require a local session and expose no device credentials', async t => {
+  const { base, request } = await fixture(t);
+  assert.equal((await fetch(base + '/api/activation')).status,401);
+  assert.deepEqual((await request('/api/bootstrap')).body.activation,{configured:false,active:false});
+  assert.deepEqual((await request('/api/activation')).body,{configured:false,active:false});
+  const claim={method:'POST',body:{code:'ABCD-EFGH-JKLM-NPQR',name:'Workspace test'}};
+  assert.equal((await request('/api/activation/claim',{...claim,headers:{'X-Relay-CSRF':'wrong'}})).status,403);
+  assert.equal((await request('/api/activation/claim',claim)).body.code,'ACTIVATION_DISABLED');
+  assert.equal((await request('/api/commerce/config')).status,404);
+});
 test('mutations require origin, CSRF, and JSON', async t => {
   const { request } = await fixture(t);
   const body = {name:'Invoice.csv',content:sampleCsv()};

@@ -1,0 +1,11 @@
+services:
+  workspace:
+    models:
+      followups:
+        endpoint_var: RELAY_MODEL_URL
+        model_var: RELAY_MODEL_NAME
+
+models:
+  followups:
+    model: ai/smollm2:360M-Q4_K_M
+    context_size: 4096

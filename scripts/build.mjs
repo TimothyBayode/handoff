@@ -60,5 +60,10 @@ await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
   recursive: true, filter: path => basename(path) !== '.relay-csp.json'
 });
-await writeFile('.vercel/output/config.json', `${JSON.stringify(deploymentConfig(scriptHashes, previewPagePaths), null, 2)}\n`);
+const deployment = deploymentConfig(scriptHashes, previewPagePaths);
+if (process.argv.includes('--commerce')) {
+  const { addCommerceFunction } = await import('./build-commerce.mjs');
+  await addCommerceFunction('.vercel/output', deployment);
+}
+await writeFile('.vercel/output/config.json', `${JSON.stringify(deployment, null, 2)}\n`);
 console.log('Built the static marketplace in frontend/out and .vercel/output. No backend data included.');
