@@ -12,7 +12,7 @@ const prompts: Prompt[] = [
   { label: 'Can I hire the same agent again?', response: 'Open the original hire and choose Hire Again to revisit that agent’s catalogue listing.' },
 ]
 
-export default function AskRelay({
+export default function AskHandoff({
   dialog,
   onFilter,
 }: {
@@ -39,11 +39,11 @@ export default function AskRelay({
   ))
 
   return (
-    <section className="hire-section hire-ask" aria-labelledby="ask-relay-title">
+    <section className="hire-section hire-ask" aria-labelledby="ask-handoff-title">
       <div className="hire-ask-heading">
         <span className="hire-summary-icon"><BotMessageSquare size={21} aria-hidden="true" /></span>
         <div>
-          <h2 id="ask-relay-title">Ask Relay</h2>
+          <h2 id="ask-handoff-title">Ask Handoff</h2>
           <p className="hire-muted">Explore your sample hires with shortcuts and example answers.</p>
         </div>
         <button type="button" className="hire-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
@@ -53,9 +53,9 @@ export default function AskRelay({
       <div className="hire-prompts">{promptButtons}</div>
       <dialog ref={dialog} className="hires-dialog hire-helper" aria-labelledby={titleId}>
         <div className="hires-dialog-heading">
-          <h2 id={titleId}>Ask Relay</h2>
+          <h2 id={titleId}>Ask Handoff</h2>
           <form method="dialog">
-            <button type="submit" className="hires-menu-button" aria-label="Close Ask Relay"><X size={19} aria-hidden="true" /></button>
+            <button type="submit" className="hires-menu-button" aria-label="Close Ask Handoff"><X size={19} aria-hidden="true" /></button>
           </form>
         </div>
         <p className="hire-muted">Preview helper · Example responses</p>

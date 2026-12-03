@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
-import AskRelay from '../components/hires/ask-relay'
+import AskHandoff from '../components/hires/ask-handoff'
 import ExportDialog from '../components/hires/export-dialog'
 import { ActiveHires, HireList, HireSummary } from '../components/hires/hire-list'
 import HiresShell from '../components/hires/hires-shell'
@@ -22,7 +22,7 @@ export default function MyHiresPage() {
 
   return (
     <HiresShell
-      onAskRelay={() => helper.current?.showModal()}
+      onAskHandoff={() => helper.current?.showModal()}
       searchRow={(
         <div className="search-row">
           <div className="search-box">
@@ -65,7 +65,7 @@ export default function MyHiresPage() {
         </div>
         <ActiveHires hires={filtered.filter(isLiveHire)} />
         <HireList hires={filtered} />
-        <AskRelay dialog={helper} onFilter={applyShortcut} />
+        <AskHandoff dialog={helper} onFilter={applyShortcut} />
       </div>
       <ExportDialog dialog={exportDialog} hires={filtered} />
     </HiresShell>

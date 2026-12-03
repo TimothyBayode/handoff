@@ -1,8 +1,6 @@
-# Relay
+# Handoff
 
 An agent marketplace frontend with a separate, local-first workflow backend.
-
-[Public preview](https://relay-xarkgg.vercel.app) · [Repository](https://github.com/xarkgg/relay)
 
 The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It displays labelled sample
 agent listings with search, category/pricing filters, sorting, saved views, and
@@ -23,7 +21,7 @@ previous invoice-workspace UI has been replaced.
   to preserve existing element defaults and styling.
 - `frontend/index.html` — shared document metadata and the pre-rendered page mount.
 - `frontend/vite.config.ts` — Vite, React, Tailwind, and development page rendering.
-- `frontend/public/` — static assets, including `favicon.png`.
+- `frontend/public/` — static assets.
 - `server/` — Express, local SQLite storage, grants, and workflow logic.
 - `shared/` — invoice validation and frontend security-policy helpers.
 - `scripts/` and `tests/` — builds and verification.
@@ -81,13 +79,14 @@ Dates use YYYY-MM-DD in UTC. Status is `unpaid`, `paid`, or `void`. Amounts have
 at most seven decimal places. Registers are limited to 256 KB and 500 invoices.
 Selected registers must not contain overlapping invoice IDs.
 
-Settings are documented in `.env.example`. Data lives in `data/relay.db` by
-default. The database is local but not encrypted. Use operating-system access
+Settings are documented in `.env.example`. New installations use `data/handoff.db`.
+An existing database from before the rename is reused when the new default file
+is absent. The database is local but not encrypted. Use operating-system access
 controls and disk encryption. The runtime is for one operator, not a shared host.
 
 ## Local AI
 
-Set both `RELAY_MODEL_URL` and `RELAY_MODEL_NAME` to a real local
+Set both `HANDOFF_MODEL_URL` and `HANDOFF_MODEL_NAME` to a real local
 OpenAI-compatible model endpoint and model ID. Restart the backend and check
 `/api/model` before requesting a `local-model` run through the API. Only loopback
 and Docker Model Runner HTTP hosts are accepted. Model output is validated and
@@ -154,11 +153,11 @@ comparison has zero tolerance; Chromium's first-capture compositor warm-up is
 applied equally to the reference and candidate.
 
 Reference exports and screenshots are local verifier artifacts, not production
-assets or committed data. `RELAY_UI_BASELINE` can point to a saved reference
+assets or committed data. `HANDOFF_UI_BASELINE` can point to a saved reference
 directory; otherwise the verifier reads the ignored
 `probe-shots/migration-baseline.json` produced during the migration.
 
-Install Puppeteer on the verifier or set `RELAY_PUPPETEER_PATH` to an existing ESM
+Install Puppeteer on the verifier or set `HANDOFF_PUPPETEER_PATH` to an existing ESM
 module, and set
 `PUPPETEER_EXECUTABLE_PATH` to the Chromium binary if needed. Screenshots are
 written to ignored `probe-shots/`. No browser library is a production dependency.
@@ -168,5 +167,5 @@ and real-browser probe on Node.js 24 for pushes to `main` and pull requests. Aft
 deploying the new frontend, verify the deployed preview as well as the local build:
 
 ```sh
-RELAY_PREVIEW_URL=https://relay-xarkgg.vercel.app npm run probe
+HANDOFF_PREVIEW_URL=https://your-preview.example npm run probe
 ```

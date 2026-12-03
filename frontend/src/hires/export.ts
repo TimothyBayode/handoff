@@ -68,15 +68,15 @@ function download(file: Blob, name: string) {
 
 function printRows(rows: string[][]) {
   const popup = window.open('', '_blank')
-  if (!popup) throw new Error('Allow pop-ups for Relay to open the print view.')
+  if (!popup) throw new Error('Allow pop-ups for Handoff to open the print view.')
   popup.opener = null
   const doc = popup.document
-  doc.title = 'My Hires — Relay preview'
+  doc.title = 'My Hires — Handoff preview'
   doc.body.className = 'hire-print-page'
   const title = doc.createElement('h1')
   title.textContent = 'My Hires'
   const note = doc.createElement('p')
-  note.textContent = 'Relay preview · Sample records · Costs in USD'
+  note.textContent = 'Handoff preview · Sample records · Costs in USD'
   const table = doc.createElement('table')
   const head = table.createTHead()
   const body = table.createTBody()
@@ -115,11 +115,11 @@ export async function exportHires(format: HireExportFormat, hires: Hire[]) {
   }
   if (format === 'csv') {
     const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
-    download(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }), 'relay-hires.csv')
+    download(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }), 'handoff-hires.csv')
     return
   }
   const bytes = await hireWorkbook(rows)
   download(new Blob([new Uint8Array(bytes)], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  }), 'relay-hires.xlsx')
+  }), 'handoff-hires.xlsx')
 }

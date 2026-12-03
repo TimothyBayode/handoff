@@ -1,4 +1,4 @@
-name: Verify Relay
+name: Verify Handoff
 on:
   push:
     branches: [main]

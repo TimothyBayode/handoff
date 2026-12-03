@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 type Theme = 'light' | 'dark'
 
-const storageKey = 'relay-theme'
-const changeEvent = 'relay-theme-change'
+const storageKey = 'handoff-theme'
+const changeEvent = 'handoff-theme-change'
 
 function currentTheme(): Theme {
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
@@ -21,7 +21,11 @@ export function restoreTheme() {
   document.documentElement.classList.remove('theme-changing')
   try {
     const savedTheme = localStorage.getItem(storageKey)
-    if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme)
+    const theme = savedTheme ?? localStorage.getItem('relay-theme')
+    if (theme === 'light' || theme === 'dark') {
+      applyTheme(theme)
+      if (savedTheme === null) localStorage.setItem(storageKey, theme)
+    }
   } catch {
     // Keep the current theme if browser storage is unavailable.
   }

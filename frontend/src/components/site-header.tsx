@@ -18,15 +18,15 @@ const navigationItems = [
   { label: 'My Hires', icon: BriefcaseBusiness, href: '/hires/' },
   { label: 'Activity', icon: Activity },
   { label: 'Transactions', icon: ReceiptText },
-  { label: 'Ask Relay', icon: BotMessageSquare },
+  { label: 'Ask Handoff', icon: BotMessageSquare },
 ]
 
 export default function SiteHeader({
   page = 'discover',
-  onAskRelay,
+  onAskHandoff,
 }: {
   page?: 'discover' | 'hires'
-  onAskRelay?: () => void
+  onAskHandoff?: () => void
 }) {
   const currentIndex = page === 'hires' ? 1 : 0
   const [activeIndex, setActiveIndex] = useState(currentIndex)
@@ -113,21 +113,8 @@ export default function SiteHeader({
 
   return (
     <header className={`topbar${dark ? ' dark-mode' : ''}`}>
-      <a className="brand" href={page === 'hires' ? '/' : '#top'} aria-label="Relay home">
-        <img
-          className="brand-wordmark brand-wordmark--light"
-          src="/wordmark-white.png"
-          width={1600}
-          height={500}
-          alt=""
-        />
-        <img
-          className="brand-wordmark brand-wordmark--dark"
-          src="/wordmark-black.png"
-          width={1600}
-          height={500}
-          alt=""
-        />
+      <a className="brand" href={page === 'hires' ? '/' : '#top'} aria-label="Handoff home">
+        <span className="brand-wordmark">Handoff</span>
       </a>
       <nav
         ref={navigation}
@@ -157,7 +144,7 @@ export default function SiteHeader({
               </a>
             )
           }
-          const openHelper = label === 'Ask Relay' ? onAskRelay : undefined
+          const openHelper = label === 'Ask Handoff' ? onAskHandoff : undefined
           return (
             <button
               key={label}

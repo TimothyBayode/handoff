@@ -124,7 +124,7 @@ test('overlapping registers are refused without creating drafts', async t => {
   assert.equal(service.snapshot().drafts.length, 0);
 });
 test('restart preserves data and marks in-flight work interrupted without replay', t => {
-  const dir = mkdtempSync(join(tmpdir(),'relay-test-'));
+  const dir = mkdtempSync(join(tmpdir(),'handoff-test-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   let store = openStore(join(dir,'workspace.db'));
   let service = createService(store, createModel());

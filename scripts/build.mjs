@@ -52,13 +52,13 @@ async function pageHashes(directory) {
 
 const scriptHashes = [...new Set(await pageHashes('frontend/out'))].sort();
 // Express reads this generated manifest; it is not a public asset.
-await writeFile('frontend/out/.relay-csp.json', JSON.stringify(scriptHashes));
+await writeFile('frontend/out/.handoff-csp.json', JSON.stringify(scriptHashes));
 
 // Only replace the generated deployment output, not .vercel/project.json or other local settings.
 await rm('.vercel/output', { recursive: true, force: true });
 await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
-  recursive: true, filter: path => basename(path) !== '.relay-csp.json'
+  recursive: true, filter: path => basename(path) !== '.handoff-csp.json'
 });
 await writeFile('.vercel/output/config.json', `${JSON.stringify(deploymentConfig(scriptHashes, previewPagePaths), null, 2)}\n`);
 console.log('Built the static marketplace in frontend/out and .vercel/output. No backend data included.');

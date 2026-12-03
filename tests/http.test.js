@@ -18,7 +18,7 @@ async function fixture(t) {
   const { csrf } = await initial.json();
   async function request(path, {method = 'GET', body, headers = {}} = {}) {
     const response = await fetch(base + path, {method, headers:{ Cookie:cookie,
-      ...(body !== undefined ? {'Content-Type':'application/json', Origin:base, 'X-Relay-CSRF':csrf} : {}),
+      ...(body !== undefined ? {'Content-Type':'application/json', Origin:base, 'X-Handoff-CSRF':csrf} : {}),
       ...headers }, body:body === undefined ? undefined : JSON.stringify(body)});
     return { status:response.status, headers:response.headers,
       body:response.headers.get('content-type')?.includes('application/json') ? await response.json() : await response.text() };
@@ -30,10 +30,10 @@ test('local page and bootstrap have security headers and a private session', asy
   const { request, cookie } = await fixture(t);
   const page = await request('/');
   assert.equal(page.status,200);
-  assert.match(page.body, /Relay test frontend/);
+  assert.match(page.body, /Handoff test frontend/);
   assert.match(page.headers.get('content-security-policy'), /script-src 'self'/);
   assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe-inline|unsafe-eval/);
-  assert.match(cookie,/relay_local=/);
+  assert.match(cookie,/handoff_local=/);
   const bootstrap = await request('/api/bootstrap');
   assert.equal(bootstrap.body.mode,'local');
   assert.equal(bootstrap.body.runs.length,0);
@@ -47,7 +47,7 @@ test('mutations require origin, CSRF, and JSON', async t => {
   const { request } = await fixture(t);
   const body = {name:'Invoice.csv',content:sampleCsv()};
   assert.equal((await request('/api/imports',{method:'POST',body,headers:{Origin:'https://evil.example'}})).status,403);
-  assert.equal((await request('/api/imports',{method:'POST',body,headers:{'X-Relay-CSRF':'wrong'}})).status,403);
+  assert.equal((await request('/api/imports',{method:'POST',body,headers:{'X-Handoff-CSRF':'wrong'}})).status,403);
   assert.equal((await request('/api/imports',{method:'POST',body,headers:{'Content-Type':'text/plain'}})).status,415);
 });
 test('DNS rebinding hostnames are refused', async t => {
@@ -95,7 +95,7 @@ test('real HTTP import, grant, run, approval, export, and revocation loop', asyn
 });
 test('database content cannot be fetched as a public file', async t => {
   const { request } = await fixture(t);
-  assert.equal((await request('/data/relay.db')).status,404);
+  assert.equal((await request('/data/handoff.db')).status,404);
   assert.equal((await request('/server/store.js')).status,404);
   assert.equal((await request('/frontend/app/page.tsx')).status,404);
 });

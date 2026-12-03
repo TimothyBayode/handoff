@@ -2,11 +2,10 @@
   "fingerprints": {
     "marketplace": "908c38b6869fedc1ba89fb4fb3283094421f72b5e6a6818a0ccf88ee93728068",
     "styles": "ae3b95724d485c964e4a8b7db96052f14e48bca3e7a452ce62a07f1ff27d1a49",
-    "privacy": "b1ccb1e45420af94faf56dd72eff046d341e3c0eaf70ffd257026bfa744f59ce",
+    "privacy": "53b6a4f97073f6e4a4761ce1558c76854f41afa61f7c053e40c77a1ffea1bb24",
     "notFound": "6f85d3fa4755fabb2bdd373cacc8b66665845bfe66c791507897ac3a6eed2190"
   },
   "assets": {
-    "favicon.png": "ee705645e846e4fd71abb94b8ad7155e24a6054d1284d2c0cdd391423917a8b7",
     "placeholder-user.jpg": "22be067d748175598a5e00123902f5c8332dd7f101de03dfb92ec08d85bb5e53"
   },
   "versions": {
