@@ -15,6 +15,7 @@
     "build": "node scripts/build.mjs",
     "build:vercel": "node scripts/build.mjs --commerce",
     "probe": "node scripts/probe.mjs",
+    "probe:desktop": "node scripts/probe-desktop.mjs",
     "parity": "node scripts/parity.mjs"
   },
   "dependencies": {

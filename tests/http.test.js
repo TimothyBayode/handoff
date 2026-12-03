@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { verifyDesktopWorkspace } from '../scripts/probe-desktop.mjs';
 import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
 import { sampleCsv } from '../shared/invoices.js';
@@ -117,4 +121,30 @@ test('database content cannot be fetched as a public file', async t => {
   assert.equal((await request('/data/relay.db')).status,404);
   assert.equal((await request('/server/store.js')).status,404);
   assert.equal((await request('/frontend/app/page.tsx')).status,404);
+});
+
+test('the desktop workflow probe runs against a real workspace across a database reopen', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'handoff-desktop-test-'));
+  const frontendDir = fileURLToPath(new URL('./fixtures/frontend/', import.meta.url));
+  let close;
+  t.after(async () => {
+    await close?.();
+    await rm(directory, { recursive: true, force: true });
+  });
+  await verifyDesktopWorkspace(async recreate => {
+    assert.equal(recreate, Boolean(close));
+    await close?.();
+    close = undefined;
+    const store = openStore(join(directory, 'handoff.db'));
+    const { app, service } = createApp({ store, frontendDir });
+    const server = await new Promise(resolve => {
+      const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+    });
+    close = async () => {
+      service.stop();
+      await new Promise(resolve => server.close(resolve));
+      store.close();
+    };
+    return `http://127.0.0.1:${server.address().port}`;
+  });
 });
