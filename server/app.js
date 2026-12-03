@@ -36,7 +36,7 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
       const host = req.get('host') || '';
       const url = new URL(`http://${host}`);
       demand(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && url.host === host,
-        'HOST_DENIED', 'Open Relay through its loopback address.', 403);
+        'HOST_DENIED', 'Open Handoff through its loopback address.', 403);
       if (req.path.startsWith('/api/')) {
         const origin = req.get('origin');
         demand(!origin || origin === `http://${host}`, 'ORIGIN_DENIED', 'This origin cannot access the workspace.', 403);
@@ -70,9 +70,9 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
     try {
       const cookie = req.get('cookie')?.match(/(?:^|;\s*)relay_local=([a-f0-9]{64})(?:;|$)/)?.[1];
       const session = cookie ? sessions.get(digest(cookie)) : null;
-      demand(session && session.expires > Date.now(), 'SESSION_REQUIRED', 'Reload Relay to open a workspace session.', 401);
+      demand(session && session.expires > Date.now(), 'SESSION_REQUIRED', 'Reload Handoff to open a workspace session.', 401);
       if (!['GET', 'HEAD'].includes(req.method)) {
-        demand(req.get('x-relay-csrf') === session.csrf, 'CSRF_DENIED', 'Reload Relay before continuing.', 403);
+        demand(req.get('x-relay-csrf') === session.csrf, 'CSRF_DENIED', 'Reload Handoff before continuing.', 403);
       }
       next();
     } catch (error) { next(error); }
@@ -96,7 +96,7 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
   app.post('/api/exports', (req, res) => res.status(201).json(service.exportDrafts(req.body)));
   app.get('/api/exports/:id', (req, res) => {
     const record = service.download(req.params.id);
-    res.set('Content-Disposition', `attachment; filename="relay-follow-ups-${record.id}.txt"`);
+    res.set('Content-Disposition', `attachment; filename="handoff-follow-ups-${record.id}.txt"`);
     res.type('text/plain').send(record.content);
   });
   app.use('/api', (_req, _res, next) => next(new RelayError('NOT_FOUND', 'This endpoint was not found.', 404)));
@@ -107,7 +107,7 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
     if (error instanceof RelayError) return res.status(error.status).json({ code: error.code, error: error.message });
     if (error.type === 'entity.too.large') return res.status(413).json({ code: 'TOO_LARGE', error: 'Choose a smaller file.' });
     if (error.type === 'entity.parse.failed') return res.status(400).json({ code: 'BAD_JSON', error: 'Send valid JSON.' });
-    console.error('Relay request failed:', error.name);
+    console.error('Handoff request failed:', error.name);
     res.status(500).json({ code: 'INTERNAL_ERROR', error: 'This action could not finish.' });
   });
   return { app, service };

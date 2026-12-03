@@ -54,7 +54,7 @@ export function createActivation(store,{commerceOrigin='',publicKey='',kid=''}={
       const status=inspect(row());
       demand(status.active&&status.agent===agent,'ACTIVATION_REQUIRED','Activate this device before using local AI.',403);
     },
-    async claim(code,name='My Relay device') {
+    async claim(code,name='My Handoff device') {
       demand(configured,'ACTIVATION_DISABLED','Device activation is not configured.',503);
       const {privateKey:privateObject,publicKey:publicObject}=generateKeyPairSync('ed25519');
       const privateKey=privateObject.export({format:'der',type:'pkcs8'}).toString('base64');

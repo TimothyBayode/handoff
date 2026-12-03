@@ -4,6 +4,7 @@ import { demand, RelayError } from '../errors.js';
 
 const AGENT = 'follow-up-desk';
 const DURATION = 30 * 86_400_000;
+// Keep the exact memo stable for checkout verification and recovery.
 const MEMO = 'Relay Follow-up Desk / 30-day Testnet access';
 
 export function verifiedAmount(value) {
@@ -19,7 +20,7 @@ export function verifyPayment(payment, intent, uid, config, {allowCancelled = fa
     payment.network === intent.network && intent.network === config.network && payment.to_address === intent.merchant &&
     payment.metadata?.relay_intent === intent.id && payment.metadata?.agent === AGENT &&
     payment.memo === MEMO && verifiedAmount(payment.amount) === String(intent.amount_stroops),
-    'PAYMENT_MISMATCH','This payment does not match your Relay purchase.',409);
+    'PAYMENT_MISMATCH','This payment does not match your Handoff purchase.',409);
   demand(payment.status && ['developer_approved','transaction_verified','developer_completed','cancelled','user_cancelled']
     .every(key => typeof payment.status[key] === 'boolean'),
     'PI_RESPONSE_INVALID','Pi returned an invalid payment status.',502);

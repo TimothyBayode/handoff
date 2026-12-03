@@ -1,4 +1,4 @@
-# Relay
+# Handoff
 
 An agent marketplace frontend with a separate, local-first workflow backend.
 
@@ -44,7 +44,7 @@ Dependencies and scripts are managed by the root `package.json` and
 
 The purchase flow is tested with Pi protocol fixtures. Real Pi sign-in and a
 Testnet payment still need platform verification. Mainnet checkout, third-party
-publishing, and SoloHost distribution are unavailable. Relay does not send
+publishing, and SoloHost distribution are unavailable. Handoff does not send
 messages or check invoice payment status, and there is no cloud-model fallback.
 
 ## Run locally
@@ -94,15 +94,16 @@ Dates use YYYY-MM-DD in UTC. Status is `unpaid`, `paid`, or `void`. Amounts have
 at most seven decimal places. Registers are limited to 256 KB and 500 invoices.
 Selected registers must not contain overlapping invoice IDs.
 
-Settings are documented in `.env.example`. Data lives in `data/relay.db` by
-default. The database is local but not encrypted. Use operating-system access
-controls and disk encryption. The runtime is for one operator, not a shared host.
+Settings are documented in `.env.example` and keep the `RELAY_*` prefix. Data
+lives in `data/relay.db` by default. The database is local but not encrypted.
+Use operating-system access controls and disk encryption. The runtime is for one
+operator, not a shared host.
 
 ## Local AI
 
 Set `RELAY_MODEL_URL` to a local OpenAI-compatible endpoint that supports JSON
 Schema output and `RELAY_MODEL_NAME` to its model ID. Restart the backend and
-check `/api/model` before choosing `local-model`. Relay sends only batch row
+check `/api/model` before choosing `local-model`. Handoff sends only batch row
 numbers and days overdue to the model. It validates the follow-up questions and
 inserts invoice IDs, customer names, due dates, and amounts from the register.
 Only loopback and Docker Model Runner endpoints are accepted.

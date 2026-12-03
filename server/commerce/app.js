@@ -38,10 +38,10 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
       'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':COMMERCE_PERMISSIONS});
     try {
       demand([...config.origins].some(origin => new URL(origin).host === req.get('host')),
-        'HOST_DENIED','This host cannot access Relay accounts.',403);
+        'HOST_DENIED','This host cannot access Handoff accounts.',403);
       const origin = req.get('origin');
       const machine=['/devices/claim','/devices/status'].includes(req.path);
-      demand(machine?!origin:(!origin||config.origins.has(origin)),'ORIGIN_DENIED','This origin cannot access Relay accounts.',403);
+      demand(machine?!origin:(!origin||config.origins.has(origin)),'ORIGIN_DENIED','This origin cannot access Handoff accounts.',403);
       demand(machine?!req.get('sec-fetch-site'):req.get('sec-fetch-site')!=='cross-site',
         'ORIGIN_DENIED','Cross-site account requests are not allowed.',403);
       if (!['GET','HEAD'].includes(req.method)) {

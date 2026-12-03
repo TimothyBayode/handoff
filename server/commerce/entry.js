@@ -26,6 +26,6 @@ export default function handler(req, res) {
     app ||= createCommerceApp();
     return app(req, res);
   } catch {
-    return reply(res,503,'CONFIGURATION_REQUIRED','Relay accounts need a valid operator configuration.');
+    return reply(res,503,'CONFIGURATION_REQUIRED','Handoff accounts need a valid operator configuration.');
   }
 }

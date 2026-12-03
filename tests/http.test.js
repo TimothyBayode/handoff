@@ -99,7 +99,8 @@ test('real HTTP import, grant, run, approval, export, and revocation loop', asyn
   assert.equal(exported.status,201);
   const download = await request(exported.body.url);
   assert.match(download.body,/Invoice INV-101/);
-  assert.match(download.headers.get('content-disposition'),/^attachment;/);
+  assert.equal(download.headers.get('content-disposition'),
+    `attachment; filename="handoff-follow-ups-${exported.body.id}.txt"`);
   await request(`/api/grants/${grant.body.id}/revoke`,{method:'POST',body:{}});
   assert.equal((await request(exported.body.url)).status,403);
 });

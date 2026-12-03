@@ -26,7 +26,7 @@ app.use((_req,res,next) => {
 app.use('/api/commerce',createCommerceApp({config,database:db}));
 app.use(express.static(frontendDir,{extensions:['html']}));
 const server = app.listen(Number(origin.port || 80), origin.hostname === '[::1]' ? '::1' : '127.0.0.1',
-  () => console.log(`Relay storefront: ${config.origin}`));
+  () => console.log(`Handoff storefront: ${config.origin}`));
 for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close(async () => {
   await db?.close();
   process.exit(0);

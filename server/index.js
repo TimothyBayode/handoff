@@ -15,7 +15,7 @@ const { app, service } = createApp({ store, model,
   activation,
   embedOrigins: (process.env.RELAY_EMBED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean) });
 const server = app.listen(port, process.env.RELAY_HOST || '127.0.0.1', () => {
-  console.log(`Relay workspace: http://127.0.0.1:${port}`);
+  console.log(`Handoff workspace: http://127.0.0.1:${port}`);
   console.log(model.configured ? 'Local model configured; check availability in the workspace.' : 'Template workflow available. No model configured.');
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {

@@ -127,8 +127,9 @@ test('origin and CSRF protect account and checkout mutations',async()=>{
 test('price is server-owned and repeated intent requests reuse one intent',async()=>{
   const session=await login();const {intent}=await purchase(session);
   assert.equal(intent.amount,1.25);
+  assert.equal(intent.memo,'Relay Follow-up Desk / 30-day Testnet access');
   const again=await request('/intents',{session,body:{amount:999}});
-  assert.equal(again.body.id,intent.id);
+  assert.deepEqual(again.body,intent);
 });
 test('another account cannot approve or recover your payment',async()=>{
   const a=await login();const b=await login(TOKEN_B);await purchase(a);

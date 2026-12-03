@@ -60,7 +60,7 @@ export async function applyCommerceMigrations(client) {
   const applied=new Set(rows.rows.map(row=>Number(row.version)));
   const newest=Math.max(0,...applied);
   if (newest>COMMERCE_MIGRATIONS.length) throw new RelayError('DATABASE_VERSION_NEWER',
-    'The database was written by a newer Relay release.',503);
+    'The database was written by a newer Handoff release.',503);
   for (let index=0;index<COMMERCE_MIGRATIONS.length;index++) {
     const version=index+1;
     if (applied.has(version)) continue;

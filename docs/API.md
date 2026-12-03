@@ -1,6 +1,6 @@
-# Relay API
+# Handoff API
 
-Relay has two separate surfaces. The marketplace uses hosted account, purchase,
+Handoff has two separate surfaces. The marketplace uses hosted account, purchase,
 and device APIs. The local workspace uses a loopback server for invoices,
 permissions, drafts, and exports. The hosted service never sees those files or
 outputs. The React marketplace currently shows sample data and does not call
@@ -40,11 +40,11 @@ All paths in this section start with `/api/commerce`.
 2. Request Pi's `username` scope. Send the returned `accessToken` in the JSON
    body of `POST /auth/pi`. The response is `{ account, csrf, token, expires }`
    and sets an HttpOnly session cookie. The Pi token is used for verification
-   and is never stored by Relay. Request `payments` as well before buying or
-   recovering a payment, then exchange the new Pi token for a Relay session.
+   and is never stored by Handoff. Request `payments` as well before buying or
+   recovering a payment, then exchange the new Pi token for a Handoff session.
 3. Send `Content-Type: application/json` and `X-Relay-CSRF` on authenticated
    writes. Use the cookie with same-origin requests. If the Pi Sandbox blocks
-   cookies, send `Authorization: Bearer <Relay session token>` instead. Keep
+   cookies, send `Authorization: Bearer <session token>` instead. Keep
    the token only in memory, never in browser storage or a URL. Replace the
    token and CSRF value together after re-sign-in. `POST /logout` with `{}`
    ends the session.
@@ -64,7 +64,7 @@ fallback inferred from the page URL.
 | `POST /payments/:id/complete` with `{ txid }` | `{ entitlement }` only after the server confirms a completed and verified payment with Pi. |
 | `POST /payments/:id/recover` with `{}` | Reconciles an incomplete SDK payment. Returns the existing or newly verified entitlement. |
 
-In payment routes, `:id` is the Pi payment identifier, not the Relay intent ID.
+In payment routes, `:id` is the Pi payment identifier, not the purchase intent ID.
 Callbacks can be retried. A verified purchase grants one 30-day access record;
 retrying does not extend it. On `PAYMENT_PENDING` or an uncertain provider
 response, check the existing payment rather than starting another. A confirmed
