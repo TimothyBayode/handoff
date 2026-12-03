@@ -1,0 +1,10 @@
+services:
+  workspace:
+    build: .
+    ports:
+      - "127.0.0.1:18431:8080"
+    volumes:
+      - workspace_data:/data
+
+volumes:
+  workspace_data:

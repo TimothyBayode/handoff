@@ -43,14 +43,22 @@ test('oversized HTTP model responses are refused without saving drafts', async t
   await assert.rejects(service.run({grantId:grant.id,mode:'local-model'}), error => error.code === 'MODEL_OUTPUT_INVALID');
   assert.equal(service.snapshot().drafts.length,0);
 });
-test('malformed, duplicate, and unrelated invoice output is rejected', () => {
-  const invoices = [{id:'A'}];
-  for (const value of ['not JSON','{"drafts":[]}','{"drafts":[{"invoice_id":"B","text":"A valid long message"}]}']) {
-    assert.throws(() => parseDraftResponse(value,invoices));
+test('draft output must link one question to each row in order', () => {
+  const invoices = [{id:'A'},{id:'B'}];
+  const text = 'Would you mind sharing an update?';
+  const output = rows => JSON.stringify({drafts:rows.map(row=>({row,text}))});
+  for (const raw of ['not JSON',output([]),output([1]),output([1,1]),output([2,1]),output([1,3])]) {
+    assert.throws(() => parseDraftResponse(raw,invoices), {code:'MODEL_OUTPUT_INVALID'});
   }
-  assert.throws(() => parseDraftResponse('{"drafts":[{"invoice_id":"A","text":"First long text"},{"invoice_id":"A","text":"Second long text"}]}',[{id:'A'},{id:'B'}]));
+  assert.deepEqual(parseDraftResponse(output([1,2]),invoices),invoices.map(({id})=>({invoiceId:id,question:text})));
 });
-test('real HTTP adapter checks model IDs and sends only selected invoice fields', async t => {
+test('model output cannot replace the invoice facts with a figure or statement', () => {
+  for (const text of ['Invoice: Sample Studio, $12.50', 'Could you send 90 Pi?', 'Could you send € fifty?',
+    'This was already paid. Could you confirm?', 'Could you confirm?\nSend it now.', 'Short?', 'x'.repeat(120)+'?']) {
+    assert.throws(() => parseDraftResponse(JSON.stringify({drafts:[{row:1,text}]}),[{id:'A'}]), {code:'MODEL_OUTPUT_INVALID'});
+  }
+});
+test('real HTTP adapter uses only row ages and inserts invoice facts in Handoff', async t => {
   let captured;
   const url = await provider(t, async (req,res) => {
     res.setHeader('Content-Type','application/json');
@@ -59,16 +67,22 @@ test('real HTTP adapter checks model IDs and sends only selected invoice fields'
     for await (const chunk of req) body += chunk;
     captured = JSON.parse(body);
     const invoices = JSON.parse(captured.messages[1].content);
-    res.end(JSON.stringify({choices:[{message:{content:JSON.stringify({drafts:invoices.map(invoice => ({invoice_id:invoice.invoice_id,text:`A polite draft for invoice ${invoice.invoice_id}.`}))})}}]}));
+    res.end(JSON.stringify({choices:[{message:{content:JSON.stringify({drafts:invoices.map(({row}) => ({row,text:'Would you mind sharing an update?'}))})}}]}));
   });
   const model = createModel({url,name:'fixture-model'});
   assert.equal((await model.health()).available,true);
   const { service, grant } = workspace(t,model);
   await service.run({grantId:grant.id,mode:'local-model'});
-  assert.equal(service.snapshot().drafts.length,2);
-  assert.equal(JSON.parse(captured.messages[1].content).length,2);
+  const {drafts,runs}=service.snapshot();
+  assert.equal(drafts.length,2);
+  assert.deepEqual(JSON.parse(captured.messages[1].content),runs[0].report.due.map((invoice,index)=>({row:index+1,overdue_days:invoice.overdueDays})));
+  assert.match(drafts.find(draft=>draft.invoice_id==='INV-101').body,/invoice INV-101 for 12\.5 Pi, due .*\. Would you mind sharing an update\? Thank you\./);
   assert.equal(captured.tools,undefined);
-  assert.doesNotMatch(JSON.stringify(captured),/INV-103|INV-104/);
+  assert.equal(captured.response_format.type,'json_schema');
+  const schema=captured.response_format.json_schema.schema.properties.drafts;
+  assert.deepEqual([schema.minItems,schema.maxItems],[2,2]);
+  assert.deepEqual(schema.prefixItems.map(item=>item.properties.row.const),[1,2]);
+  assert.doesNotMatch(JSON.stringify(captured),/INV-10[1-4]|12\.5 Pi|Studio North/);
 });
 test('revocation during inference discards output and wins over concurrent runs', async t => {
   let signalReady;

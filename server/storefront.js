@@ -1,0 +1,33 @@
+import express from 'express';
+import { fileURLToPath } from 'node:url';
+import { commerceConfig, COMMERCE_PERMISSIONS } from './commerce/config.js';
+import { createCommerceApp } from './commerce/app.js';
+import { openCommerceDatabase } from './commerce/database.js';
+import { openEmbeddedCommerceDatabase } from './commerce/embedded.js';
+import { localFrontendPolicy } from './frontend-policy.js';
+
+if (process.env.VERCEL) throw new Error('Use the packaged commerce function on Vercel.');
+const config = commerceConfig();
+const origin = new URL(config.origin);
+if (origin.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(origin.hostname)) {
+  throw new Error('The development storefront needs an HTTP loopback origin.');
+}
+const db = !config.authEnabled ? undefined : config.databaseUrl
+  ? await openCommerceDatabase(config) : await openEmbeddedCommerceDatabase(config.pgliteDir);
+const frontendDir = fileURLToPath(new URL('../frontend/out/', import.meta.url));
+const policy = localFrontendPolicy(frontendDir, []);
+const app = express();
+app.disable('x-powered-by');
+app.use((_req,res,next) => {
+  res.set({'Content-Security-Policy':policy,'X-Content-Type-Options':'nosniff',
+    'Referrer-Policy':'no-referrer','Permissions-Policy':COMMERCE_PERMISSIONS});
+  next();
+});
+app.use('/api/commerce',createCommerceApp({config,database:db}));
+app.use(express.static(frontendDir,{extensions:['html']}));
+const server = app.listen(Number(origin.port || 80), origin.hostname === '[::1]' ? '::1' : '127.0.0.1',
+  () => console.log(`Handoff storefront: ${config.origin}`));
+for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close(async () => {
+  await db?.close();
+  process.exit(0);
+}));

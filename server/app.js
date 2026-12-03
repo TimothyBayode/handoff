@@ -3,6 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createService } from './service.js';
 import { createModel } from './model.js';
+import { createActivation } from './activation.js';
 import { HandoffError, demand } from './errors.js';
 import { localFrontendPolicy } from './frontend-policy.js';
 
@@ -10,8 +11,9 @@ const defaultFrontendDir = fileURLToPath(new URL('../frontend/out/', import.meta
 const sharedDir = fileURLToPath(new URL('../shared/', import.meta.url));
 const digest = value => createHash('sha256').update(value).digest('hex');
 
-export function createApp({ store, model = createModel(), embedOrigins = [], frontendDir = defaultFrontendDir }) {
-  const service = createService(store, model);
+export function createApp({ store, model = createModel(), embedOrigins = [], frontendDir = defaultFrontendDir,
+  activation = createActivation(store) }) {
+  const service = createService(store, model, activation);
   const sessions = new Map();
   const app = express();
   app.disable('x-powered-by');
@@ -61,6 +63,7 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
       res.set('Set-Cookie', `handoff_local=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=3600`);
     }
     res.json({ csrf: session.csrf, mode: 'local', model: { configured: model.configured, name: model.name },
+      activation: activation.status(),
       ...service.snapshot() });
   });
   app.use('/api', (req, _res, next) => {
@@ -69,7 +72,8 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
       const session = cookie ? sessions.get(digest(cookie)) : null;
       demand(session && session.expires > Date.now(), 'SESSION_REQUIRED', 'Reload Handoff to open a workspace session.', 401);
       if (!['GET', 'HEAD'].includes(req.method)) {
-        demand(req.get('x-handoff-csrf') === session.csrf, 'CSRF_DENIED', 'Reload Handoff before continuing.', 403);
+        const csrf = req.get('x-handoff-csrf') ?? req.get('x-relay-csrf');
+        demand(csrf === session.csrf, 'CSRF_DENIED', 'Reload Handoff before continuing.', 403);
       }
       next();
     } catch (error) { next(error); }
@@ -81,8 +85,10 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
     }
     next();
   });
-  app.get('/api/workspace', (_req, res) => res.json(service.snapshot()));
+  app.get('/api/workspace', (_req, res) => res.json({ ...service.snapshot(), activation: activation.status() }));
   app.get('/api/model', async (_req, res) => res.json(await model.health()));
+  app.get('/api/activation', async (_req, res) => res.json(await activation.sync()));
+  app.post('/api/activation/claim', async (req, res) => res.status(201).json(await activation.claim(req.body.code, req.body.name)));
   app.post('/api/imports', (req, res) => res.status(201).json(service.importCsv(req.body)));
   app.post('/api/grants', (req, res) => res.status(201).json(service.grant(req.body)));
   app.post('/api/grants/:id/revoke', (req, res) => { service.revoke(req.params.id); res.json({ ok: true }); });

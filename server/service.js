@@ -1,9 +1,9 @@
 import { parseCsv, followUps, formatAmount } from '../shared/invoices.js';
-import { checkGrant, makeGrant, permittedInput, presentGrant, revokeGrant } from './grants.js';
+import { AGENT, checkGrant, makeGrant, permittedInput, presentGrant, revokeGrant } from './grants.js';
 import { hash, id } from './store.js';
 import { HandoffError, demand } from './errors.js';
 
-export function createService(store, model) {
+export function createService(store, model, activation = {require(){}}) {
   const active = new Map();
   const denied = (grantId, error, runId = null) => store.event('action.refused', {
     grantId, runId, detail: { code: error.code || 'INVALID_REQUEST' }
@@ -43,10 +43,15 @@ export function createService(store, model) {
     },
     async run({ grantId, mode = 'template' }) {
       demand(['template', 'local-model'].includes(mode), 'BAD_MODE', 'Choose templates or the local model.');
+      const controller = new AbortController();
       let runId;
       try {
         demand(!active.has(grantId), 'RUN_BUSY', 'This grant already has a running task.', 409);
-        const controller = new AbortController();
+        active.set(grantId, controller);
+        if (mode === 'local-model') {
+          if (activation.configured) await activation.sync();
+          activation.require(AGENT.id);
+        }
         const { grant, inputs } = store.transaction(() => {
           const grant = checkGrant(store, grantId, 'read_invoices');
           checkGrant(store, grantId, 'draft_reminders');
@@ -59,7 +64,6 @@ export function createService(store, model) {
           store.event('run.started', { grantId, runId, detail: { mode } });
           return { grant, inputs };
         });
-        active.set(grantId, controller);
         const invoices = inputs.flatMap(input => parseCsv(input.content).map(invoice => ({
           ...invoice, inputId: input.id, inputName: input.name
         })));
@@ -68,16 +72,21 @@ export function createService(store, model) {
         const report = followUps(invoices, today());
         const selected = report.due.slice(0, grant.max_drafts);
         let drafts;
-        if (mode === 'local-model' && selected.length) drafts = await model.draft(selected, controller.signal);
+        if (mode === 'local-model' && selected.length) {
+          drafts = await model.draft(selected, controller.signal);
+          if (activation.configured) await activation.sync();
+        }
         else drafts = selected.map(invoice => ({ invoiceId: invoice.id,
-          body: `Hello ${invoice.customer}, a quick reminder about invoice ${invoice.id} for ${formatAmount(invoice.amountStroops)} Pi, due ${invoice.dueDate}. Could you share an update when you have a moment? Thank you.` }));
+          question: 'Could you share an update when you have a moment?' }));
         store.transaction(() => {
           checkGrant(store, grantId, 'draft_reminders');
+          if (mode === 'local-model') activation.require(AGENT.id);
           for (const draft of drafts) {
             const source = selected.find(invoice => invoice.id === draft.invoiceId);
+            const body = `Hello ${source.customer}, a quick reminder about invoice ${source.id} for ${formatAmount(source.amountStroops)} Pi, due ${source.dueDate}. ${draft.question} Thank you.`;
             store.db.prepare(`INSERT INTO drafts(id,run_id,input_id,invoice_id,customer,source_row,body,digest)
               VALUES(?,?,?,?,?,?,?,?)`).run(id('draft'), runId, source.inputId, source.id,
-              source.customer, source.sourceRow, draft.body, hash(draft.body));
+              source.customer, source.sourceRow, body, hash(body));
           }
           store.db.prepare("UPDATE runs SET state='completed',report=?,finished_at=? WHERE id=?")
             .run(JSON.stringify({ ...report, omittedDrafts: Math.max(0, report.due.length - selected.length) }), Date.now(), runId);
@@ -96,7 +105,7 @@ export function createService(store, model) {
         throw error;
       } finally {
         // A rejected concurrent request must not remove the original run's controller.
-        if (runId) active.delete(grantId);
+        if (active.get(grantId) === controller) active.delete(grantId);
       }
     },
     review(draftId, state) {

@@ -27,13 +27,25 @@ let checks = 0;
 function verify(value,message) { assert.ok(value,message); checks++; console.log(`ok ${checks} - ${message}`); }
 const errors = [];
 
+function trackErrors(page, url) {
+  const fallbackIcon = new URL('/favicon.ico', url).href;
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() !== 'error') return;
+    const source = message.location().url;
+    const text = message.text();
+    // Chromium requests this optional icon even when the page declares no favicon.
+    if (source === fallbackIcon && /^Failed to load resource:.*\b404\b/.test(text)) return;
+    errors.push(`${source || url}: ${text}`);
+  });
+}
+
 async function checkMarketplace(url, label) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   const requests = [];
   page.on('request', request => requests.push(request.url()));
-  page.on('pageerror',error => errors.push(error.message));
-  page.on('console',message => { if (message.type() === 'error') errors.push(message.text()); });
+  trackErrors(page, url);
   try {
     await page.setViewport({width:1280,height:1000});
     await page.goto(url,{waitUntil:'networkidle0'});
@@ -211,8 +223,7 @@ async function checkHires(url, label) {
   const context = await browser.createBrowserContext();
   try {
     const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    trackErrors(page, url);
     await page.setViewport({width:1280,height:950});
     await page.goto(url, {waitUntil:'networkidle0'});
     await Promise.all([
