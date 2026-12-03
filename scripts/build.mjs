@@ -52,13 +52,13 @@ async function pageHashes(directory) {
 
 const scriptHashes = [...new Set(await pageHashes('frontend/out'))].sort();
 // Express reads this generated manifest; it is not a public asset.
-await writeFile('frontend/out/.relay-csp.json', JSON.stringify(scriptHashes));
+await writeFile('frontend/out/.handoff-csp.json', JSON.stringify(scriptHashes));
 
 // Only replace the generated deployment output, not .vercel/project.json or other local settings.
 await rm('.vercel/output', { recursive: true, force: true });
 await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
-  recursive: true, filter: path => basename(path) !== '.relay-csp.json'
+  recursive: true, filter: path => basename(path) !== '.handoff-csp.json'
 });
 const deployment = deploymentConfig(scriptHashes, previewPagePaths);
 if (process.argv.includes('--commerce')) {

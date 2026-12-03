@@ -24,7 +24,7 @@ test('Vercel uses the static frontend export and generated deployment configurat
 });
 
 test('inline scripts are authorized by their exact hashes only', () => {
-  const code = 'window.relayReady=true;';
+  const code = 'window.handoffReady=true;';
   const hash = `sha256-${createHash('sha256').update(code).digest('base64')}`;
   const html = `<script src="/external.js"></script><script>${code}</script><script>${code}</script>`;
   assert.deepEqual(inlineScriptHashes(html), [hash]);

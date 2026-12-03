@@ -11,14 +11,14 @@ import {deploymentConfig} from '../shared/frontend-policy.js';
 
 const disabled = {authEnabled:false,checkoutEnabled:false,network:'Pi Testnet',sandbox:true,activationReady:false,price:null};
 async function listen(t, handler) {
-  const flags = {RELAY_PI_AUTH_ENABLED:'0',RELAY_PI_CHECKOUT_ENABLED:'0',RELAY_DEVICE_ACTIVATION_ENABLED:'0',
-    RELAY_PI_NETWORK:'Pi Testnet',RELAY_PI_SANDBOX:'1',VERCEL:''};
-  const keys=['RELAY_COMMERCE_URL', ...Object.keys(flags)];
+  const flags = {HANDOFF_PI_AUTH_ENABLED:'0',HANDOFF_PI_CHECKOUT_ENABLED:'0',HANDOFF_DEVICE_ACTIVATION_ENABLED:'0',
+    HANDOFF_PI_NETWORK:'Pi Testnet',HANDOFF_PI_SANDBOX:'1',VERCEL:''};
+  const keys=['HANDOFF_COMMERCE_URL', ...Object.keys(flags)];
   const previous=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
   const server=createServer(handler);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin=`http://127.0.0.1:${server.address().port}`;
-  Object.assign(process.env, flags, {RELAY_COMMERCE_URL:origin});
+  Object.assign(process.env, flags, {HANDOFF_COMMERCE_URL:origin});
   t.after(async()=>{
     await new Promise(resolve=>server.close(resolve));
     for(const key of keys) if(previous[key]===undefined)delete process.env[key];else process.env[key]=previous[key];
@@ -44,7 +44,7 @@ test('Vercel commerce entry routes explicit paths without starting a workspace o
 });
 
 test('the Vercel artifact runs a self-contained commerce function before the static fallback',async t=>{
-  const output=await mkdtemp(join(tmpdir(),'relay-function-'));
+  const output=await mkdtemp(join(tmpdir(),'handoff-function-'));
   t.after(()=>rm(output,{recursive:true,force:true}));
   const config=deploymentConfig();
   await addCommerceFunction(output,config);
@@ -58,7 +58,7 @@ test('the Vercel artifact runs a self-contained commerce function before the sta
   assert.deepEqual(metadata,{handler:'index.cjs',runtime:'nodejs24.x',launcherType:'Nodejs',maxDuration:60});
   assert.deepEqual((await readdir(directory)).sort(),['.vc-config.json',metadata.handler]);
   const artifact=join(directory,metadata.handler);
-  assert.doesNotMatch(await readFile(artifact,'utf8'),/node:sqlite|@electric-sql\/pglite|data\/relay\.db/);
+  assert.doesNotMatch(await readFile(artifact,'utf8'),/node:sqlite|@electric-sql\/pglite|data\/(handoff|relay)\.db/);
   const {default:packaged}=await import(pathToFileURL(artifact));
   const origin=await listen(t,(req,res)=>{
     const matching=match.exec(new URL(req.url,'http://localhost').pathname);

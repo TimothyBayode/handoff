@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { RelayError } from '../errors.js';
+import { HandoffError } from '../errors.js';
 
 export function tlsForUrl(value,rejectUnauthorized = true) {
   if (/[?&]sslmode=(disable|allow)\b/.test(value)) return false;
@@ -50,7 +50,9 @@ CREATE TABLE IF NOT EXISTS relay_accounts (
   id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES relay_accounts(id),
   entitlement_id TEXT NOT NULL REFERENCES relay_entitlements(id), public_key TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL, revoked_at BIGINT, created_at BIGINT NOT NULL, last_seen_at BIGINT NOT NULL
-)`,`CREATE INDEX IF NOT EXISTS relay_devices_account ON relay_devices(account_id,created_at)`]];
+)`,`CREATE INDEX IF NOT EXISTS relay_devices_account ON relay_devices(account_id,created_at)`],[`
+  ALTER TABLE relay_intents ADD COLUMN memo TEXT NOT NULL DEFAULT 'Relay Follow-up Desk / 30-day Testnet access'
+`]];
 
 export async function applyCommerceMigrations(client) {
   await client.query(`CREATE TABLE IF NOT EXISTS relay_schema_migrations (
@@ -59,7 +61,7 @@ export async function applyCommerceMigrations(client) {
   const rows=await client.query('SELECT version FROM relay_schema_migrations ORDER BY version');
   const applied=new Set(rows.rows.map(row=>Number(row.version)));
   const newest=Math.max(0,...applied);
-  if (newest>COMMERCE_MIGRATIONS.length) throw new RelayError('DATABASE_VERSION_NEWER',
+  if (newest>COMMERCE_MIGRATIONS.length) throw new HandoffError('DATABASE_VERSION_NEWER',
     'The database was written by a newer Handoff release.',503);
   for (let index=0;index<COMMERCE_MIGRATIONS.length;index++) {
     const version=index+1;
@@ -90,7 +92,7 @@ export async function openCommerceDatabase(config) {
       },
       close: () => pool.end()
     };
-  } else throw new RelayError('NO_DATABASE','The hosted account service needs a persistent Postgres connection.',503);
+  } else throw new HandoffError('NO_DATABASE','The hosted account service needs a persistent Postgres connection.',503);
   try {
     await database.transaction(async tx=>{
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('relay-commerce-schema-v1'))");

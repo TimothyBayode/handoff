@@ -60,7 +60,7 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   :root.theme-changing,
   :root.theme-changing :where(
-    body, .topbar, .nav-item, .header-actions > *, .popover, .profile-menu a,
+    body, .topbar, .brand-wordmark, .nav-item, .header-actions > *, .popover, .profile-menu a,
     .notification-panel-heading, .notification-read, .notification-item, .popover-close,
     .filter-top, .filter-actions, .filter-actions button, .filter-section, .filter-count, .filter-option,
     .filter-option input, .filter-heading svg, .clear-button, .search-surface,
@@ -110,14 +110,19 @@ button {
   display: flex;
   align-items: center;
   flex: 0 0 200px;
+  text-decoration: none;
 }
 .brand-wordmark {
-  width: 112px;
-  height: auto;
+  color: #000;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif;
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
 }
-:root[data-theme='dark'] .brand-wordmark--light,
-:root:not([data-theme='dark']) .brand-wordmark--dark {
-  display: none;
+:root[data-theme='dark'] .brand-wordmark {
+  color: #fff;
 }
 .main-nav {
   flex: 1;
@@ -1338,7 +1343,7 @@ select:focus-visible {
     padding: 0 12px;
   }
   .brand-wordmark {
-    width: 96px;
+    font-size: 24px;
   }
   .main-nav {
     --mobile-nav-padding: 6px;

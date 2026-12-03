@@ -6,7 +6,7 @@ import { createPiClient } from './pi.js';
 import { createAccounts } from './accounts.js';
 import { createPayments } from './payments.js';
 import { createDevices } from './devices.js';
-import { demand, RelayError } from '../errors.js';
+import { demand, HandoffError } from '../errors.js';
 
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
   createHash('sha256').update(a).digest(),createHash('sha256').update(b).digest());
@@ -53,7 +53,7 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   });
   app.use(express.json({limit:'8kb',strict:true}));
   app.use((req,_res,next) => {
-    if (!['GET','HEAD'].includes(req.method) && (!req.body || Array.isArray(req.body))) return next(new RelayError('BAD_BODY','Send a JSON object.'));
+    if (!['GET','HEAD'].includes(req.method) && (!req.body || Array.isArray(req.body))) return next(new HandoffError('BAD_BODY','Send a JSON object.'));
     next();
   });
   app.get('/config',(_req,res) => {
@@ -88,7 +88,7 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     const known=['/logout','/purchases','/intents','/devices','/devices/pairing'].includes(req.path) ||
       /^\/devices\/[A-Za-z0-9_-]{1,120}\/revoke$/.test(req.path)||
       /^\/payments\/[A-Za-z0-9_-]{1,120}\/(approve|complete|recover)$/.test(req.path);
-    if(!known)return next(new RelayError('NOT_FOUND','This account endpoint was not found.',404));
+    if(!known)return next(new HandoffError('NOT_FOUND','This account endpoint was not found.',404));
     next();
   });
   app.use(async (req,_res,next) => {
@@ -97,36 +97,38 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     const {accounts} = await services();
     const session = await accounts.session(token);
     demand(session,'SESSION_REQUIRED','Sign in with Pi to continue.',401);
-    if (!['GET','HEAD'].includes(req.method)) demand(safeEqual(req.get('x-relay-csrf'),session.csrf),
-      'CSRF_DENIED','Reload or sign in again before continuing.',403);
-    req.relaySession = session;
-    req.relayToken = token;
+    if (!['GET','HEAD'].includes(req.method)) {
+      const csrf = req.get('x-handoff-csrf') ?? req.get('x-relay-csrf');
+      demand(safeEqual(csrf,session.csrf),'CSRF_DENIED','Reload or sign in again before continuing.',403);
+    }
+    req.commerceSession = session;
+    req.commerceToken = token;
     next();
   });
   app.post('/logout',async (req,res) => {
     const {accounts} = await services();
-    await accounts.logout(req.relayToken);
+    await accounts.logout(req.commerceToken);
     res.set('Set-Cookie',cookie('',0)).json({ok:true});
   });
   app.get('/purchases',async (req,res) => {
     const {db,payments} = await services();
     const pending = await db.query(`SELECT id,payment_id,state,amount_stroops,created_at FROM relay_intents
       WHERE account_id=$1 AND network=$2 AND state IN ('open','approved') ORDER BY created_at DESC LIMIT 20`,
-      [req.relaySession.account.id,config.network]);
-    res.json({entitlements:await payments.active(req.relaySession.account.id),pending:pending.rows});
+      [req.commerceSession.account.id,config.network]);
+    res.json({entitlements:await payments.active(req.commerceSession.account.id),pending:pending.rows});
   });
-  app.post('/intents',async (req,res) => res.status(201).json(await (await services()).payments.intent(req.relaySession)));
-  app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.relaySession.account.id)}));
-  app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.relaySession)));
+  app.post('/intents',async (req,res) => res.status(201).json(await (await services()).payments.intent(req.commerceSession)));
+  app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.commerceSession.account.id)}));
+  app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession)));
   app.post('/devices/:id/revoke',async (req,res)=>{
-    await (await services()).devices.revoke(req.relaySession.account.id,req.params.id);res.json({ok:true});
+    await (await services()).devices.revoke(req.commerceSession.account.id,req.params.id);res.json({ok:true});
   });
-  app.post('/payments/:id/approve',async (req,res) => res.json(await (await services()).payments.approve(req.params.id,req.relaySession)));
-  app.post('/payments/:id/complete',async (req,res) => res.json(await (await services()).payments.complete(req.params.id,req.body.txid,req.relaySession)));
-  app.post('/payments/:id/recover',async (req,res) => res.json(await (await services()).payments.recover(req.params.id,req.relaySession)));
-  app.use((_req,_res,next) => next(new RelayError('NOT_FOUND','This account endpoint was not found.',404)));
+  app.post('/payments/:id/approve',async (req,res) => res.json(await (await services()).payments.approve(req.params.id,req.commerceSession)));
+  app.post('/payments/:id/complete',async (req,res) => res.json(await (await services()).payments.complete(req.params.id,req.body.txid,req.commerceSession)));
+  app.post('/payments/:id/recover',async (req,res) => res.json(await (await services()).payments.recover(req.params.id,req.commerceSession)));
+  app.use((_req,_res,next) => next(new HandoffError('NOT_FOUND','This account endpoint was not found.',404)));
   app.use((error,_req,res,_next) => {
-    if (error instanceof RelayError) return res.status(error.status).json({code:error.code,error:error.message});
+    if (error instanceof HandoffError) return res.status(error.status).json({code:error.code,error:error.message});
     if (error.type === 'entity.parse.failed') return res.status(400).json({code:'BAD_JSON',error:'Send valid JSON.'});
     if (error.type === 'entity.too.large') return res.status(413).json({code:'TOO_LARGE',error:'The request is too large.'});
     if (error.code === '23505') return res.status(409).json({code:'ALREADY_RECORDED',error:'This purchase or transaction is already recorded.'});

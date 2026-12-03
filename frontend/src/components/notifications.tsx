@@ -45,7 +45,7 @@ const sampleNotifications = [
     time: '2 days ago',
   },
   {
-    title: 'Welcome to Relay',
+    title: 'Welcome to Handoff',
     message: 'Discover agents for writing, sales, and more.',
     time: '2 days ago',
   },

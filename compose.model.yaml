@@ -2,8 +2,8 @@ services:
   workspace:
     models:
       followups:
-        endpoint_var: RELAY_MODEL_URL
-        model_var: RELAY_MODEL_NAME
+        endpoint_var: HANDOFF_MODEL_URL
+        model_var: HANDOFF_MODEL_NAME
 
 models:
   followups:

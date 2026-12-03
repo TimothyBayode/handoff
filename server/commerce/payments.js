@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { parseAmount, formatAmount } from '../../shared/invoices.js';
-import { demand, RelayError } from '../errors.js';
+import { demand, HandoffError } from '../errors.js';
 
 const AGENT = 'follow-up-desk';
 const DURATION = 30 * 86_400_000;
-// Keep the exact memo stable for checkout verification and recovery.
-const MEMO = 'Relay Follow-up Desk / 30-day Testnet access';
+const MEMO = 'Handoff Follow-up Desk / 30-day Testnet access';
 
 export function verifiedAmount(value) {
   demand(typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 999_999_999,
@@ -19,7 +18,7 @@ export function verifyPayment(payment, intent, uid, config, {allowCancelled = fa
   demand(payment && payment.user_uid === uid && payment.direction === 'user_to_app' &&
     payment.network === intent.network && intent.network === config.network && payment.to_address === intent.merchant &&
     payment.metadata?.relay_intent === intent.id && payment.metadata?.agent === AGENT &&
-    payment.memo === MEMO && verifiedAmount(payment.amount) === String(intent.amount_stroops),
+    payment.memo === intent.memo && verifiedAmount(payment.amount) === String(intent.amount_stroops),
     'PAYMENT_MISMATCH','This payment does not match your Handoff purchase.',409);
   demand(payment.status && ['developer_approved','transaction_verified','developer_completed','cancelled','user_cancelled']
     .every(key => typeof payment.status[key] === 'boolean'),
@@ -56,7 +55,7 @@ export function createPayments(database, pi, config) {
           await tx.query("UPDATE relay_payments SET state='cancelled' WHERE id=$1 AND state IN ('pending','approved')",[paymentId]);
         }
       });
-      throw new RelayError('PAYMENT_CANCELLED','Pi confirmed this payment was cancelled. No access was granted.',409);
+      throw new HandoffError('PAYMENT_CANCELLED','Pi confirmed this payment was cancelled. No access was granted.',409);
     }
     await database.transaction(async tx => {
       const locked = (await tx.query('SELECT * FROM relay_intents WHERE id=$1 FOR UPDATE',[intent.id])).rows[0];
@@ -103,16 +102,16 @@ export function createPayments(database, pi, config) {
         demand(current.rows.length === 0,'ALREADY_ACTIVE','You already have a current Testnet access record.',409);
         const existing = (await tx.query("SELECT * FROM relay_intents WHERE account_id=$1 AND agent=$2 AND network=$3 AND state IN ('open','approved')",
           [session.account.id,AGENT,config.network])).rows[0];
-        if (existing?.payment_id) throw new RelayError('PAYMENT_PENDING','Recover the existing payment before starting another purchase.',409);
+        if (existing?.payment_id) throw new HandoffError('PAYMENT_PENDING','Recover the existing payment before starting another purchase.',409);
         let row = existing;
         if (row && Number(row.expires_at)<=Date.now()) {
           await tx.query("UPDATE relay_intents SET state='cancelled' WHERE id=$1",[row.id]);
           row = null;
         }
-        if (!row) row = (await tx.query(`INSERT INTO relay_intents(id,account_id,agent,network,merchant,amount_stroops,state,created_at,expires_at)
-          VALUES($1,$2,$3,$4,$5,$6,'open',$7,$8) RETURNING *`,
-          [randomUUID(),session.account.id,AGENT,config.network,config.merchant,config.price,Date.now(),Date.now()+86_400_000])).rows[0];
-        return {id:row.id,amount:Number(formatAmount(row.amount_stroops)),memo:MEMO,
+        if (!row) row = (await tx.query(`INSERT INTO relay_intents(id,account_id,agent,network,merchant,amount_stroops,memo,state,created_at,expires_at)
+          VALUES($1,$2,$3,$4,$5,$6,$7,'open',$8,$9) RETURNING *`,
+          [randomUUID(),session.account.id,AGENT,config.network,config.merchant,config.price,MEMO,Date.now(),Date.now()+86_400_000])).rows[0];
+        return {id:row.id,amount:Number(formatAmount(row.amount_stroops)),memo:row.memo,
           metadata:{relay_intent:row.id,agent:AGENT}};
       });
     },

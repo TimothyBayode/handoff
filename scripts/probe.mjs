@@ -10,7 +10,7 @@ import { openStore } from '../server/store.js';
 await readFile('frontend/out/index.html');
 const deployment = JSON.parse(await readFile('.vercel/output/config.json', 'utf8'));
 let puppeteer;
-try { puppeteer = (await import(process.env.RELAY_PUPPETEER_PATH || 'puppeteer')).default; }
+try { puppeteer = (await import(process.env.HANDOFF_PUPPETEER_PATH || 'puppeteer')).default; }
 catch {
   const root = execFileSync('npm',['root','-g'],{encoding:'utf8'}).trim();
   puppeteer = (await import(pathToFileURL(`${root}/puppeteer/lib/puppeteer/puppeteer.js`).href)).default;
@@ -27,20 +27,30 @@ let checks = 0;
 function verify(value,message) { assert.ok(value,message); checks++; console.log(`ok ${checks} - ${message}`); }
 const errors = [];
 
+function trackErrors(page, url) {
+  const fallbackIcon = new URL('/favicon.ico', url).href;
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() !== 'error') return;
+    const source = message.location().url;
+    const text = message.text();
+    // Chromium requests this optional icon even when the page declares no favicon.
+    if (source === fallbackIcon && /^Failed to load resource:.*\b404\b/.test(text)) return;
+    errors.push(`${source || url}: ${text}`);
+  });
+}
+
 async function checkMarketplace(url, label) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   const requests = [];
   page.on('request', request => requests.push(request.url()));
-  page.on('pageerror',error => errors.push(error.message));
-  page.on('console',message => { if (message.type() === 'error') errors.push(message.text()); });
+  trackErrors(page, url);
   try {
     await page.setViewport({width:1280,height:1000});
     await page.goto(url,{waitUntil:'networkidle0'});
-    verify(await page.$$eval('link[rel="icon"]', icons => icons.length === 1 &&
-      icons[0].getAttribute('href') === '/favicon.png' && icons[0].type === 'image/png'), `${label}: browser tab uses the supplied PNG favicon`);
-    const favicon = await fetch(url + '/favicon.png');
-    verify(favicon.ok && favicon.headers.get('content-type')?.startsWith('image/png'), `${label}: favicon is served as PNG`);
+    verify(await page.$eval('.brand-wordmark', node => node.textContent === 'Handoff'), `${label}: the header shows the Handoff text wordmark`);
+    verify((await page.$$('link[rel~="icon"]')).length === 0, `${label}: the page has no custom favicon`);
     verify((await page.$$('.agent-card')).length === 12, `${label}: sample marketplace renders`);
     verify(await page.$eval('.results-count strong', node => node.textContent === '12'), `${label}: count reflects the displayed listings`);
     const guestAvatar = await page.$eval('.profile img', image => image.currentSrc);
@@ -213,15 +223,14 @@ async function checkHires(url, label) {
   const context = await browser.createBrowserContext();
   try {
     const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    trackErrors(page, url);
     await page.setViewport({width:1280,height:950});
     await page.goto(url, {waitUntil:'networkidle0'});
     await Promise.all([
       page.waitForNavigation({waitUntil:'networkidle0'}),
       page.click('.main-nav a[aria-label="My Hires"]'),
     ]);
-    verify(await page.title() === 'My Hires — Relay' &&
+    verify(await page.title() === 'My Hires — Handoff' &&
       await page.$eval('.hires-panel h1', heading => heading.textContent === 'My Hires') &&
       (await page.$$('.hire-live-card')).length === 5,
     `${label}: My Hires opens with active sample jobs`);
@@ -236,7 +245,7 @@ async function checkHires(url, label) {
       buttons.find(button => button.textContent === 'Show failed hires').click());
     await page.waitForSelector('.hire-table [data-status="failed"]');
     verify(await page.$eval('[aria-label="Search hires"]', input => input.value === ''),
-      `${label}: Ask Relay status shortcuts clear the search`);
+      `${label}: Ask Handoff status shortcuts clear the search`);
     await page.setViewport({width:390,height:844});
     await page.waitForSelector('.hire-mobile-card', {visible:true});
     await Promise.all([
@@ -261,11 +270,11 @@ try {
   staticApp.use((_req, res) => res.status(404).sendFile('404.html', { root: staticRoot }));
   const staticServer = await new Promise(resolve => { const server = staticApp.listen(0,'127.0.0.1',() => resolve(server)); });
   try {
-    const previewBase = process.env.RELAY_PREVIEW_URL || `http://127.0.0.1:${staticServer.address().port}`;
-    if (process.env.RELAY_PREVIEW_URL) assert.equal(new URL(previewBase).protocol,'https:');
+    const previewBase = process.env.HANDOFF_PREVIEW_URL || `http://127.0.0.1:${staticServer.address().port}`;
+    if (process.env.HANDOFF_PREVIEW_URL) assert.equal(new URL(previewBase).protocol,'https:');
     await checkMarketplace(previewBase, 'catalogue');
     await checkHires(previewBase, 'catalogue');
-    for (const path of ['/api/workspace','/data/relay.db','/server/store.js','/frontend/app/page.tsx','/.env','/.relay-csp.json']) {
+    for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);
       verify(response.status === 404, `public preview refuses ${path}`);
       verify((await response.text()).includes('Page not found'), `public preview returns its actual 404 page for ${path}`);

@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {generateKeyPairSync} from 'node:crypto';
 import express from 'express';
 import {openEmbeddedCommerceDatabase} from '../server/commerce/embedded.js';
+import {applyCommerceMigrations} from '../server/commerce/database.js';
 import {commerceConfig} from '../server/commerce/config.js';
 import {createCommerceApp} from '../server/commerce/app.js';
 import {createPiClient} from '../server/commerce/pi.js';
@@ -18,6 +19,7 @@ const MERCHANT='GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 const TOKEN_A='fixture-token-user-a-123456';
 const TOKEN_B='fixture-token-user-b-123456';
 const TX='a'.repeat(64);
+const LEGACY_MEMO='Relay Follow-up Desk / 30-day Testnet access';
 let db,provider,server,base,config;
 const entitlementKeys=generateKeyPairSync('ed25519');
 const PRIVATE_KEY=entitlementKeys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64');
@@ -56,10 +58,10 @@ before(async()=>{
     }
     res.end(JSON.stringify(payment));
   }));
-  config=commerceConfig({RELAY_PI_AUTH_ENABLED:'1',RELAY_PI_CHECKOUT_ENABLED:'1',
-    RELAY_SESSION_SECRET:'test-secret-'.repeat(4),RELAY_PI_API_KEY:'fixture-server-key',
-    RELAY_PI_MERCHANT_ADDRESS:MERCHANT,RELAY_PI_PRICE:'1.25',RELAY_DEVICE_ACTIVATION_ENABLED:'1',
-    RELAY_ENTITLEMENT_PRIVATE_KEY:PRIVATE_KEY,RELAY_ENTITLEMENT_PUBLIC_KEY:PUBLIC_KEY,RELAY_ENTITLEMENT_KID:'test-key-1'});
+  config=commerceConfig({HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',
+    HANDOFF_SESSION_SECRET:'test-secret-'.repeat(4),HANDOFF_PI_API_KEY:'fixture-server-key',
+    HANDOFF_PI_MERCHANT_ADDRESS:MERCHANT,HANDOFF_PI_PRICE:'1.25',HANDOFF_DEVICE_ACTIVATION_ENABLED:'1',
+    HANDOFF_ENTITLEMENT_PRIVATE_KEY:PRIVATE_KEY,HANDOFF_ENTITLEMENT_PUBLIC_KEY:PUBLIC_KEY,HANDOFF_ENTITLEMENT_KID:'test-key-1'});
   const pi=createPiClient({apiKey:config.apiKey,base:`http://127.0.0.1:${provider.address().port}/v2`});
   const app=express();
   server=await listen(app);
@@ -78,9 +80,9 @@ beforeEach(async()=>{
   scopes=['username','payments'];config.price='12500000';config.merchant=MERCHANT;
 });
 
-async function request(path,{session,body,method=body?'POST':'GET',headers={}}={}) {
+async function request(path,{session,body,method=body?'POST':'GET',headers={},csrfHeader='X-Handoff-CSRF'}={}) {
   const response=await fetch(base+'/api/commerce'+path,{method,headers:{...(body?{'Content-Type':'application/json',Origin:base}:{}),
-    ...(session?{Authorization:`Bearer ${session.token}`,'X-Relay-CSRF':session.csrf}:{}),...headers},
+    ...(session?{Authorization:`Bearer ${session.token}`,[csrfHeader]:session.csrf}:{}),...headers},
     body:body?JSON.stringify(body):undefined});
   return {status:response.status,body:await response.json(),headers:response.headers};
 }
@@ -104,7 +106,7 @@ async function machine(path,body) {
 }
 
 test('commerce schema records its applied migration',async()=>{
-  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2}]);
+  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3}]);
 });
 test('sign-in uses verified app UID, not payload UID or username',async()=>{
   const a=await login();const b=await login(TOKEN_B);
@@ -121,25 +123,50 @@ test('invalid Pi tokens cannot create an account',async()=>{
 test('origin and CSRF protect account and checkout mutations',async()=>{
   assert.equal((await request('/auth/pi',{body:{accessToken:TOKEN_A},headers:{Origin:'https://evil.example'}})).status,403);
   const session=await login();
-  assert.equal((await request('/intents',{session,body:{},headers:{'X-Relay-CSRF':'wrong'}})).status,403);
+  assert.equal((await request('/intents',{session,body:{},headers:{'X-Handoff-CSRF':'wrong'}})).status,403);
   assert.equal((await request('/purchases')).status,401);
+});
+test('older clients can use the legacy CSRF header but it does not override the current header',async()=>{
+  const session=await login();
+  const checkout={session,body:{},csrfHeader:'X-Relay-CSRF'};
+  assert.equal((await request('/intents',{...checkout,headers:{'X-Handoff-CSRF':'wrong'}})).body.code,'CSRF_DENIED');
+  assert.equal((await request('/intents',checkout)).status,201);
 });
 test('price is server-owned and repeated intent requests reuse one intent',async()=>{
   const session=await login();const {intent}=await purchase(session);
   assert.equal(intent.amount,1.25);
-  assert.equal(intent.memo,'Relay Follow-up Desk / 30-day Testnet access');
+  assert.equal(intent.memo,'Handoff Follow-up Desk / 30-day Testnet access');
   const again=await request('/intents',{session,body:{amount:999}});
   assert.deepEqual(again.body,intent);
+});
+test('a version 2 purchase keeps its original memo through migration and recovery',async()=>{
+  const session=await login();
+  const now=Date.now();
+  await db.transaction(async tx=>{
+    // Re-create version 2 in the in-memory test database, then apply the real migration.
+    await tx.query('ALTER TABLE relay_intents DROP COLUMN memo');
+    await tx.query('DELETE FROM relay_schema_migrations WHERE version=3');
+    await tx.query(`INSERT INTO relay_intents(id,account_id,agent,network,merchant,amount_stroops,state,created_at,expires_at)
+      VALUES('older-intent',$1,'follow-up-desk','Pi Testnet',$2,12500000,'open',$3,$4)`,[session.account.id,MERCHANT,now,now+60_000]);
+    await applyCommerceMigrations(tx);
+  });
+  const {id,intent}=await purchase(session);
+  assert.equal(intent.id,'older-intent');
+  assert.equal(intent.memo,LEGACY_MEMO);
+  assert.equal((await request(`/payments/${id}/approve`,{session,body:{}})).status,200);
+  payments.get(id).transaction={txid:TX,verified:true};
+  assert.equal((await request(`/payments/${id}/recover`,{session,body:{}})).status,200);
+  assert.equal(await count(),1);
 });
 test('another account cannot approve or recover your payment',async()=>{
   const a=await login();const b=await login(TOKEN_B);await purchase(a);
   assert.equal((await request('/payments/pay-a/approve',{session:b,body:{}})).status,404);
   assert.equal(calls.approve,0);assert.equal(await count(),0);
 });
-test('wrong amounts, networks, recipients, and directions are refused before approval',async()=>{
+test('wrong amounts, networks, recipients, directions, and memos are refused before approval',async()=>{
   const session=await login();await purchase(session);
   const original=structuredClone(payments.get('pay-a'));
-  for(const change of [{amount:0.1},{network:'Pi Network'},{to_address:'another-wallet'},{direction:'app_to_user'},{user_uid:'uid-b'}]) {
+  for(const change of [{amount:0.1},{network:'Pi Network'},{to_address:'another-wallet'},{direction:'app_to_user'},{user_uid:'uid-b'},{memo:LEGACY_MEMO}]) {
     payments.set('pay-a',{...structuredClone(original),...change});
     assert.equal((await request('/payments/pay-a/approve',{session,body:{}})).status,409);
   }

@@ -16,7 +16,7 @@ COPY server ./server
 COPY --from=build /app/frontend/out ./frontend/out
 RUN mkdir -m 0700 /data && chown node:node /data
 USER node
-ENV RELAY_HOST=0.0.0.0 RELAY_PORT=8080 RELAY_DB=/data/relay.db
+ENV HANDOFF_HOST=0.0.0.0 HANDOFF_PORT=8080 HANDOFF_DB=/data/handoff.db
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "server/index.js"]

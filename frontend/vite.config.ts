@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 
 function prerenderedPages(): Plugin {
   return {
-    name: 'relay-prerendered-pages',
+    name: 'handoff-prerendered-pages',
     configureServer(server) {
       return () =>
         server.middlewares.use(async (req, res, next) => {

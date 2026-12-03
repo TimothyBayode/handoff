@@ -1,5 +1,5 @@
 import {generateKeyPairSync,createPrivateKey} from 'node:crypto';
-import {demand,RelayError} from './errors.js';
+import {demand,HandoffError} from './errors.js';
 import {normalizePublicKey,verifyEntitlement,publicKeyBase64} from './entitlement-token.js';
 
 function exactOrigin(value) {
@@ -14,17 +14,17 @@ async function jsonRequest(url,body) {
   let response;
   try {response=await fetch(url,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(12_000)});}
-  catch {throw new RelayError('ACTIVATION_UNAVAILABLE','The activation service did not respond. Your local data was not changed.',503);}
+  catch {throw new HandoffError('ACTIVATION_UNAVAILABLE','The activation service did not respond. Your local data was not changed.',503);}
   const reader=response.body.getReader();let bytes=0,text='';const decoder=new TextDecoder();
   try {
     for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;
       if(bytes>32_000){await reader.cancel();throw new Error('response limit');}text+=decoder.decode(value,{stream:true});}
     const result=JSON.parse(text+decoder.decode());
-    if(!response.ok)throw new RelayError(result.code||'ACTIVATION_FAILED',result.error||'Activation failed.',response.status);
+    if(!response.ok)throw new HandoffError(result.code||'ACTIVATION_FAILED',result.error||'Activation failed.',response.status);
     return result;
   } catch(error) {
-    if(error instanceof RelayError)throw error;
-    throw new RelayError('ACTIVATION_RESPONSE_INVALID','The activation service returned an invalid response.',502);
+    if(error instanceof HandoffError)throw error;
+    throw new HandoffError('ACTIVATION_RESPONSE_INVALID','The activation service returned an invalid response.',502);
   } finally {reader.releaseLock();}
 }
 

@@ -1,7 +1,7 @@
 import { parseCsv, followUps, formatAmount } from '../shared/invoices.js';
 import { AGENT, checkGrant, makeGrant, permittedInput, presentGrant, revokeGrant } from './grants.js';
 import { hash, id } from './store.js';
-import { RelayError, demand } from './errors.js';
+import { HandoffError, demand } from './errors.js';
 
 export function createService(store, model, activation = {require(){}}) {
   const active = new Map();
@@ -17,7 +17,7 @@ export function createService(store, model, activation = {require(){}}) {
         !/[\x00-\x1f\x7f]/.test(name), 'BAD_NAME', 'Use a short file name.');
       let invoices;
       try { invoices = parseCsv(content); }
-      catch (error) { throw new RelayError('BAD_CSV', error.message); }
+      catch (error) { throw new HandoffError('BAD_CSV', error.message); }
       const inputId = id('in');
       store.db.prepare('INSERT INTO imports(id,name,content,digest,created_at) VALUES(?,?,?,?,?)')
         .run(inputId, name.trim(), content, hash(content), Date.now());

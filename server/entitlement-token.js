@@ -1,5 +1,5 @@
 import {createPrivateKey,createPublicKey,sign,verify,createHash} from 'node:crypto';
-import {demand,RelayError} from './errors.js';
+import {demand,HandoffError} from './errors.js';
 
 const encoded=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
 const keyFrom=(value,type)=>{
@@ -10,8 +10,8 @@ const keyFrom=(value,type)=>{
     demand(key.asymmetricKeyType==='ed25519','BAD_SIGNING_KEY','Entitlement keys must use Ed25519.');
     return key;
   } catch(error) {
-    if(error instanceof RelayError)throw error;
-    throw new RelayError('BAD_SIGNING_KEY','The entitlement signing key is invalid.');
+    if(error instanceof HandoffError)throw error;
+    throw new HandoffError('BAD_SIGNING_KEY','The entitlement signing key is invalid.');
   }
 };
 
@@ -44,7 +44,7 @@ export function readEntitlementClaims(token) {
   const parts=token.split('.');
   demand(parts.length===3&&parts.every(part=>/^[A-Za-z0-9_-]+$/.test(part)),'BAD_ENTITLEMENT','The activation record is invalid.',403);
   try {return JSON.parse(Buffer.from(parts[1],'base64url'));}
-  catch {throw new RelayError('BAD_ENTITLEMENT','The activation record is invalid.',403);}
+  catch {throw new HandoffError('BAD_ENTITLEMENT','The activation record is invalid.',403);}
 }
 export function verifyEntitlement(token,{publicKey,kid,issuer,deviceKey,now=Date.now()}) {
   demand(typeof token==='string'&&token.length<=8192,'BAD_ENTITLEMENT','The activation record is invalid.',403);
@@ -53,7 +53,7 @@ export function verifyEntitlement(token,{publicKey,kid,issuer,deviceKey,now=Date
   let header;
   const payload=readEntitlementClaims(token);
   try {header=JSON.parse(Buffer.from(parts[0],'base64url'));}
-  catch {throw new RelayError('BAD_ENTITLEMENT','The activation record is invalid.',403);}
+  catch {throw new HandoffError('BAD_ENTITLEMENT','The activation record is invalid.',403);}
   const key=keyFrom(publicKey,'public');
   demand(header.alg==='EdDSA'&&header.typ==='JWT'&&header.kid===kid&&
     verify(null,Buffer.from(`${parts[0]}.${parts[1]}`),key,Buffer.from(parts[2],'base64url')),

@@ -5,7 +5,7 @@ import express from 'express';
 import puppeteer from 'puppeteer';
 
 const record = process.argv.includes('--record');
-const reference = process.env.RELAY_UI_BASELINE || JSON.parse(await readFile('probe-shots/migration-baseline.json', 'utf8')).directory;
+const reference = process.env.HANDOFF_UI_BASELINE || JSON.parse(await readFile('probe-shots/migration-baseline.json', 'utf8')).directory;
 const directory = record ? join(reference, 'export') : resolve('frontend/out');
 const captures = record ? join(reference, 'captures') : resolve('probe-shots/vite-parity');
 const config = JSON.parse(await readFile(record ? join(reference, 'deployment.json') : '.vercel/output/config.json', 'utf8'));

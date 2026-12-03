@@ -58,7 +58,7 @@ test('model output cannot replace the invoice facts with a figure or statement',
     assert.throws(() => parseDraftResponse(JSON.stringify({drafts:[{row:1,text}]}),[{id:'A'}]), {code:'MODEL_OUTPUT_INVALID'});
   }
 });
-test('real HTTP adapter uses only row ages and inserts invoice facts in Relay', async t => {
+test('real HTTP adapter uses only row ages and inserts invoice facts in Handoff', async t => {
   let captured;
   const url = await provider(t, async (req,res) => {
     res.setHeader('Content-Type','application/json');

@@ -12,18 +12,19 @@ const privateKey=hosted.privateKey.export({format:'der',type:'pkcs8'}).toString(
 const keys=loadEntitlementKeys({privateKey,publicKey,kid:'test-key'});
 const device=generateKeyPairSync('ed25519');
 const deviceKey=device.publicKey.export({format:'der',type:'spki'}).toString('base64');
-const payload=(now=Date.now())=>({iss:'https://relay.example',aud:'relay-local-agent',sub:'account',device:'device',
+const issuer='https://handoff.example';
+const payload=(now=Date.now())=>({iss:issuer,aud:'relay-local-agent',sub:'account',device:'device',
   entitlement:'entitlement',agent:'follow-up-desk',network:'Pi Testnet',device_key:keyFingerprint(deviceKey),
   iat:Math.floor(now/1000),exp:Math.floor(now/1000)+3600,jti:randomUUID()});
 
 test('signed entitlements reject tampering, wrong devices, and expiry',async()=>{
   const claims=payload();
   const token=signEntitlement(keys,claims);
-  assert.equal(verifyEntitlement(token,{publicKey,kid:'test-key',issuer:'https://relay.example',deviceKey}).device,'device');
-  assert.throws(()=>verifyEntitlement(token+'x',{publicKey,kid:'test-key',issuer:'https://relay.example',deviceKey}));
+  assert.equal(verifyEntitlement(token,{publicKey,kid:'test-key',issuer,deviceKey}).device,'device');
+  assert.throws(()=>verifyEntitlement(token+'x',{publicKey,kid:'test-key',issuer,deviceKey}));
   const other=generateKeyPairSync('ed25519').publicKey.export({format:'der',type:'spki'}).toString('base64');
-  assert.throws(()=>verifyEntitlement(token,{publicKey,kid:'test-key',issuer:'https://relay.example',deviceKey:other}));
-  assert.throws(()=>verifyEntitlement(token,{publicKey,kid:'test-key',issuer:'https://relay.example',deviceKey,now:Date.now()+3_700_000}));
+  assert.throws(()=>verifyEntitlement(token,{publicKey,kid:'test-key',issuer,deviceKey:other}));
+  assert.throws(()=>verifyEntitlement(token,{publicKey,kid:'test-key',issuer,deviceKey,now:Date.now()+3_700_000}));
 });
 
 test('local activation stores the device key only after verifying the hosted signature',async t=>{

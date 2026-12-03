@@ -1,8 +1,7 @@
 # Handoff
 
-An agent marketplace frontend with a separate, local-first workflow backend.
-
-[Public preview](https://relay-xarkgg.vercel.app) · [Repository](https://github.com/xarkgg/relay)
+Handoff is a marketplace for personal AI agents that run locally. The public
+storefront is a sample preview. Follow-up Desk keeps invoice work on your machine.
 
 The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It displays labelled sample
 agent listings with search, category/pricing filters, sorting, saved views, and
@@ -16,17 +15,17 @@ origins and how to call them. The marketplace still shows sample data.
 
 ## Project layout
 
-- `frontend/src/pages/` — the existing React pages.
-- `frontend/src/components/` — interactive marketplace UI.
-- `frontend/src/styles.css` — the original interface stylesheet, preserved unchanged.
-- `frontend/src/tailwind.css` — Tailwind theme/utilities, with Preflight disabled
+- `frontend/src/pages/`: React pages.
+- `frontend/src/components/`: marketplace UI.
+- `frontend/src/styles.css`: marketplace stylesheet.
+- `frontend/src/tailwind.css`: Tailwind theme and utilities, with Preflight disabled
   to preserve existing element defaults and styling.
-- `frontend/index.html` — shared document metadata and the pre-rendered page mount.
-- `frontend/vite.config.ts` — Vite, React, Tailwind, and development page rendering.
-- `frontend/public/` — static assets, including `favicon.png`.
-- `server/` — Express, local SQLite storage, grants, and workflow logic.
-- `shared/` — invoice validation and frontend security-policy helpers.
-- `scripts/` and `tests/` — builds and verification.
+- `frontend/index.html`: shared document metadata and the pre-rendered page mount.
+- `frontend/vite.config.ts`: Vite, React, Tailwind, and development page rendering.
+- `frontend/public/`: static assets.
+- `server/`: local workspace and hosted commerce APIs.
+- `shared/`: invoice validation and frontend security-policy helpers.
+- `scripts/` and `tests/`: builds and verification.
 
 Dependencies and scripts are managed by the root `package.json` and
 `package-lock.json`. There is no separate frontend install or pnpm lockfile.
@@ -94,15 +93,16 @@ Dates use YYYY-MM-DD in UTC. Status is `unpaid`, `paid`, or `void`. Amounts have
 at most seven decimal places. Registers are limited to 256 KB and 500 invoices.
 Selected registers must not contain overlapping invoice IDs.
 
-Settings are documented in `.env.example` and keep the `RELAY_*` prefix. Data
-lives in `data/relay.db` by default. The database is local but not encrypted.
-Use operating-system access controls and disk encryption. The runtime is for one
-operator, not a shared host.
+Use the `HANDOFF_*` settings in `.env.example`. Existing `RELAY_*` settings are
+still read when the corresponding `HANDOFF_*` setting is absent. New workspace
+installs use `data/handoff.db`. If that file is absent, an existing `data/relay.db`
+is reused. The local database is not encrypted. Use operating-system access
+controls and disk encryption. The runtime is for one operator, not a shared host.
 
 ## Local AI
 
-Set `RELAY_MODEL_URL` to a local OpenAI-compatible endpoint that supports JSON
-Schema output and `RELAY_MODEL_NAME` to its model ID. Restart the backend and
+Set `HANDOFF_MODEL_URL` to a local OpenAI-compatible endpoint that supports JSON
+Schema output and `HANDOFF_MODEL_NAME` to its model ID. Restart the backend and
 check `/api/model` before choosing `local-model`. Handoff sends only batch row
 numbers and days overdue to the model. It validates the follow-up questions and
 inserts invoice IDs, customer names, due dates, and amounts from the register.
@@ -145,9 +145,9 @@ wallet seeds, and private environment values must never be added to frontend
 code, public environment variables, Git, logs, or chat. Redacted `.env.example`
 files can be shared; real environment files and Pi validation keys stay ignored.
 
-See `.env.example` for the server settings. `RELAY_PI_AUTH_ENABLED`,
-`RELAY_PI_CHECKOUT_ENABLED`, and `RELAY_DEVICE_ACTIVATION_ENABLED` are off by
-default. Set `RELAY_DATABASE_URL` or a managed `DATABASE_URL`/`POSTGRES_URL`
+See `.env.example` for the server settings. `HANDOFF_PI_AUTH_ENABLED`,
+`HANDOFF_PI_CHECKOUT_ENABLED`, and `HANDOFF_DEVICE_ACTIVATION_ENABLED` are off by
+default. Set `HANDOFF_DATABASE_URL` or a managed `DATABASE_URL`/`POSTGRES_URL`
 before enabling hosted sign-in. Testnet checkout also needs a Staging app
 wallet, its public merchant address, the server API key, and an explicit price.
 For signed activation, give the workspace only the exact commerce origin,
@@ -183,11 +183,11 @@ comparison has zero tolerance; Chromium's first-capture compositor warm-up is
 applied equally to the reference and candidate.
 
 Reference exports and screenshots are local verifier artifacts, not production
-assets or committed data. `RELAY_UI_BASELINE` can point to a saved reference
+assets or committed data. `HANDOFF_UI_BASELINE` can point to a saved reference
 directory; otherwise the verifier reads the ignored
 `probe-shots/migration-baseline.json` produced during the migration.
 
-Install Puppeteer on the verifier or set `RELAY_PUPPETEER_PATH` to an existing ESM
+Install Puppeteer on the verifier or set `HANDOFF_PUPPETEER_PATH` to an existing ESM
 module, and set
 `PUPPETEER_EXECUTABLE_PATH` to the Chromium binary if needed. Screenshots are
 written to ignored `probe-shots/`. No browser library is a production dependency.
@@ -197,5 +197,5 @@ and real-browser probe on Node.js 24 for pushes to `main` and pull requests. Aft
 deploying the new frontend, verify the deployed preview as well as the local build:
 
 ```sh
-RELAY_PREVIEW_URL=https://relay-xarkgg.vercel.app npm run probe
+HANDOFF_PREVIEW_URL=https://your-preview.example npm run probe
 ```

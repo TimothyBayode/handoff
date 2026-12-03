@@ -21,10 +21,10 @@ export default function PrivacyPage() {
       <section>
         <h2>Local backend</h2>
         <p>
-          Relay&apos;s separate local backend stores imported CSV files,
+          Handoff&apos;s separate local backend stores imported CSV files,
           permission grants, runs, reminder drafts, approvals, exports, and
           activity in a local SQLite database. That data is not included in the
-          public frontend build. The database is not encrypted by Relay, so it
+          public frontend build. The database is not encrypted by Handoff, so it
           should be protected with operating-system access controls and disk
           encryption.
         </p>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <h2>Drafting and payments</h2>
         <p>
           Local-model drafting is used only when an operator explicitly
-          configures a local model. Relay does not send reminders or verify
+          configures a local model. Handoff does not send reminders or verify
           invoice payment status. Pi purchases, wallet verification, and signed
           entitlements are not available in this build. The marketplace preview
           does not launch any of the displayed agents.

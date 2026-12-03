@@ -4,15 +4,15 @@ import SiteHeader from '../site-header'
 export default function HiresShell({
   children,
   searchRow,
-  onAskRelay,
+  onAskHandoff,
 }: {
   children: ReactNode
   searchRow?: ReactNode
-  onAskRelay?: () => void
+  onAskHandoff?: () => void
 }) {
   return (
     <div className="app-shell hires-shell">
-      <SiteHeader page="hires" onAskRelay={onAskRelay} />
+      <SiteHeader page="hires" onAskHandoff={onAskHandoff} />
       <main className={searchRow ? 'workspace' : 'hires-workspace'}>
         {searchRow}
         {searchRow ? <div className="content-area">{children}</div> : children}

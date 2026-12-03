@@ -6,8 +6,8 @@ import {isPiAddress} from '../shared/pi-address.js';
 import {verifiedAmount} from '../server/commerce/payments.js';
 
 const merchant = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
-const configured = {RELAY_PI_AUTH_ENABLED:'1',RELAY_PI_CHECKOUT_ENABLED:'1',RELAY_SESSION_SECRET:'x'.repeat(32),
-  RELAY_PI_API_KEY:'fixture-server-key',RELAY_PI_MERCHANT_ADDRESS:merchant,RELAY_PI_PRICE:'1.25'};
+const configured = {HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',HANDOFF_SESSION_SECRET:'x'.repeat(32),
+  HANDOFF_PI_API_KEY:'fixture-server-key',HANDOFF_PI_MERCHANT_ADDRESS:merchant,HANDOFF_PI_PRICE:'1.25'};
 
 test('commerce defaults to disabled Testnet features',()=>{
   const config=commerceConfig({});
@@ -18,14 +18,20 @@ test('commerce defaults to disabled Testnet features',()=>{
 test('merchant addresses require a StrKey checksum',()=>{
   assert.equal(isPiAddress(merchant),true);
   assert.equal(isPiAddress(merchant.slice(0,-1)+'A'),false);
-  assert.throws(()=>commerceConfig({...configured,RELAY_PI_MERCHANT_ADDRESS:merchant.slice(0,-1)+'A'}));
+  assert.throws(()=>commerceConfig({...configured,HANDOFF_PI_MERCHANT_ADDRESS:merchant.slice(0,-1)+'A'}));
 });
 test('checkout is explicitly priced and cannot charge Mainnet',()=>{
   assert.equal(commerceConfig(configured).price,'12500000');
-  for(const change of [{RELAY_PI_PRICE:''},{RELAY_PI_NETWORK:'Pi Network'},{RELAY_PI_AUTH_ENABLED:'0'},
-    {RELAY_PI_API_KEY:''},{RELAY_SESSION_SECRET:'short'},{RELAY_PI_SANDBOX:'yes'},{RELAY_PI_SANDBOX:'0'}]) {
+  for(const change of [{HANDOFF_PI_PRICE:''},{HANDOFF_PI_NETWORK:'Pi Network'},{HANDOFF_PI_AUTH_ENABLED:'0'},
+    {HANDOFF_PI_API_KEY:''},{HANDOFF_SESSION_SECRET:'short'},{HANDOFF_PI_SANDBOX:'yes'},{HANDOFF_PI_SANDBOX:'0'}]) {
     assert.throws(()=>commerceConfig({...configured,...change}));
   }
+});
+test('legacy commerce settings work and explicit Handoff settings take precedence',()=>{
+  const legacy=Object.fromEntries(Object.entries(configured).map(([key,value])=>[key.replace('HANDOFF_','RELAY_'),value]));
+  assert.deepEqual(commerceConfig(legacy),commerceConfig(configured));
+  assert.equal(commerceConfig({...legacy,HANDOFF_PI_CHECKOUT_ENABLED:'0'}).checkoutEnabled,false);
+  assert.throws(()=>commerceConfig({...legacy,HANDOFF_PI_API_KEY:''}),error=>error.code==='BAD_CONFIG');
 });
 test('one-stroop amounts work while imprecise numbers are refused',()=>{
   assert.equal(verifiedAmount(0.0000001),'1');

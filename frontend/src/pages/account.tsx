@@ -33,7 +33,7 @@ export default function AccountPage({ page }: { page: 'profile' | 'settings' }) 
           />
           <div>
             <h2>Guest profile</h2>
-            <p>You&apos;re browsing Relay as a guest.</p>
+            <p>You&apos;re browsing Handoff as a guest.</p>
           </div>
         </section>
       ) : (

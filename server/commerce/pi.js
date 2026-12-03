@@ -1,4 +1,4 @@
-import { RelayError, demand } from '../errors.js';
+import { HandoffError, demand } from '../errors.js';
 
 export function createPiClient({apiKey = '', base = 'https://api.minepi.com/v2'} = {}) {
   async function request(path, {method = 'GET', token, body} = {}) {
@@ -7,8 +7,8 @@ export function createPiClient({apiKey = '', base = 'https://api.minepi.com/v2'}
       response = await fetch(base + path, {method, redirect:'error', signal:AbortSignal.timeout(12_000),
         headers:{Authorization:token ? `Bearer ${token}` : `Key ${apiKey}`, 'Content-Type':'application/json'},
         body:body ? JSON.stringify(body) : undefined});
-    } catch { throw new RelayError('PI_UNAVAILABLE','Pi did not confirm this request. It can be safely checked again.',503); }
-    if (token && response.status === 401) throw new RelayError('PI_AUTH_FAILED','Pi could not verify this sign-in.',401);
+    } catch { throw new HandoffError('PI_UNAVAILABLE','Pi did not confirm this request. It can be safely checked again.',503); }
+    if (token && response.status === 401) throw new HandoffError('PI_AUTH_FAILED','Pi could not verify this sign-in.',401);
     demand(response.ok,'PI_UNAVAILABLE','Pi did not confirm this request. It can be safely checked again.',503);
     const reader = response.body.getReader();
     let bytes = 0, text = '';
@@ -22,7 +22,7 @@ export function createPiClient({apiKey = '', base = 'https://api.minepi.com/v2'}
         text += decoder.decode(value,{stream:true});
       }
       return JSON.parse(text + decoder.decode());
-    } catch { throw new RelayError('PI_RESPONSE_INVALID','Pi returned an invalid response. No access was granted.',502); }
+    } catch { throw new HandoffError('PI_RESPONSE_INVALID','Pi returned an invalid response. No access was granted.',502); }
     finally { reader.releaseLock(); }
   }
   const paymentPath = id => {

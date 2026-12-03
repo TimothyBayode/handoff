@@ -42,7 +42,7 @@ All paths in this section start with `/api/commerce`.
    and sets an HttpOnly session cookie. The Pi token is used for verification
    and is never stored by Handoff. Request `payments` as well before buying or
    recovering a payment, then exchange the new Pi token for a Handoff session.
-3. Send `Content-Type: application/json` and `X-Relay-CSRF` on authenticated
+3. Send `Content-Type: application/json` and `X-Handoff-CSRF` on authenticated
    writes. Use the cookie with same-origin requests. If the Pi Sandbox blocks
    cookies, send `Authorization: Bearer <session token>` instead. Keep
    the token only in memory, never in browser storage or a URL. Replace the
@@ -70,6 +70,8 @@ retrying does not extend it. On `PAYMENT_PENDING` or an uncertain provider
 response, check the existing payment rather than starting another. A confirmed
 `PAYMENT_CANCELLED` does not grant access. Use `/purchases` to display the
 server's account state. Checkout rejects Mainnet payments.
+New checkouts use the Handoff memo. An older purchase keeps its original memo
+so it can still be recovered.
 
 An entitlement in `GET /purchases` has `id`, `agent`, `network`, `starts_at`,
 and `expires_at`. The first agent ID is `follow-up-desk`. A pending intent has
@@ -96,8 +98,10 @@ entitlement.
 Open a session with `GET /api/bootstrap`. It returns `mode: "local"`, `csrf`,
 `model`, `activation`, and the workspace snapshot (`imports`, `grants`, `runs`,
 `drafts`, `events`). It sets a local HttpOnly cookie. For writes, send the cookie,
-JSON, and `X-Relay-CSRF`; browsers supply the required same-origin `Origin`
+JSON, and `X-Handoff-CSRF`; browsers supply the required same-origin `Origin`
 header. The commerce session is not used for workspace requests.
+Existing clients can still send `X-Relay-CSRF` when `X-Handoff-CSRF` is absent.
+This also applies to marketplace requests.
 
 | Request | Body and result |
 | --- | --- |

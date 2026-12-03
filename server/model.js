@@ -1,4 +1,4 @@
-import { RelayError, demand } from './errors.js';
+import { HandoffError, demand } from './errors.js';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]',
   'modelrunner.docker.internal', 'model-runner.docker.internal']);
@@ -17,7 +17,7 @@ async function boundedText(response, limit = 64_000) {
       bytes += value.byteLength;
       if (bytes > limit) {
         await reader.cancel();
-        throw new RelayError('MODEL_OUTPUT_INVALID', 'The model response was too large.', 502);
+        throw new HandoffError('MODEL_OUTPUT_INVALID', 'The model response was too large.', 502);
       }
       text += decoder.decode(value, { stream: true });
     }
@@ -39,7 +39,7 @@ export function parseDraftResponse(value, invoices) {
     'MODEL_OUTPUT_INVALID', 'The model returned an invalid draft response.', 502);
   let result;
   try { result = JSON.parse(value); }
-  catch { throw new RelayError('MODEL_OUTPUT_INVALID', 'The model did not return valid draft JSON.', 502); }
+  catch { throw new HandoffError('MODEL_OUTPUT_INVALID', 'The model did not return valid draft JSON.', 502); }
   demand(result && Array.isArray(result.drafts) && result.drafts.length === invoices.length,
     'MODEL_OUTPUT_INVALID', 'The model did not return the requested drafts.', 502);
   return result.drafts.map((draft, index) => {
@@ -78,7 +78,7 @@ function draftFormat(count) {
 export function createModel({ url = '', name = '' } = {}) {
   const endpoint = localEndpoint(url);
   demand(Boolean(endpoint) === Boolean(name), 'MODEL_CONFIG_INCOMPLETE',
-    'Set both RELAY_MODEL_URL and RELAY_MODEL_NAME, or leave both empty.');
+    'Set both HANDOFF_MODEL_URL and HANDOFF_MODEL_NAME, or leave both empty.');
   const configured = Boolean(endpoint);
   return {
     configured,
@@ -115,18 +115,18 @@ export function createModel({ url = '', name = '' } = {}) {
           signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
         });
       } catch {
-        throw new RelayError('MODEL_UNAVAILABLE', 'Local drafting did not finish. No cloud fallback was used.', 503);
+        throw new HandoffError('MODEL_UNAVAILABLE', 'Local drafting did not finish. No cloud fallback was used.', 503);
       }
       demand(response.ok, 'MODEL_UNAVAILABLE', 'The local model could not draft this batch. No cloud fallback was used.', 503);
       let text;
       try { text = await boundedText(response); }
       catch (error) {
-        if (error instanceof RelayError) throw error;
-        throw new RelayError('MODEL_UNAVAILABLE', 'Local drafting did not finish. No cloud fallback was used.', 503);
+        if (error instanceof HandoffError) throw error;
+        throw new HandoffError('MODEL_UNAVAILABLE', 'Local drafting did not finish. No cloud fallback was used.', 503);
       }
       let result;
       try { result = JSON.parse(text); }
-      catch { throw new RelayError('MODEL_OUTPUT_INVALID', 'The model response was not valid JSON.', 502); }
+      catch { throw new HandoffError('MODEL_OUTPUT_INVALID', 'The model response was not valid JSON.', 502); }
       return parseDraftResponse(result.choices?.[0]?.message?.content, invoices);
     }
   };
