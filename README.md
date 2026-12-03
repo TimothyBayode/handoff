@@ -81,6 +81,12 @@ survives `docker compose down`. On Docker Desktop with Model Runner enabled, use
 `docker compose -f compose.yaml -f compose.model.yaml up --build` to include
 SmolLM2. The first launch downloads the model and uses the same data volume.
 
+Run `npm run probe:desktop` with a local Docker engine and a current Docker
+Compose. It builds a disposable workspace on a free loopback port, checks that
+only an approved synthetic draft can be exported, and replaces the container
+to check that the named volume kept the records. It removes the test resources
+afterward. The check parses the Model Runner config without running inference.
+
 ### Backend invoice format
 
 ```csv
