@@ -49,12 +49,18 @@ async function checkLanding(url, label) {
     await page.setJavaScriptEnabled(false);
     await page.goto(url,{waitUntil:'networkidle0'});
     verify(await page.title() === 'Handoff — AI Agents Marketplace' &&
-      await page.$eval('.landing-hero h1', node => node.textContent === 'Hand off the busywork.') &&
+      await page.$eval('.landing-hero h1', node => node.innerText.replace(/\s+/g, ' ').trim() === 'Hand off busywork to the right AI agent') &&
       (await page.$$('.agent-card')).length === 0,
     `${label}: the root URL renders the landing page without JavaScript`);
     verify(await page.$eval('.landing-cta', link => link.getAttribute('href') === '/agents/') &&
-      await page.$eval('.landing-secondary', link => link.getAttribute('href') === '/auth/'),
-    `${label}: the landing page links to the agents catalogue and wallet connection`);
+      await page.$eval('.landing-sign-in', link => link.getAttribute('href') === '/auth/') &&
+      await page.$$eval('.landing-nav a', links => links.every(link => document.getElementById(link.hash.slice(1)))),
+    `${label}: the landing page links to its sections, the agent catalogue and sign-in`);
+    await page.click('label[for="landing-price-hires"]');
+    await page.click('.landing-faq summary');
+    verify(await page.$eval('.landing-price-card--hires a', link => link.pathname === '/hires/' && link.getClientRects().length > 0) &&
+      await page.$eval('.landing-faq', item => item.open),
+    `${label}: pricing options and FAQs work without JavaScript`);
     await Promise.all([
       page.waitForNavigation({waitUntil:'networkidle0'}),
       page.click('.landing-cta'),
@@ -69,6 +75,11 @@ async function checkLanding(url, label) {
     ]);
     verify(new URL(page.url()).pathname === '/' && await page.$('.landing-hero'),
       `${label}: the Handoff wordmark opens the landing page`);
+    await page.focus('#calculator input[type="range"]');
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => document.querySelector('.landing-estimate-total output').value === '20 h');
+    verify(await page.$eval('.landing-estimate-gauge strong', node => node.textContent === '67%'),
+      `${label}: changing the task count updates the time estimate and retains the per-task reduction`);
     await page.click('.landing [aria-label="Toggle color theme"]');
     await page.waitForSelector('html[data-theme="dark"]');
     verify(await page.$eval('html', node => node.scrollWidth === innerWidth) &&
@@ -88,7 +99,8 @@ async function checkMarketplace(base, label) {
     await page.setViewport({width:1280,height:1000});
     await page.goto(url,{waitUntil:'networkidle0'});
     verify(await page.$eval('.brand-wordmark', node => node.textContent === 'Handoff'), `${label}: the header shows the Handoff text wordmark`);
-    verify((await page.$$('link[rel~="icon"]')).length === 0, `${label}: the page has no custom favicon`);
+    verify(await page.$eval('link[rel~="icon"]', link => new URL(link.href).pathname === '/favicon.jpg'),
+      `${label}: the page uses the shared Handoff favicon`);
     verify((await page.$$('.agent-card')).length === 12, `${label}: sample marketplace renders`);
     verify(await page.$eval('.results-count strong', node => node.textContent === '12'), `${label}: count reflects the displayed listings`);
     const guestAvatar = await page.$eval('.profile img', image => image.currentSrc);

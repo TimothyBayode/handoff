@@ -4,6 +4,7 @@
 @import './styles.css';
 @import './hires/styles.css';
 @import './pages/auth/styles.css';
+@import './pages/landing/styles.css';
 
 /* No Preflight: keep the existing element defaults and original CSS unchanged. */
 @source '../index.html';

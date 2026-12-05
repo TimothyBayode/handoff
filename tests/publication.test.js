@@ -63,6 +63,8 @@ test('frontend source, assets and runtime versions match their recorded baseline
   const files = {
     marketplace: 'src/components/marketplace.tsx',
     styles: 'src/styles.css',
+    landing: 'src/pages/landing.tsx',
+    landingStyles: 'src/pages/landing/styles.css',
     privacy: 'src/pages/privacy.tsx',
     notFound: 'src/pages/not-found.tsx',
     auth: 'src/pages/auth/index.tsx',
