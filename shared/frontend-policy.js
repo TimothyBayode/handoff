@@ -8,23 +8,27 @@ export function inlineScriptHashes(html) {
     .map(([, , content]) => `sha256-${createHash('sha256').update(content).digest('base64')}`))].sort();
 }
 
-export function frontendPolicy(scriptHashes = [], frameAncestors = ["'none'"]) {
+export function frontendPolicy(scriptHashes = [], frameAncestors = ["'none'"], { piAuth = false } = {}) {
   if (!Array.isArray(scriptHashes) || scriptHashes.some(value =>
     typeof value !== 'string' || !/^sha256-[A-Za-z0-9+/]{43}=$/.test(value))) {
     throw new Error('Invalid frontend script hashes. Rebuild the frontend.');
   }
   const scripts = ["'self'", ...new Set(scriptHashes.map(value => `'${value}'`))].join(' ');
-  return `default-src 'self'; script-src ${scripts}; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors ${frameAncestors.join(' ')}`;
+  const piScript = piAuth ? ' https://sdk.minepi.com' : '';
+  const piConnect = piAuth
+    ? ' https://api.minepi.com https://sdk.minepi.com https://socialchain.app' : '';
+  const frameSrc = piAuth ? '; frame-src https://sdk.minepi.com https://sandbox.minepi.com' : '';
+  return `default-src 'self'; script-src ${scripts}${piScript}; style-src 'self'; img-src 'self' data:; connect-src 'self'${piConnect}; object-src 'none'; base-uri 'none'; form-action 'self'${frameSrc}; frame-ancestors ${frameAncestors.join(' ')}`;
 }
 
-export function deploymentConfig(scriptHashes = [], previewPaths = []) {
+export function deploymentConfig(scriptHashes = [], previewPaths = [], options = {}) {
   return {
     version: 3,
     routes: [
       {
         src: '/.*',
         headers: {
-          'Content-Security-Policy': frontendPolicy(scriptHashes),
+          'Content-Security-Policy': frontendPolicy(scriptHashes, ["'none'"], options),
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'no-referrer',
           'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'

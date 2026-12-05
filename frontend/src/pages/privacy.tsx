@@ -1,7 +1,7 @@
 export default function PrivacyPage() {
   return (
     <main className="privacy-page">
-      <a className="privacy-back" href="/">
+      <a className="privacy-back" href="/agents/">
         ← Back to the marketplace
       </a>
       <p className="privacy-kicker">Development build</p>
@@ -11,10 +11,14 @@ export default function PrivacyPage() {
         <h2>Marketplace preview</h2>
         <p>
           The marketplace displays sample agent listings in your browser. It
-          does not include analytics, an account system, Pi authentication, Pi
-          payments, or document uploads. Likes, stars, saved agents, and filters
-          are kept in memory for this visit only. Your hosting provider may
-          retain ordinary access logs such as IP addresses and request times.
+          does not include analytics or document uploads. Likes, stars, saved
+          agents, and filters are kept in memory for this visit only. When the
+          operator configures the separate commerce service, you can sign in
+          with your Pi profile from <code>/auth</code>: Handoff reads your Pi
+          username, stores a session in a secure cookie, and never sees your Pi
+          password. Pi payments and the hosted account service stay disabled
+          until explicitly configured. Your hosting provider may retain
+          ordinary access logs such as IP addresses and request times.
         </p>
       </section>
 

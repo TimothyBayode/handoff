@@ -21,6 +21,7 @@ app.use(express.static(directory));
 app.use((_req, res) => res.status(404).sendFile('404.html', { root: directory }));
 const server = await new Promise(resolve => { const server = app.listen(0, '127.0.0.1', () => resolve(server)); });
 const base = `http://127.0.0.1:${server.address().port}`;
+const marketplaceUrl = record ? base : `${base}/agents/`;
 const browser = await puppeteer.launch({ headless: true,
   timeout: 30_000, protocolTimeout: 30_000,
   executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
@@ -112,7 +113,7 @@ async function pageFor(context, width, javascript = true) {
 }
 
 async function reset(page) {
-  await page.goto(base, { waitUntil: 'networkidle0' });
+  await page.goto(marketplaceUrl, { waitUntil: 'networkidle0' });
   // A search/reset proves hydration completed before subsequent interactions.
   await page.type('[aria-label="Search agents"]', 'Domain');
   await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 1);
@@ -160,7 +161,7 @@ try {
       await frame(page, `${width}-404`);
       await page.close();
       const noJs = await pageFor(context, width, false);
-      await noJs.goto(base, { waitUntil: 'networkidle0' });
+      await noJs.goto(marketplaceUrl, { waitUntil: 'networkidle0' });
       await frame(noJs, `${width}-no-javascript`, false);
     } finally { await context.close(); }
   }

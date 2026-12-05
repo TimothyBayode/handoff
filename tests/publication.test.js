@@ -19,6 +19,12 @@ test('Vercel uses the static frontend export and generated deployment configurat
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   assert.match(csp, /frame-ancestors 'none'/);
+  assert.doesNotMatch(csp, /sdk\.minepi\.com/);
+  const commerceCsp = deploymentConfig([], [], { piAuth: true }).routes[0].headers['Content-Security-Policy'];
+  assert.match(commerceCsp, /script-src 'self' https:\/\/sdk\.minepi\.com;/);
+  assert.match(commerceCsp, /connect-src 'self' https:\/\/api\.minepi\.com https:\/\/sdk\.minepi\.com https:\/\/socialchain\.app;/);
+  assert.match(commerceCsp, /frame-src https:\/\/sdk\.minepi\.com https:\/\/sandbox\.minepi\.com;/);
+  assert.doesNotMatch(commerceCsp, /unsafe-inline|unsafe-eval|http:\/\//);
   assert.equal(output.routes[0].headers['X-Content-Type-Options'], 'nosniff');
   assert.equal(output.routes[0].headers['X-Frame-Options'], undefined);
 });
@@ -54,7 +60,7 @@ test('frontend uses Vite, React, TypeScript, and Tailwind without a global reset
 
 test('frontend source, assets and runtime versions match their recorded baseline', async () => {
   const reference = JSON.parse(await readFile(new URL('./fixtures/frontend-ui.json', import.meta.url), 'utf8'));
-  const files = { marketplace:'src/components/marketplace.tsx', styles:'src/styles.css', privacy:'src/pages/privacy.tsx', notFound:'src/pages/not-found.tsx' };
+  const files = { marketplace:'src/components/marketplace.tsx', styles:'src/styles.css', privacy:'src/pages/privacy.tsx', notFound:'src/pages/not-found.tsx', auth:'src/pages/auth.tsx', piAuth:'src/pi-auth.ts' };
   for (const [name, path] of Object.entries(files)) {
     const content = await readFile(new URL(`../frontend/${path}`, import.meta.url));
     assert.equal(createHash('sha256').update(content).digest('hex'), reference.fingerprints[name], `${name} changed from the recorded frontend baseline`);

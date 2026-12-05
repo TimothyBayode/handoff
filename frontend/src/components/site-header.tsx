@@ -113,7 +113,7 @@ export default function SiteHeader({
 
   return (
     <header className={`topbar${dark ? ' dark-mode' : ''}`}>
-      <a className="brand" href={page === 'hires' ? '/' : '#top'} aria-label="Handoff home">
+      <a className="brand" href="/" aria-label="Handoff home">
         <span className="brand-wordmark">Handoff</span>
       </a>
       <nav

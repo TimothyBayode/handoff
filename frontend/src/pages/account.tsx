@@ -18,7 +18,7 @@ function AppearanceSetting() {
 export default function AccountPage({ page }: { page: 'profile' | 'settings' }) {
   return (
     <main className="privacy-page">
-      <a className="privacy-back" href="/">
+      <a className="privacy-back" href="/agents/">
         ← Back to the marketplace
       </a>
       <h1>{page === 'profile' ? 'Profile' : 'Setting'}</h1>

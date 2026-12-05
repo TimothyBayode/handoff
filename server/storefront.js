@@ -15,7 +15,7 @@ if (origin.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(o
 const db = !config.authEnabled ? undefined : config.databaseUrl
   ? await openCommerceDatabase(config) : await openEmbeddedCommerceDatabase(config.pgliteDir);
 const frontendDir = fileURLToPath(new URL('../frontend/out/', import.meta.url));
-const policy = localFrontendPolicy(frontendDir, []);
+const policy = localFrontendPolicy(frontendDir, [], { piAuth: config.authEnabled });
 const app = express();
 app.disable('x-powered-by');
 app.use((_req,res,next) => {

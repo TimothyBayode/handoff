@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { ChevronDown, LifeBuoy, Settings } from 'lucide-react'
+import { ChevronDown, LifeBuoy, LogIn, Settings } from 'lucide-react'
 import { guestAvatarUrl } from '../person-avatar'
 import { usePopover } from './use-popover'
 
@@ -39,6 +39,10 @@ export default function ProfileMenu() {
             style={style}
           >
             <nav aria-label="Account navigation">
+              <a href="/auth/">
+                <LogIn size={16} aria-hidden="true" />
+                Sign in with Pi
+              </a>
               <a href="/profile/">
                 <img
                   className="user-avatar"

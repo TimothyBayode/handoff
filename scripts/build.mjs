@@ -60,7 +60,9 @@ await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
   recursive: true, filter: path => basename(path) !== '.handoff-csp.json'
 });
-const deployment = deploymentConfig(scriptHashes, previewPagePaths);
+const deployment = deploymentConfig(scriptHashes, previewPagePaths, {
+  piAuth: process.argv.includes('--commerce')
+});
 if (process.argv.includes('--commerce')) {
   const { addCommerceFunction } = await import('./build-commerce.mjs');
   await addCommerceFunction('.vercel/output', deployment);

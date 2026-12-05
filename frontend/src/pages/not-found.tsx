@@ -4,7 +4,7 @@ export default function NotFound() {
       <p className="privacy-kicker">404</p>
       <h1>Page not found</h1>
       <p>This page isn&apos;t part of the marketplace.</p>
-      <a className="privacy-back" href="/">
+      <a className="privacy-back" href="/agents/">
         Back to the marketplace
       </a>
     </main>

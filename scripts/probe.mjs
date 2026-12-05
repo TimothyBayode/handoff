@@ -40,9 +40,47 @@ function trackErrors(page, url) {
   });
 }
 
-async function checkMarketplace(url, label) {
+async function checkLanding(url, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    trackErrors(page, url);
+    await page.setViewport({width:390,height:844});
+    await page.setJavaScriptEnabled(false);
+    await page.goto(url,{waitUntil:'networkidle0'});
+    verify(await page.title() === 'Handoff — AI Agents Marketplace' &&
+      await page.$eval('.landing-hero h1', node => node.textContent === 'Hand off the busywork.') &&
+      (await page.$$('.agent-card')).length === 0,
+    `${label}: the root URL renders the landing page without JavaScript`);
+    verify(await page.$eval('.landing-cta', link => link.getAttribute('href') === '/agents/') &&
+      await page.$eval('.landing-secondary', link => link.getAttribute('href') === '/auth/'),
+    `${label}: the landing page links to the agents catalogue and Pi sign-in`);
+    await Promise.all([
+      page.waitForNavigation({waitUntil:'networkidle0'}),
+      page.click('.landing-cta'),
+    ]);
+    verify(new URL(page.url()).pathname === '/agents/' && (await page.$$('.agent-card')).length === 12,
+      `${label}: Browse agents opens the marketplace at /agents/`);
+
+    await page.setJavaScriptEnabled(true);
+    await Promise.all([
+      page.waitForNavigation({waitUntil:'networkidle0'}),
+      page.click('.topbar a[aria-label="Handoff home"]'),
+    ]);
+    verify(new URL(page.url()).pathname === '/' && await page.$('.landing-hero'),
+      `${label}: the Handoff wordmark opens the landing page`);
+    await page.click('.landing [aria-label="Toggle color theme"]');
+    await page.waitForSelector('html[data-theme="dark"]');
+    verify(await page.$eval('html', node => node.scrollWidth === innerWidth) &&
+      await page.$eval('meta[name="theme-color"]', node => node.content === '#1a1a1a'),
+    `${label}: the mobile landing page fits the screen and updates the dark browser theme color`);
+  } finally { await context.close(); }
+}
+
+async function checkMarketplace(base, label) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  const url = new URL('/agents/', base).href;
   const requests = [];
   page.on('request', request => requests.push(request.url()));
   trackErrors(page, url);
@@ -219,10 +257,11 @@ async function checkMarketplace(url, label) {
   } finally { await context.close(); }
 }
 
-async function checkHires(url, label) {
+async function checkHires(base, label) {
   const context = await browser.createBrowserContext();
   try {
     const page = await context.newPage();
+    const url = new URL('/agents/', base).href;
     trackErrors(page, url);
     await page.setViewport({width:1280,height:950});
     await page.goto(url, {waitUntil:'networkidle0'});
@@ -258,9 +297,34 @@ async function checkHires(url, label) {
   } finally { await context.close(); }
 }
 
+async function checkAuth(url, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const pageErrors = [];
+    const requests = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    page.on('request', request => requests.push(request.url()));
+    await page.setViewport({width:1280,height:950});
+    await page.goto(`${url}/auth/`,{waitUntil:'networkidle0'});
+    verify(await page.title() === 'Sign in — Handoff' &&
+      await page.$eval('.auth-card h1', node => node.textContent === 'Sign in with Pi'),
+    `${label}: the auth page introduces Pi sign-in`);
+    verify(await page.$eval('.auth-status', node => node.textContent.includes('not available')),
+      `${label}: auth reports when Pi sign-in is not configured`);
+    verify(await page.$eval('.auth-button', button => button.disabled),
+      `${label}: sign-in stays disabled without a commerce service`);
+    verify(!requests.some(value => new URL(value).hostname === 'sdk.minepi.com'),
+      `${label}: the Pi SDK loads only when the person continues`);
+    verify(pageErrors.length === 0, `${label}: the auth page raises no browser errors`);
+  } finally { await context.close(); }
+}
+
 try {
+  await checkLanding(base, 'local');
   await checkMarketplace(base, 'local');
   await checkHires(base, 'local');
+  await checkAuth(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
 
   const staticApp = express();
@@ -272,8 +336,10 @@ try {
   try {
     const previewBase = process.env.HANDOFF_PREVIEW_URL || `http://127.0.0.1:${staticServer.address().port}`;
     if (process.env.HANDOFF_PREVIEW_URL) assert.equal(new URL(previewBase).protocol,'https:');
+    await checkLanding(previewBase, 'catalogue');
     await checkMarketplace(previewBase, 'catalogue');
     await checkHires(previewBase, 'catalogue');
+    await checkAuth(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);
       verify(response.status === 404, `public preview refuses ${path}`);
