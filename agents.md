@@ -3,6 +3,51 @@
 Use these instructions when a person asks you to build a Pi app or connect an existing project to
 Pi.
 
+## Handoff: backend verification and integration
+
+The MVP backend is on `main`. The Linux Docker check (`npm run probe:desktop`)
+verified template drafting, approved exports, and named-volume persistence
+after container replacement. It did not run Model Runner or install in SoloHost.
+The [public storefront](https://handoff-xarkgg.vercel.app/) shows sample data;
+Pi sign-in, checkout, and activation are disabled until configured.
+
+1. Verify real local inference on Docker Desktop. Enable Docker Model Runner,
+   then start Handoff from the repository root:
+
+   ```sh
+   docker compose -f compose.yaml -f compose.model.yaml up --build
+   ```
+
+   Open a workspace session with `GET /api/bootstrap` at `http://127.0.0.1:18431`.
+   With that session, wait for `GET /api/model` to report `available: true`.
+   Follow the [local workspace API](docs/API.md#local-workspace) to import a
+   synthetic CSV, grant access, and run `mode: "local-model"`. Check that an
+   overdue invoice produces a draft with the exact Pi amount, a paid row is
+   skipped, and only the approved draft can be exported. A model readiness
+   response or a template draft is not proof of inference.
+2. Verify SoloHost separately once an approved desktop image is available to
+   install. Start a clean install with a named data volume and repeat the
+   synthetic workflow. Restart it and check that the approved draft and export
+   are still available. A Compose pass does not prove a SoloHost install.
+3. The frontend owner can wire the marketplace in parallel using the
+   [commerce API contract](docs/API.md#marketplace). Start with
+   `GET /api/commerce/config` and respect its sign-in, checkout, and activation
+   flags. Use the server's purchase and activation state for success messages.
+   Keep invoice imports, drafts, and exports on the local workspace origin.
+4. When the app owner is ready, select a separate Staging (Testnet) app with a
+   configured app wallet. Use [`.env.example`](.env.example) for test server
+   settings, including persistent Postgres when hosting commerce. Keep checkout
+   off in production. Run one real Pi sign-in and Testnet purchase. Confirm the
+   server records access only after Pi verifies completion, then pair a fresh
+   workspace device and run Local AI. Revoke the device from the marketplace and
+   confirm that its next online Local AI run is refused without deleting existing
+   drafts. Never log or commit tokens, wallet secrets, signing keys, or pairing codes.
+
+Keep `.pi-onboard.json` pointed at [the existing Production app](https://developers.minepi.com/my-apps/6b0e83c566097f5324f21125).
+Its owner can update the display name and public URL in
+Pi Developers. Do not register a duplicate Production app or enable Mainnet
+checkout.
+
 ## Connect to Pi
 
 Use the remote MCP server at `/mcp` on the same host as this file (in production
