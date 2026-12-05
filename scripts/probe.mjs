@@ -54,7 +54,7 @@ async function checkLanding(url, label) {
     `${label}: the root URL renders the landing page without JavaScript`);
     verify(await page.$eval('.landing-cta', link => link.getAttribute('href') === '/agents/') &&
       await page.$eval('.landing-secondary', link => link.getAttribute('href') === '/auth/'),
-    `${label}: the landing page links to the agents catalogue and Pi sign-in`);
+    `${label}: the landing page links to the agents catalogue and wallet connection`);
     await Promise.all([
       page.waitForNavigation({waitUntil:'networkidle0'}),
       page.click('.landing-cta'),
@@ -301,22 +301,113 @@ async function checkAuth(url, label) {
   const context = await browser.createBrowserContext();
   try {
     const page = await context.newPage();
-    const pageErrors = [];
+    const authUrl = new URL('/auth/', url);
     const requests = [];
-    page.on('pageerror', error => pageErrors.push(error.message));
+    trackErrors(page, authUrl.href);
     page.on('request', request => requests.push(request.url()));
     await page.setViewport({width:1280,height:950});
-    await page.goto(`${url}/auth/`,{waitUntil:'networkidle0'});
-    verify(await page.title() === 'Sign in — Handoff' &&
-      await page.$eval('.auth-card h1', node => node.textContent === 'Sign in with Pi'),
-    `${label}: the auth page introduces Pi sign-in`);
-    verify(await page.$eval('.auth-status', node => node.textContent.includes('not available')),
-      `${label}: auth reports when Pi sign-in is not configured`);
-    verify(await page.$eval('.auth-button', button => button.disabled),
-      `${label}: sign-in stays disabled without a commerce service`);
-    verify(!requests.some(value => new URL(value).hostname === 'sdk.minepi.com'),
-      `${label}: the Pi SDK loads only when the person continues`);
-    verify(pageErrors.length === 0, `${label}: the auth page raises no browser errors`);
+    await page.goto(authUrl.href,{waitUntil:'networkidle0'});
+    verify(await page.title() === 'Sign In — Handoff' &&
+      await page.$eval('#auth-title', node => node.textContent === 'Sign In to Continue') &&
+      await page.$eval('#auth-wallet-title', node => node.textContent === 'Choose your signin method'),
+    `${label}: the auth route shows Sign In to Continue and the sign-in method hint`);
+    const signInLabels = await page.$$eval('.auth-button-label', labels => labels.map(label => label.textContent.trim()));
+    assert.deepEqual(signInLabels, ['Continue with Pi']);
+    verify(await page.$$eval('.auth-button', buttons => buttons.length === 1 && buttons.every(button => {
+      const style = getComputedStyle(button);
+      const logo = button.querySelector('.auth-button-icon img');
+      return logo !== null && logo.complete && logo.naturalWidth > 0 &&
+        style.backgroundColor === 'rgb(255, 255, 255)' &&
+        style.borderTopWidth === '0px' &&
+        style.boxShadow !== 'none';
+    })), `${label}: the Pi option shows the Pi logo on a white shadowed button with no border`);
+    verify(await page.$eval('.auth-button-icon', icon => {
+      const style = getComputedStyle(icon);
+      return style.borderRadius === '50%' && style.overflow === 'hidden';
+    }) && await page.$eval('.auth-button-icon img', image => new URL(image.src).pathname === '/auth/pi.png'),
+    `${label}: the Pi logo sits in a circular container`);
+    verify(await page.$$eval('.auth-avatar-marquee .auth-avatar-track', tracks =>
+      tracks.length === 2 &&
+      getComputedStyle(tracks[0]).animationDirection === 'reverse' &&
+      getComputedStyle(tracks[1]).animationDirection === 'normal'),
+    `${label}: the avatar strips scroll in opposite directions`);
+    verify(await page.$$eval('.auth-avatar-marquee img', avatars =>
+      avatars.length >= 24 && avatars.every(image => image.complete && image.naturalWidth > 0 &&
+        image.src.startsWith('data:image/'))) &&
+      await page.$eval('.auth-avatar-marquee .auth-avatar-track', track => {
+        const style = getComputedStyle(track);
+        return style.animationName === 'auth-avatar-scroll' &&
+          style.animationIterationCount === 'infinite';
+      }),
+    `${label}: the bottom of the ad column shows the self-scrolling agent avatars`);
+    verify(await page.$eval('.auth-button', button => !button.disabled) &&
+      (await page.$$('.auth-soon')).length === 0,
+    `${label}: only the Pi sign-in option is offered and it can be chosen`);
+    verify((await page.$$('.auth-ad-art')).length === 0 &&
+      await page.$$eval('.auth-ad img', images => images.length >= 24) &&
+      await page.$eval('.auth-ad-copy h2', node => node.textContent === 'Find your next agent') &&
+      await page.$eval('.auth-ad-view', link => {
+        const style = getComputedStyle(link);
+        return style.borderTopWidth === '0px' && style.boxShadow !== 'none' &&
+          link.pathname === '/agents/' && !link.target;
+      }) &&
+      (await page.$$('.auth-ad-label')).length === 0,
+    `${label}: the featured ad promotes the Handoff agent marketplace with a borderless shadowed View button`);
+    verify(await page.evaluate(() => {
+      const panel = document.querySelector('.auth-ad-panel').getBoundingClientRect();
+      const middle = panel.left + panel.width / 2;
+      return ['.auth-ad-copy h2', '.auth-ad-copy p', '.auth-ad-view'].every(selector =>
+        [...document.querySelectorAll(selector)].every(node => {
+          const rect = node.getBoundingClientRect();
+          return Math.abs(rect.left + rect.width / 2 - middle) <= 1;
+        }));
+    }), `${label}: the ad copy is centred on the right column`);
+    verify(await page.evaluate(() => {
+      const panel = document.querySelector('.auth-ad-panel').getBoundingClientRect();
+      const top = document.querySelector('.auth-ad-panel > .auth-ad').getBoundingClientRect().top;
+      const marquees = document.querySelectorAll('.auth-avatar-marquee');
+      const bottom = marquees[marquees.length - 1].getBoundingClientRect().bottom;
+      return Math.abs((top + bottom) / 2 - (panel.top + panel.height / 2)) <= 1;
+    }), `${label}: the ad column contents are centred vertically`);
+    verify(await page.$eval('.auth-ad-panel', ads => {
+      const wallet = ads.previousElementSibling.getBoundingClientRect();
+      return ads.getBoundingClientRect().left === wallet.right;
+    }), `${label}: the desktop auth page shows the ads beside the sign-in control`);
+    verify(await page.$eval('.auth-agreement', node => node.textContent.startsWith('By connecting your Pi profile, you agree to our')) &&
+      await page.$eval('.auth-agreement a[href="/privacy/"]', link => link.textContent === 'Privacy Policy') &&
+      (await page.$$('.auth-exit')).length === 0,
+    `${label}: the agreement names the Pi profile and the Exit control is gone`);
+    verify(await page.evaluate(() =>
+      document.documentElement.scrollHeight <= innerHeight &&
+      document.documentElement.scrollWidth <= innerWidth &&
+      document.querySelector('.auth-feedback').getBoundingClientRect().bottom <= innerHeight),
+    `${label}: the desktop auth page fits one viewport without scrolling`);
+    verify(await page.evaluate(() => {
+      const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
+      const middle = panel.left + panel.width / 2;
+      return ['.auth-access-panel h1', '.auth-access-panel h2', '.auth-agreement', '.auth-wallets',
+        '.auth-button'].every(selector => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return Math.abs(rect.left + rect.width / 2 - middle) <= 1;
+      });
+    }), `${label}: the left panel contents are centred on its horizontal middle`);
+    verify(await page.evaluate(() => {
+      const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
+      const top = document.querySelector('.auth-access-panel h1').getBoundingClientRect().top;
+      const bottom = document.querySelector('.auth-button').getBoundingClientRect().bottom;
+      return Math.abs((top + bottom) / 2 - (panel.top + panel.height / 2)) <= 1;
+    }), `${label}: the left panel contents are centred vertically`);
+
+    await page.setViewport({width:320,height:640});
+    verify(await page.$eval('.auth-ad-panel', ads => {
+      const root = document.documentElement;
+      return ads.getBoundingClientRect().top >= ads.previousElementSibling.getBoundingClientRect().bottom &&
+        root.scrollWidth === root.clientWidth;
+    }), `${label}: the auth panels stack without horizontal overflow on mobile`);
+
+    verify(await page.$eval('.auth-feedback', node => node.textContent === '') &&
+      !requests.some(value => new URL(value).pathname.startsWith('/api/')),
+      `${label}: opening the auth page makes no backend request`);
   } finally { await context.close(); }
 }
 

@@ -21,8 +21,8 @@ const values = [
   },
   {
     icon: WalletCards,
-    title: 'Connect your Pi profile',
-    body: 'Use your Pi profile to sign in when Pi sign-in is available.',
+    title: 'Connect your wallet',
+    body: 'Continue to the marketplace with MetaMask, Coinbase Wallet, or Phantom.',
   },
 ]
 
@@ -38,7 +38,7 @@ export default function LandingPage() {
         <nav className="landing-nav" aria-label="Landing navigation">
           <a href="/agents/">Agents</a>
           <a href="/hires/">My Hires</a>
-          <a href="/auth/">Sign in</a>
+          <a href="/auth/">Connect wallet</a>
         </nav>
         <button
           className="icon-button theme-button"
@@ -68,7 +68,7 @@ export default function LandingPage() {
               <ArrowRight size={18} aria-hidden="true" />
             </a>
             <a className="landing-secondary" href="/auth/">
-              Sign in with Pi
+              Connect wallet
             </a>
           </div>
           <p className="landing-note">

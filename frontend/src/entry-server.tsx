@@ -19,7 +19,7 @@ export function render(pathname: string) {
   return {
     appHtml: markup.slice(preloads.length),
     headHtml: `${notFound ? '<meta name="robots" content="noindex" />' : ''}${preloads}`,
-    title: page === 'auth' ? 'Sign in — Handoff' : page === 'hires' ? 'My Hires — Handoff' : page === 'hire-detail' ? 'Hire Details — Handoff' : undefined,
+    title: page === 'auth' ? 'Sign In — Handoff' : page === 'hires' ? 'My Hires — Handoff' : page === 'hire-detail' ? 'Hire Details — Handoff' : undefined,
     status: notFound ? 404 : 200,
   }
 }

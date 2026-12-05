@@ -7,18 +7,18 @@ export default function PrivacyPage() {
       <p className="privacy-kicker">Development build</p>
       <h1>Privacy &amp; limits</h1>
 
-      <section>
+      <section id="marketplace-preview">
         <h2>Marketplace preview</h2>
         <p>
           The marketplace displays sample agent listings in your browser. It
           does not include analytics or document uploads. Likes, stars, saved
-          agents, and filters are kept in memory for this visit only. When the
-          operator configures the separate commerce service, you can sign in
-          with your Pi profile from <code>/auth</code>: Handoff reads your Pi
-          username, stores a session in a secure cookie, and never sees your Pi
-          password. Pi payments and the hosted account service stay disabled
-          until explicitly configured. Your hosting provider may retain
-          ordinary access logs such as IP addresses and request times.
+          agents, and filters are kept in memory for this visit only. When you
+          connect a wallet at <code>/auth</code>, your wallet shares your selected
+          account address with the browser. The preview does not store the
+          address or send it to Handoff&apos;s server. Pi payments and the hosted account
+          service stay disabled until explicitly configured. Your hosting
+          provider may retain ordinary access logs such as IP addresses and
+          request times.
         </p>
       </section>
 

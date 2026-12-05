@@ -41,7 +41,7 @@ export default function ProfileMenu() {
             <nav aria-label="Account navigation">
               <a href="/auth/">
                 <LogIn size={16} aria-hidden="true" />
-                Sign in with Pi
+                Connect wallet
               </a>
               <a href="/profile/">
                 <img

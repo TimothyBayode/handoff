@@ -60,7 +60,15 @@ test('frontend uses Vite, React, TypeScript, and Tailwind without a global reset
 
 test('frontend source, assets and runtime versions match their recorded baseline', async () => {
   const reference = JSON.parse(await readFile(new URL('./fixtures/frontend-ui.json', import.meta.url), 'utf8'));
-  const files = { marketplace:'src/components/marketplace.tsx', styles:'src/styles.css', privacy:'src/pages/privacy.tsx', notFound:'src/pages/not-found.tsx', auth:'src/pages/auth.tsx', piAuth:'src/pi-auth.ts' };
+  const files = {
+    marketplace: 'src/components/marketplace.tsx',
+    styles: 'src/styles.css',
+    privacy: 'src/pages/privacy.tsx',
+    notFound: 'src/pages/not-found.tsx',
+    auth: 'src/pages/auth/index.tsx',
+    authStyles: 'src/pages/auth/styles.css',
+    piAuth: 'src/pi-auth.ts'
+  };
   for (const [name, path] of Object.entries(files)) {
     const content = await readFile(new URL(`../frontend/${path}`, import.meta.url));
     assert.equal(createHash('sha256').update(content).digest('hex'), reference.fingerprints[name], `${name} changed from the recorded frontend baseline`);
