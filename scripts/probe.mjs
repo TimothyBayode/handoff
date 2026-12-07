@@ -8,6 +8,7 @@ import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
 
 await readFile('frontend/out/index.html');
+const scriptHashes = JSON.parse(await readFile('frontend/out/.handoff-csp.json', 'utf8'));
 const deployment = JSON.parse(await readFile('.vercel/output/config.json', 'utf8'));
 let puppeteer;
 try { puppeteer = (await import(process.env.HANDOFF_PUPPETEER_PATH || 'puppeteer')).default; }
@@ -449,8 +450,16 @@ try {
       verify((await response.text()).includes('Page not found'), `public preview returns its actual 404 page for ${path}`);
     }
     const response = await fetch(previewBase);
-    const policy = response.headers.get('content-security-policy');
-    verify(policy?.includes("script-src 'self';") && !policy.includes('unsafe-inline') && !policy.includes('unsafe-eval'), 'static frontend permits self-hosted modules, not arbitrary inline scripts');
+    const policy = response.headers.get('content-security-policy') || '';
+    const scriptSources = policy.split(';').map(directive => directive.trim().split(/\s+/))
+      .find(([directive]) => directive === 'script-src')?.slice(1) ?? [];
+    const expectedSources = ["'self'", ...scriptHashes.map(hash => `'${hash}'`)];
+    if (deployment.routes.some(route => route.dest?.startsWith('/api/commerce?'))) {
+      expectedSources.push('https://sdk.minepi.com');
+    }
+    verify(scriptSources.length === expectedSources.length && expectedSources.every(source => scriptSources.includes(source)) &&
+      !policy.includes('unsafe-inline') && !policy.includes('unsafe-eval'),
+    'static frontend permits only the expected script sources and blocks arbitrary inline scripts');
     verify(response.headers.get('x-content-type-options') === 'nosniff', 'static frontend prevents MIME sniffing');
   } finally { await new Promise(resolve => staticServer.close(resolve)); }
   verify(errors.length === 0,`browser errors: ${errors.join(' | ') || 'none'}`);
