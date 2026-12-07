@@ -4,6 +4,7 @@ import {commerceConfig} from '../server/commerce/config.js';
 import {openCommerceDatabase,tlsForUrl,connectionStringForTls} from '../server/commerce/database.js';
 import {isPiAddress} from '../shared/pi-address.js';
 import {verifiedAmount} from '../server/commerce/payments.js';
+import {piAuthPreflight} from '../scripts/check-pi-auth.mjs';
 
 const merchant = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 const configured = {HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',HANDOFF_SESSION_SECRET:'x'.repeat(32),
@@ -51,4 +52,30 @@ test('managed Postgres uses TLS without letting sslmode override the decision',(
   assert.equal(tlsForUrl('postgresql://u:p@localhost/db'),undefined);
   assert.equal(tlsForUrl('postgresql://u:p@example.com/db?sslmode=disable'),false);
   assert.deepEqual(tlsForUrl(remote,false),{rejectUnauthorized:false});
+});
+
+const hostedSignIn = {
+  HANDOFF_COMMERCE_URL:'https://handoff.example', HANDOFF_PI_AUTH_ENABLED:'1',
+  HANDOFF_PI_NETWORK:'Pi Network', HANDOFF_PI_SANDBOX:'0', HANDOFF_SESSION_SECRET:'x'.repeat(32),
+  DATABASE_URL:'postgresql://fixture:fixture@database.example/handoff?sslmode=require'
+};
+
+test('hosted sign-in preflight uses the managed database URL and verified TLS without checkout',()=>{
+  const setup = piAuthPreflight(hostedSignIn);
+  assert.equal(setup.origin,'https://handoff.example');
+  assert.equal(setup.network,'Pi Network');
+  assert.deepEqual(setup.postgres.ssl,{rejectUnauthorized:true});
+  assert.ok(!new URL(setup.postgres.connectionString).searchParams.has('sslmode'));
+  assert.equal(piAuthPreflight({...hostedSignIn,HANDOFF_PI_NETWORK:'Pi Testnet',HANDOFF_PI_SANDBOX:'1'}).network,'Pi Testnet');
+  assert.throws(()=>piAuthPreflight({...hostedSignIn,DATABASE_URL:''}),/persistent Postgres/);
+  assert.throws(()=>piAuthPreflight({...hostedSignIn,HANDOFF_PI_AUTH_ENABLED:'0'}),/HANDOFF_PI_AUTH_ENABLED/);
+});
+
+test('hosted sign-in preflight refuses mixed Pi modes, checkout, and unverified TLS',()=>{
+  assert.throws(()=>piAuthPreflight({...hostedSignIn,HANDOFF_PI_SANDBOX:'1'}),/sandbox mode/);
+  assert.throws(()=>piAuthPreflight({...configured,HANDOFF_COMMERCE_URL:hostedSignIn.HANDOFF_COMMERCE_URL}),/checkout and activation/);
+  assert.throws(()=>piAuthPreflight({...hostedSignIn,HANDOFF_PG_TLS_VERIFY:'0'}),/verified TLS/);
+  for(const options of ['sslmode=disable','ssl=false','sslrootcert=path']) {
+    assert.throws(()=>piAuthPreflight({...hostedSignIn,DATABASE_URL:`postgresql://fixture@database.example/handoff?${options}`}),/verified TLS/);
+  }
 });

@@ -129,10 +129,10 @@ commerce function alongside the static files in `.vercel/output/`. Keep the
 Vercel project root at the repository root. The build command in `vercel.json`
 generates the Build Output API artifact and routes only `/api/commerce/*` to the
 function.
-The generated deployment configuration includes strict CSP, self-hosted assets
-only, and the existing 404s for unknown routes. Browser code is loaded from
-external modules, so arbitrary inline scripts and eval remain blocked. No documents,
-database, or runtime data are included. Vercel never receives the local SQLite
+The generated deployment configuration includes a strict content policy for
+self-hosted assets and the official Pi SDK, and returns 404 for unknown routes.
+Arbitrary inline scripts and eval remain blocked. No documents, database, or
+runtime data are included. Vercel never receives the local SQLite
 workspace or the development PGlite store. Hosted commerce needs a persistent
 Postgres URL with TLS verification.
 The Vercel project follows `main`. Unknown routes return 404 rather than serving
@@ -153,6 +153,8 @@ shares its app ID/network through `.pi-onboard.json` once selected. Backend keys
 wallet seeds, and private environment values must never be added to frontend
 code, public environment variables, Git, logs, or chat. Redacted `.env.example`
 files can be shared; real environment files and Pi validation keys stay ignored.
+Use the [hosted Pi sign-in guide](docs/PI_AUTH_SETUP.md) to set up Postgres and
+verify sign-in without enabling checkout or activation.
 
 See `.env.example` for the server settings. `HANDOFF_PI_AUTH_ENABLED`,
 `HANDOFF_PI_CHECKOUT_ENABLED`, and `HANDOFF_DEVICE_ACTIVATION_ENABLED` are off by
