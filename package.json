@@ -12,6 +12,7 @@
     "dev:server": "node --env-file-if-exists=.env --watch server/index.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "check": "node scripts/check.mjs",
+    "check:pi-auth": "node --env-file-if-exists=.env scripts/check-pi-auth.mjs",
     "build": "node scripts/build.mjs",
     "build:vercel": "node scripts/build.mjs --commerce",
     "probe": "node scripts/probe.mjs",

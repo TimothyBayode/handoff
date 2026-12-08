@@ -3,8 +3,9 @@
 Handoff has two separate surfaces. The marketplace uses hosted account, purchase,
 and device APIs. The local workspace uses a loopback server for invoices,
 permissions, drafts, and exports. The hosted service never sees those files or
-outputs. The React marketplace currently shows sample data and does not call
-either API automatically.
+outputs. The React marketplace shows sample listings. Its sign-in page uses
+the commerce API. The marketplace still needs to display the signed-in account
+and add checkout and device controls.
 
 | Surface | Development origin | Path |
 | --- | --- | --- |
@@ -49,10 +50,9 @@ All paths in this section start with `/api/commerce`.
    token and CSRF value together after re-sign-in. `POST /logout` with `{}`
    ends the session.
 
-The marketplace build keeps its self-hosted content policy. When wiring the Pi
-SDK, allow the SDK and required Pi origins in the storefront policy only. Leave
-the workspace policy unchanged. Use `sandbox` as returned by config, not a
-fallback inferred from the page URL.
+The hosted storefront allows the official Pi SDK and its required origins.
+The local workspace keeps a separate policy without Pi origins. Use `sandbox`
+as returned by config, not a fallback inferred from the page URL.
 
 ### Testnet checkout
 
