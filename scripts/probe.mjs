@@ -46,6 +46,12 @@ async function checkLanding(url, label) {
   try {
     const page = await context.newPage();
     trackErrors(page, url);
+    const videoUrl = 'https://www.youtube-nocookie.com/embed/H63Xy5sCnKU';
+    // Exercise the iframe and CSP without depending on YouTube's availability.
+    await page.setRequestInterception(true);
+    page.on('request', request => request.url() === videoUrl
+      ? request.respond({ contentType: 'text/html', body: '<!doctype html><title>Video preview</title>' })
+      : request.continue());
     await page.setViewport({width:390,height:844});
     await page.setJavaScriptEnabled(false);
     await page.goto(url,{waitUntil:'networkidle0'});
@@ -53,18 +59,21 @@ async function checkLanding(url, label) {
       await page.$eval('.landing-hero h1', node => node.innerText.replace(/\s+/g, ' ').trim() === 'Hand off busywork to the right AI agent') &&
       (await page.$$('.agent-card')).length === 0,
     `${label}: the root URL renders the landing page without JavaScript`);
-    verify(await page.$eval('.landing-cta', link => link.getAttribute('href') === '/agents/') &&
-      await page.$eval('.landing-sign-in', link => link.getAttribute('href') === '/auth/') &&
-      await page.$$eval('.landing-nav a', links => links.every(link => document.getElementById(link.hash.slice(1)))),
-    `${label}: the landing page links to its sections, the agent catalogue and sign-in`);
-    await page.click('label[for="landing-price-hires"]');
-    await page.click('.landing-faq summary');
-    verify(await page.$eval('.landing-price-card--hires a', link => link.pathname === '/hires/' && link.getClientRects().length > 0) &&
-      await page.$eval('.landing-faq', item => item.open),
-    `${label}: pricing options and FAQs work without JavaScript`);
+    verify(await page.$eval('.landing-hero .landing-cta', link => link.getAttribute('href') === '/agents/') &&
+      await page.$eval('.landing-bar .landing-button--amber', link => link.getAttribute('href') === '/auth/') &&
+      await page.$eval('.landing-comparison .landing-button--amber', link => link.getAttribute('href') === '/auth/') &&
+      await page.$eval('.landing-benefit-callout .landing-cta', link => link.hash === '#how-it-works') &&
+      await page.$$eval('.landing-nav a', ([howItWorks, ...otherLinks]) =>
+        howItWorks?.getAttribute('href') === '#how-it-works' &&
+        document.getElementById('how-it-works') !== null &&
+        otherLinks.every(link => link.getAttribute('href') === '#')),
+    `${label}: the landing page links to How it works, the agent catalogue and sign-in`);
+    await page.$eval('.landing-video-frame', frame => frame.scrollIntoView());
+    verify(await page.waitForFrame(frame => frame.url() === videoUrl),
+      `${label}: the How Handoff Works video loads in its frame with the frontend security policy`);
     await Promise.all([
       page.waitForNavigation({waitUntil:'networkidle0'}),
-      page.click('.landing-cta'),
+      page.click('.landing-hero .landing-cta'),
     ]);
     verify(new URL(page.url()).pathname === '/agents/' && (await page.$$('.agent-card')).length === 12,
       `${label}: Browse agents opens the marketplace at /agents/`);
@@ -76,16 +85,9 @@ async function checkLanding(url, label) {
     ]);
     verify(new URL(page.url()).pathname === '/' && await page.$('.landing-hero'),
       `${label}: the Handoff wordmark opens the landing page`);
-    await page.focus('#calculator input[type="range"]');
-    await page.keyboard.press('End');
-    await page.waitForFunction(() => document.querySelector('.landing-estimate-total output').value === '20 h');
-    verify(await page.$eval('.landing-estimate-gauge strong', node => node.textContent === '67%'),
-      `${label}: changing the task count updates the time estimate and retains the per-task reduction`);
-    await page.click('.landing [aria-label="Toggle color theme"]');
-    await page.waitForSelector('html[data-theme="dark"]');
-    verify(await page.$eval('html', node => node.scrollWidth === innerWidth) &&
-      await page.$eval('meta[name="theme-color"]', node => node.content === '#1a1a1a'),
-    `${label}: the mobile landing page fits the screen and updates the dark browser theme color`);
+    verify(await page.$('.landing [aria-label="Toggle color theme"]') === null &&
+      await page.$eval('.landing', node => getComputedStyle(node).backgroundColor === 'rgb(239, 239, 239)'),
+    `${label}: the landing page keeps its fixed styling regardless of the colour theme`);
   } finally { await context.close(); }
 }
 

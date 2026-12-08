@@ -17,8 +17,8 @@ export function frontendPolicy(scriptHashes = [], frameAncestors = ["'none'"], {
   const piScript = piAuth ? ' https://sdk.minepi.com' : '';
   const piConnect = piAuth
     ? ' https://api.minepi.com https://sdk.minepi.com https://socialchain.app' : '';
-  const frameSrc = piAuth ? '; frame-src https://sdk.minepi.com https://sandbox.minepi.com' : '';
-  return `default-src 'self'; script-src ${scripts}${piScript}; style-src 'self'; img-src 'self' data:; connect-src 'self'${piConnect}; object-src 'none'; base-uri 'none'; form-action 'self'${frameSrc}; frame-ancestors ${frameAncestors.join(' ')}`;
+  const frameSources = piAuth ? 'https://sdk.minepi.com https://sandbox.minepi.com' : "'self'";
+  return `default-src 'self'; script-src ${scripts}${piScript}; style-src 'self'; img-src 'self' data:; connect-src 'self'${piConnect}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src ${frameSources} https://www.youtube-nocookie.com/embed/; frame-ancestors ${frameAncestors.join(' ')}`;
 }
 
 export function deploymentConfig(scriptHashes = [], previewPaths = [], options = {}) {

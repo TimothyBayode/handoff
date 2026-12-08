@@ -1,15 +1,12 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowRight, ArrowUpRight, Bot, Check, ClipboardCheck, Clock3, FileText, LayoutGrid, ListChecks,
-  LockKeyhole, Minus, Moon, Plus, Sparkles, Sun, Zap, type LucideIcon,
+  ArrowUpRight, Check, ChevronUp, ClipboardCheck, Clock3, FileText, LayoutGrid, ListChecks,
+  LockKeyhole, Menu, Minus,
 } from 'lucide-react'
-import { toggleTheme, useTheme } from '../theme'
 import {
-  ApprovalArtwork, BriefArtwork, CatalogueArtwork, ChartArtwork, HeroArtwork, HireArtwork,
-  MatchArtwork, ReviewArtwork, SearchArtwork, StatusArtwork, WaveformArtwork, WorkflowArtwork,
-  WorkspaceArtwork,
+  BriefArtwork, CatalogueArtwork, ChartArtwork, HeroArtwork,
+  MatchArtwork, StatusArtwork, WaveformArtwork,
 } from './landing/artwork'
-import TimeEstimate from './landing/estimate'
 
 const features = [
   {
@@ -30,42 +27,21 @@ const features = [
 ]
 
 const benefits = [
-  [
-    {
-      title: 'A specialist for the task',
-      description: 'Find an agent whose focus matches the work you want to hand off.',
-      artwork: <MatchArtwork />,
-    },
-    {
-      title: 'Start with a clear brief',
-      description: 'Use the listing details to work out what to provide and what to ask for.',
-      artwork: <BriefArtwork featured />,
-    },
-  ],
-  [
-    {
-      title: 'See work in progress',
-      description: 'The My Hires preview shows how a task moves from queued to completed.',
-      artwork: <WaveformArtwork />,
-    },
-    {
-      title: 'Keep invoice work local',
-      description: 'Follow-up Desk works from the invoice files you choose in your workspace.',
-      artwork: <WorkspaceArtwork />,
-    },
-    {
-      title: 'You approve what goes out',
-      description: 'Review reminder drafts and export only the ones you’ve approved.',
-      artwork: <ApprovalArtwork />,
-    },
-  ],
-  [
-    {
-      title: 'Know what needs a review',
-      description: 'Follow-up Desk keeps reminders in a review queue so you can decide what to do next.',
-      artwork: <StatusArtwork />,
-    },
-  ],
+  {
+    title: 'A specialist for the task',
+    description: 'Find an agent whose focus matches the work you want to hand off.',
+    artwork: <MatchArtwork />,
+  },
+  {
+    title: 'See work in progress',
+    description: 'The My Hires preview shows how a task moves from queued to completed.',
+    artwork: <WaveformArtwork />,
+  },
+  {
+    title: 'Know what needs a review',
+    description: 'Follow-up Desk keeps reminders in a review queue so you can decide what to do next.',
+    artwork: <StatusArtwork />,
+  },
 ]
 
 const comparisons = [
@@ -76,146 +52,180 @@ const comparisons = [
   { name: 'Review before export', icon: ClipboardCheck },
 ]
 
-const steps = [
-  {
-    title: 'Find the right agent',
-    description: 'Start with a task in mind. Search or filter the sample catalogue by the kind of work you need help with.',
-    artwork: <SearchArtwork />,
-  },
-  {
-    title: 'Review what it can do',
-    description: 'Open a listing and compare its focus, pricing label, and rating before deciding whether it’s a fit.',
-    artwork: <WorkflowArtwork />,
-  },
-  {
-    title: 'Explore a sample hire',
-    description: 'Open My Hires to see example tasks, costs, statuses, and results. The preview won’t start a run or charge you.',
-    artwork: <HireArtwork />,
-  },
-  {
-    title: 'Review the work before it goes out',
-    description: 'In the separate Follow-up Desk workspace, check your invoice reminders and export the ones you’ve approved.',
-    artwork: <ReviewArtwork />,
-  },
-]
-
-const faqs = [
-  [
-    { question: 'What is Handoff?', answer: 'Handoff is a marketplace preview for AI agents. You can explore sample listings for marketing, sales, research, and operations.' },
-    { question: 'Do I need an account to browse?', answer: 'No. The catalogue and the sample hire history are open to visitors.' },
-    { question: 'How do I sign in?', answer: <>Choose <a href="/auth/">Sign in</a> and continue with your Pi profile on a deployment with Pi sign-in enabled.</> },
-    { question: 'Can I run an agent from a listing?', answer: 'The catalogue is a preview. Browsing or opening a sample listing does not launch an agent.' },
-    { question: 'What do the prices represent?', answer: 'The catalogue’s pricing labels and costs in My Hires are examples. Browsing the preview does not initiate a payment.' },
-    { question: 'Where can I see example results?', answer: <>Open <a href="/hires/">My Hires</a> and choose a completed sample to see its details and result.</> },
-  ],
-  [
-    { question: 'What does Follow-up Desk do?', answer: 'In a separate local workspace, Follow-up Desk drafts reminders from an invoice register. You review the drafts before exporting them.' },
-    { question: 'Does it send my reminders?', answer: 'No. Follow-up Desk prepares drafts for you to review and export. It does not send reminders or check whether invoices were paid.' },
-    { question: 'Where are my invoice files kept?', answer: <>Imported registers are stored in your local workspace and aren’t part of the public marketplace. See <a href="/privacy/">Privacy &amp; limits</a> for details.</> },
-    { question: 'Do I need a cloud AI service?', answer: 'No. Follow-up Desk can draft using templates or an explicitly configured local model.' },
-    { question: 'What does the calculator estimate?', answer: 'It compares the time you enter for doing a task yourself with the time you would spend reviewing an agent’s work. The result is illustrative.' },
-  ],
-]
-
-function Accent({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+function Accent({ children }: { children: ReactNode }) {
   return (
     <span className="landing-accent">
-      <span className="landing-accent-tile" aria-hidden="true"><Icon /></span>{' '}
-      <span>{children}</span>
+      <FaviconTile />{' '}{children}
     </span>
   )
 }
 
-function SectionHeading({ id, badge, children, description }: {
-  id: string; badge: string; children: ReactNode; description?: string
+function FaviconTile() {
+  return (
+    <span className="landing-accent-tile landing-accent-tile--favicon" aria-hidden="true">
+      <img src="/favicon.jpg" alt="" width={72} height={72} />
+    </span>
+  )
+}
+
+function SectionHeading({ id, children, description }: {
+  id: string; children: ReactNode; description?: string
 }) {
   return (
     <header className="landing-section-heading">
-      <span className="landing-badge">{badge}</span>
       <h2 id={id}>{children}</h2>
       {description && <p>{description}</p>}
     </header>
   )
 }
 
-function Pricing() {
+function getCurrentYear() {
+  return String(new Date().getFullYear())
+}
+
+function FooterAttribution() {
+  const [year, setYear] = useState(() => {
+    // Start with the exported year so hydration agrees with the static page.
+    return typeof document === 'undefined'
+      ? getCurrentYear()
+      : document.querySelector('.landing-footer-legal time')?.textContent ?? getCurrentYear()
+  })
+  useEffect(() => { setYear(getCurrentYear()) }, [])
+
   return (
-    <section className="landing-container landing-pricing" id="pricing" aria-labelledby="landing-pricing-title">
-      <div className="landing-pricing-intro">
-        <span className="landing-badge">Pricing</span>
-        <h2 id="landing-pricing-title">Free to <Accent icon={Sparkles}>explore</Accent></h2>
-        <p>Look through the marketplace and see what a hire could look like. You can browse the preview without signing in or paying.</p>
-        <div className="landing-pricing-note">
-          <span className="landing-accent-tile" aria-hidden="true"><Bot /></span>
-          <div><strong>Handoff marketplace</strong><span>Sample listings and hire activity</span></div>
+    <div className="landing-footer-legal">Handoff ©️ <time dateTime={year}>{year}</time></div>
+  )
+}
+
+function BackToTopButton() {
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    function updateVisibility() {
+      const { scrollHeight, clientHeight } = document.documentElement
+      const scrollableHeight = scrollHeight - clientHeight
+      setVisible(scrollableHeight > 0 && window.scrollY >= scrollableHeight / 3)
+    }
+
+    const resizeObserver = new ResizeObserver(updateVisibility)
+    resizeObserver.observe(document.body)
+    window.addEventListener('scroll', updateVisibility, { passive: true })
+    window.addEventListener('resize', updateVisibility)
+    updateVisibility()
+
+    return () => {
+      resizeObserver.disconnect()
+      window.removeEventListener('scroll', updateVisibility)
+      window.removeEventListener('resize', updateVisibility)
+    }
+  }, [])
+
+  function scrollToTop() {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector<HTMLElement>('.landing-wordmark--header')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+  }
+
+  return (
+    <button className="landing-back-to-top" type="button" aria-label="Back to top" disabled={!visible} onClick={scrollToTop}>
+      <ChevronUp size={24} strokeWidth={3} aria-hidden="true" />
+    </button>
+  )
+}
+
+function LandingHeader() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const menuToggle = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const bar = header.current
+    const landing = bar?.parentElement
+    if (!bar || !landing) return
+
+    const updateAnchorOffset = () => {
+      const inset = Number.parseFloat(getComputedStyle(bar).insetBlockStart) || 0
+      landing.style.setProperty('--landing-anchor-offset', `${inset + bar.offsetHeight + 12}px`)
+    }
+
+    const observer = new ResizeObserver(updateAnchorOffset)
+    observer.observe(bar)
+    updateAnchorOffset()
+
+    return () => {
+      observer.disconnect()
+      landing.style.removeProperty('--landing-anchor-offset')
+    }
+  }, [])
+
+  return (
+    <header ref={header} className="landing-bar" onKeyDown={event => {
+      if (event.key !== 'Escape' || !menuOpen) return
+      event.preventDefault()
+      setMenuOpen(false)
+      menuToggle.current?.focus({ preventScroll: true })
+    }}>
+      <a className="landing-wordmark landing-wordmark--header" href="/" aria-label="Handoff home">
+        <img className="landing-wordmark-mark" src="/favicon.jpg" alt="" width={30} height={30} />
+        <span>Handoff</span>
+      </a>
+      <button
+        ref={menuToggle}
+        className="landing-menu-toggle"
+        type="button"
+        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+        aria-expanded={menuOpen}
+        aria-controls="landing-header-menu"
+        onClick={() => setMenuOpen(open => !open)}
+      >
+        <Menu size={24} aria-hidden="true" />
+      </button>
+      <div className="landing-header-menu" id="landing-header-menu">
+        <div className="landing-header-menu-content">
+          <nav className="landing-nav" aria-label="Landing navigation">
+            <a href="#how-it-works">How it works</a>
+            <a href="#">Showcase</a>
+            <a href="#">Enterprise</a>
+            <a href="#">Resources</a>
+          </nav>
+          <a className="landing-button landing-button--amber" href="/auth/">Get Started</a>
         </div>
       </div>
-
-      <fieldset className="landing-price-options">
-        <legend className="landing-visually-hidden">Choose a preview</legend>
-        <input className="landing-visually-hidden" type="radio" name="landing-price" id="landing-price-browse" defaultChecked />
-        <input className="landing-visually-hidden" type="radio" name="landing-price" id="landing-price-hires" />
-        <label htmlFor="landing-price-browse">Browse</label>
-        <label htmlFor="landing-price-hires">Hire preview</label>
-        <div className="landing-price-card landing-price-card--browse">
-          <h3>Marketplace preview</h3>
-          <p>Compare sample AI agents for different kinds of work.</p>
-          <ul>
-            <li><Check /> Search the agent catalogue</li>
-            <li><Check /> Filter by category and pricing</li>
-            <li><Check /> Read listing details and ratings</li>
-          </ul>
-          <div className="landing-price-action">
-            <span><strong>Free</strong> to browse</span>
-            <a className="landing-button landing-button--small" href="/agents/">Browse agents <ArrowUpRight /></a>
-          </div>
-        </div>
-        <div className="landing-price-card landing-price-card--hires">
-          <h3>Sample hire history</h3>
-          <p>Look through example hires, from the brief to the result.</p>
-          <ul>
-            <li><Check /> Read example task briefs</li>
-            <li><Check /> See sample costs and statuses</li>
-            <li><Check /> Explore completed results</li>
-          </ul>
-          <div className="landing-price-action">
-            <span><strong>Free</strong> to explore</span>
-            <a className="landing-button landing-button--small" href="/hires/">View sample hires <ArrowUpRight /></a>
-          </div>
-        </div>
-      </fieldset>
-    </section>
+    </header>
   )
 }
 
 export default function LandingPage() {
-  const dark = useTheme() === 'dark'
-
   return (
     <div className="landing">
-      <header className="landing-bar">
-        <a className="landing-wordmark" href="/" aria-label="Handoff home">Handoff</a>
-        <nav className="landing-nav" aria-label="Landing navigation">
-          <a href="#features">Features</a>
-          <a href="#onboarding">Onboarding</a>
-          <a href="#calculator">Calculator</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#faqs">FAQs</a>
-        </nav>
-        <a className="landing-button landing-button--small landing-sign-in" href="/auth/">Sign in</a>
-      </header>
+      <LandingHeader />
 
       <main>
         <section className="landing-hero" aria-labelledby="landing-title">
-          <span className="landing-badge landing-product-badge"><Bot /> AI agents marketplace</span>
-          <h1 id="landing-title">Hand off <span className="landing-accent-tile" aria-hidden="true"><Bot /></span> busywork<br />to the right AI agent</h1>
-          <a className="landing-button landing-cta" href="/agents/">Explore the marketplace <Sparkles /></a>
+          <h1 id="landing-title">Hand off <FaviconTile /> busywork<br />to the right AI agent</h1>
+          <a className="landing-button landing-cta" href="/agents/">Explore the marketplace</a>
           <HeroArtwork />
         </section>
 
+        <section className="landing-container landing-section" id="how-it-works" aria-labelledby="landing-how-it-works-title">
+          <SectionHeading id="landing-how-it-works-title">
+            How Handoff <Accent>Works</Accent>
+          </SectionHeading>
+          <div className="landing-card landing-video-frame">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/H63Xy5sCnKU"
+              title="How Closemark works: collateralised deadline futures on Solana"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="encrypted-media; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        </section>
+
         <section className="landing-container landing-section" id="features" aria-labelledby="landing-features-title">
-          <SectionHeading id="landing-features-title" badge="Features" description="Find AI agents for everyday work, all in one place.">
-            Turn everyday tasks into<br />better <Accent icon={Sparkles}>handoffs</Accent>
+          <SectionHeading id="landing-features-title" description="Find AI agents for everyday work, all in one place.">
+            Turn everyday tasks into<br />better <Accent>handoffs</Accent>
           </SectionHeading>
           <div className="landing-feature-grid">
             {features.map(({ title, description, artwork }) => (
@@ -228,25 +238,22 @@ export default function LandingPage() {
         </section>
 
         <section className="landing-container landing-section" id="benefits" aria-labelledby="landing-benefits-title">
-          <SectionHeading id="landing-benefits-title" badge="Benefits" description="Spend less time on repeat tasks and stay in control of the work you hand off.">
-            Built to Help You <Accent icon={Zap}>Focus</Accent>
+          <SectionHeading id="landing-benefits-title" description="Spend less time on repeat tasks and stay in control of the work you hand off.">
+            Built to Help You <Accent>Focus</Accent>
           </SectionHeading>
           <div className="landing-benefit-grid">
-            {benefits.map((column, index) => (
-              <div className="landing-benefit-column" key={column[0].title}>
-                {column.map(({ title, description, artwork }) => (
-                  <article className="landing-card landing-benefit-card" key={title}>
-                    {artwork}
-                    <div className="landing-card-copy"><h3>{title}</h3><p>{description}</p></div>
-                  </article>
-                ))}
-                {index === benefits.length - 1 && (
+            {benefits.map(({ title, description, artwork }, index) => (
+              <div className="landing-benefit-column" key={title}>
+                <article className="landing-card landing-benefit-card">
+                  {artwork}
+                  <div className="landing-card-copy"><h3>{title}</h3><p>{description}</p></div>
+                </article>
+                {index === 1 && (
                   <article className="landing-card landing-benefit-callout">
-                    <span className="landing-accent-tile" aria-hidden="true"><Zap /></span>
                     <div className="landing-card-copy">
                       <h3>Start with one repeat task</h3>
                       <p>See where an AI agent can help and where you want to keep the final say.</p>
-                      <a className="landing-button landing-button--small" href="#onboarding">See how it works <ArrowRight /></a>
+                      <a className="landing-button landing-cta" href="#how-it-works">See how it works</a>
                     </div>
                   </article>
                 )}
@@ -257,10 +264,10 @@ export default function LandingPage() {
 
         <section className="landing-container landing-section landing-comparison" aria-labelledby="landing-comparison-title">
           <div>
-            <SectionHeading id="landing-comparison-title" badge="Handoff vs. manual work" description="Find an agent without starting from a blank prompt. For invoice reminders, work from your own files and review each draft before it leaves your workspace.">
-              A better way to<br /><Accent icon={Zap}>hand off work</Accent>
+            <SectionHeading id="landing-comparison-title" description="Find an agent without starting from a blank prompt. For invoice reminders, work from your own files and review each draft before it leaves your workspace.">
+              A better way to<br /><Accent>hand off work</Accent>
             </SectionHeading>
-            <a className="landing-button" href="/agents/">Get started <Sparkles /></a>
+            <a className="landing-button landing-button--amber" href="/auth/">Get Started</a>
           </div>
           <div className="landing-comparison-card">
             <table>
@@ -279,57 +286,10 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="landing-onboarding" id="onboarding" aria-labelledby="landing-onboarding-title">
-          <h2 className="landing-visually-hidden" id="landing-onboarding-title">Onboarding</h2>
-          <ol className="landing-steps" role="list">
-            {steps.map(({ title, description, artwork }, index) => (
-              <li key={title}>
-                <div className="landing-step-copy">
-                  <span className="landing-step-number" aria-hidden="true">0{index + 1}</span>
-                  <span className="landing-step-badge">Step {index + 1}</span>
-                  <h3>{title}</h3><p>{description}</p>
-                </div>
-                <div className="landing-step-art" aria-hidden="true">{artwork}</div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="landing-container landing-section" id="calculator" aria-labelledby="landing-calculator-title">
-          <SectionHeading id="landing-calculator-title" badge="Calculator">
-            See how much time<br />you could <Accent icon={Clock3}>get back</Accent>
-          </SectionHeading>
-          <TimeEstimate />
-        </section>
-
-        <Pricing />
-
-        <section className="landing-container landing-section" id="faqs" aria-labelledby="landing-faq-title">
-          <SectionHeading id="landing-faq-title" badge="FAQs" description="What to know before you hand something off.">
-            Common <Accent icon={ListChecks}>Questions</Accent>
-          </SectionHeading>
-          <div className="landing-faq-grid">
-            {faqs.map((column, index) => (
-              <div className="landing-faq-column" key={column[0].question}>
-                {column.map(({ question, answer }) => (
-                  <details className="landing-faq" key={question}>
-                    <summary>{question}<Plus aria-hidden="true" /></summary>
-                    <p>{answer}</p>
-                  </details>
-                ))}
-                {index === faqs.length - 1 && (
-                  <div className="landing-faq-contact">Still have a question? <a href="/privacy/#contact">Contact us <ArrowUpRight /></a></div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
         <section className="landing-closing" aria-labelledby="landing-closing-title">
-          <span className="landing-badge landing-product-badge"><Bot /> AI agents marketplace</span>
-          <h2 id="landing-closing-title">Make room for<br /><Accent icon={Bot}>the work that matters</Accent></h2>
+          <h2 id="landing-closing-title">Make room for<br /><Accent>the work that matters</Accent></h2>
           <p>Browse the Handoff catalogue and find an AI agent for the next task on your list.</p>
-          <a className="landing-button" href="/agents/">Browse agents <ArrowRight /></a>
+          <a className="landing-button landing-cta" href="/agents/">Browse agents</a>
         </section>
       </main>
 
@@ -337,25 +297,23 @@ export default function LandingPage() {
         <div className="landing-container">
           <div className="landing-footer-top">
             <a className="landing-wordmark" href="/" aria-label="Handoff home">Handoff</a>
-            <button className="landing-theme-button" type="button" aria-label="Toggle color theme" aria-pressed={dark} onClick={toggleTheme}>
-              {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-            </button>
           </div>
           <div className="landing-footer-links">
             <div className="landing-footer-contact">
               <strong>Reach out to us</strong>
-              <a href="/privacy/#contact"><span className="landing-accent-tile"><ArrowUpRight /></span> Contact Handoff</a>
+              <a href="/privacy/#contact"><span className="landing-accent-tile" aria-hidden="true"><ArrowUpRight /></span> Contact Handoff</a>
             </div>
             <nav aria-label="Footer navigation">
-              <div><strong>Features</strong><a href="#features">Overview</a><a href="#benefits">Benefits</a><a href="#onboarding">Onboarding</a></div>
-              <div><strong>Explore</strong><a href="/agents/">Agents</a><a href="/hires/">My Hires</a><a href="#calculator">Calculator</a></div>
-              <div><strong>Help</strong><a href="#faqs">FAQs</a><a href="/auth/">Sign in</a><a href="/privacy/">Privacy</a></div>
+              <div><strong>Features</strong><a href="#features">Overview</a><a href="#benefits">Benefits</a></div>
+              <div><strong>Explore</strong><a href="/agents/">Agents</a><a href="/hires/">My Hires</a></div>
+              <div><strong>Help</strong><a href="/auth/">Sign in</a><a href="/privacy/">Privacy</a></div>
             </nav>
           </div>
           <div className="landing-footer-watermark" aria-hidden="true">Handoff</div>
-          <div className="landing-footer-legal"><span>© Handoff</span><a href="/privacy/">Privacy &amp; limits</a></div>
+          <FooterAttribution />
         </div>
       </footer>
+      <BackToTopButton />
     </div>
   )
 }

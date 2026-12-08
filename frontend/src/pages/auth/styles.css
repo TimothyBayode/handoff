@@ -23,6 +23,12 @@
   /* Scale the reference's type and spacing, but fill the viewport edge to edge. */
   --auth-unit: min(0.05vw, 0.068svh);
   --auth-radius: calc(27 * var(--auth-unit));
+  /* Fixed light palette so the page is unaffected by the global theme switch. */
+  --background: #e9e9eb;
+  --foreground: #151515;
+  --card: #fff;
+  --muted-foreground: #767676;
+  color-scheme: light;
   display: grid;
   grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
   height: 100svh;

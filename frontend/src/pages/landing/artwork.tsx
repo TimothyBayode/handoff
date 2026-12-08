@@ -1,9 +1,7 @@
 import {
-  Bot, CalendarDays, Check, CircleCheck, ClipboardList, FileText, FolderOpen, Layers3,
-  LockKeyhole, Search, Sparkles, UserRound,
+  Bot, Check, CircleCheck, ClipboardList, FileText, Layers3, Sparkles, UserRound,
 } from 'lucide-react'
 import { agentAvatarUrl } from '../../agent-avatar'
-import { formatCost, previewHires } from '../../hires/data'
 
 const agents = [
   { title: 'Buyer Persona Builder', category: 'Marketing' },
@@ -13,9 +11,6 @@ const agents = [
   { title: 'Campaign Copy Studio', category: 'Marketing' },
   { title: 'Video Script Generator', category: 'Writing & Content' },
 ].map(agent => ({ ...agent, avatar: agentAvatarUrl(agent.title) }))
-
-const exampleHire = previewHires[0]
-const exampleHireAvatar = agentAvatarUrl(exampleHire.agent)
 
 export function HeroArtwork() {
   return (
@@ -68,24 +63,18 @@ export function CatalogueArtwork() {
   )
 }
 
-export function BriefArtwork({ featured = false }: { featured?: boolean }) {
+export function BriefArtwork() {
   return (
-    <div className={`landing-art landing-brief-art${featured ? ' landing-brief-art--featured' : ''}`} aria-hidden="true">
+    <div className="landing-art landing-brief-art" aria-hidden="true">
       <div className="landing-art-sheet">
-        <div className="landing-art-sheet-head"><ClipboardList /> {featured ? 'Your brief' : 'Listing details'}</div>
+        <div className="landing-art-sheet-head"><ClipboardList /> Listing details</div>
         <div className="landing-art-row">
           <img src={agents[1].avatar} alt="" width={36} height={36} loading="lazy" />
           <span><strong>Meeting Notes Assistant</strong><small>Decisions &amp; action items</small></span>
         </div>
-        {featured ? (
-          <div className="landing-art-checklist">
-            <span><CircleCheck /> Summarize the discussion</span>
-            <span><CircleCheck /> Pull out key decisions</span>
-            <span><CircleCheck /> List next steps</span>
-          </div>
-        ) : <span className="landing-art-action">View agent details <span>↗</span></span>}
+        <span className="landing-art-action">View agent details <span>↗</span></span>
       </div>
-      {!featured && <div className="landing-art-skeleton"><i /><span><i /><i /></span></div>}
+      <div className="landing-art-skeleton"><i /><span><i /><i /></span></div>
     </div>
   )
 }
@@ -114,7 +103,7 @@ export function MatchArtwork() {
       <div className="landing-match-nodes">
         {agents.map(agent => <img key={agent.title} src={agent.avatar} alt="" width={38} height={38} loading="lazy" />)}
       </div>
-      <span className="landing-art-orb"><Bot /></span>
+      <img className="landing-art-orb" src="/favicon.jpg" alt="" width={64} height={64} loading="lazy" />
       <span className="landing-art-chip"><CircleCheck /> Agent matched</span>
     </div>
   )
@@ -125,7 +114,6 @@ const waveform = [25, 39, 24, 56, 68, 47, 71, 49, 34, 59, 72, 87, 52, 35, 66, 78
 export function WaveformArtwork() {
   return (
     <div className="landing-art landing-wave-art" aria-hidden="true">
-      <span><i /> Live preview</span>
       <svg viewBox="0 0 280 96" focusable="false">
         <defs>
           <linearGradient id="landing-wave" x2="0" y2="1" gradientUnits="objectBoundingBox">
@@ -141,77 +129,12 @@ export function WaveformArtwork() {
   )
 }
 
-export function WorkspaceArtwork() {
-  return (
-    <div className="landing-art landing-workspace-art" aria-hidden="true">
-      <span><FileText /></span><span><FolderOpen /></span>
-      <span className="landing-art-orb"><Sparkles /></span>
-      <span><LockKeyhole /></span><span><Check /></span>
-    </div>
-  )
-}
-
-export function ApprovalArtwork() {
-  return (
-    <div className="landing-art landing-approval-art" aria-hidden="true">
-      <div className="landing-art-sheet">
-        <div className="landing-art-row"><span className="landing-art-check"><Check /></span><span><strong>Draft approved</strong><small>Ready to export</small></span></div>
-      </div>
-    </div>
-  )
-}
-
 export function StatusArtwork() {
   return (
     <div className="landing-art landing-status-art" aria-hidden="true">
       <div className="landing-art-row"><span className="landing-art-check"><ClipboardList /></span><span><strong>Review requested</strong><small>Reminder drafts</small></span></div>
       <strong className="landing-status-wordmark">Handoff</strong>
       <div className="landing-art-row"><span className="landing-art-check"><Check /></span><span><strong>Review completed</strong><small>Approved for export</small></span></div>
-    </div>
-  )
-}
-
-export function SearchArtwork() {
-  return (
-    <div className="landing-onboard-search">
-      <span><Search /> Search agents</span>
-      <div className="landing-search-nodes">
-        <i><FileText /></i><i><Bot /></i><i><Layers3 /></i>
-      </div>
-      <strong>Handoff</strong>
-    </div>
-  )
-}
-
-export function WorkflowArtwork() {
-  return (
-    <div className="landing-onboard-document">
-      <span className="landing-art-check"><Sparkles /></span>
-      <strong>Agent workflow</strong>
-      <div className="landing-art-skeleton"><i /><i /><i /></div>
-    </div>
-  )
-}
-
-export function HireArtwork() {
-  return (
-    <div className="landing-onboard-receipt">
-      <div><span>Hire preview</span><strong>{formatCost(exampleHire.costCents)}</strong></div>
-      <div><span>Status</span><strong>{exampleHire.status}</strong></div>
-      <div className="landing-art-row">
-        <img src={exampleHireAvatar} alt="" width={30} height={30} loading="lazy" />
-        <span><strong>{exampleHire.agent}</strong><small>Sample hire</small></span>
-      </div>
-    </div>
-  )
-}
-
-export function ReviewArtwork() {
-  return (
-    <div className="landing-onboard-calendar">
-      <span><CalendarDays /> Review queue</span>
-      <div><Check /> Read the draft</div>
-      <div><Check /> Approve for export</div>
     </div>
   )
 }
