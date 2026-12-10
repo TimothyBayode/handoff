@@ -16,7 +16,6 @@ probe-shots/
 !.env.*.example
 /.secrets/
 /secrets/
-validation-key.txt
 
 # Local runtime data and diagnostics
 data/
