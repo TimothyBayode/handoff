@@ -197,7 +197,7 @@
 
 @media (hover: hover) {
   .auth-button:hover:not(:disabled) {
-    background: #fafafa;
+    background-color: #fbb44a;
     box-shadow:
       0 calc(1 * var(--auth-unit)) calc(2 * var(--auth-unit)) rgb(15 23 42 / 16%),
       0 calc(7 * var(--auth-unit)) calc(22 * var(--auth-unit)) rgb(15 23 42 / 14%);
@@ -208,6 +208,12 @@
     box-shadow:
       0 calc(1 * var(--auth-unit)) calc(2 * var(--auth-unit)) rgb(15 23 42 / 16%),
       0 calc(7 * var(--auth-unit)) calc(22 * var(--auth-unit)) rgb(15 23 42 / 14%);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .auth-button {
+    transition: background-color 180ms ease;
   }
 }
 

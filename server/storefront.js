@@ -12,6 +12,8 @@ const origin = new URL(config.origin);
 if (origin.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(origin.hostname)) {
   throw new Error('The development storefront needs an HTTP loopback origin.');
 }
+// Vite forwards the browser's Host and Origin. Trust only its loopback URLs here.
+for (const host of ['localhost', '127.0.0.1', '[::1]']) config.origins.add(`http://${host}:3000`);
 const db = !config.authEnabled ? undefined : config.databaseUrl
   ? await openCommerceDatabase(config) : await openEmbeddedCommerceDatabase(config.pgliteDir);
 const frontendDir = fileURLToPath(new URL('../frontend/out/', import.meta.url));

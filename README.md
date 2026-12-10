@@ -55,8 +55,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite (normally `http://localhost:3000`). This is the
-frontend development server with hot reload; it does not proxy the local backend.
+Open `http://localhost:3000` for the frontend development server with hot reload.
+It forwards `/api/commerce` requests to the local storefront on `127.0.0.1:4311`.
+For Pi sign-in development, run `npm run storefront` in a second terminal.
 The landing page is at `/`, the agent catalogue is at `/agents/`, and wallet
 connection is at `/auth/`. An approved browser wallet connection opens `/agents/`.
 
@@ -72,11 +73,14 @@ npm start
 last frontend build; run `npm run build` first if no export exists. The marketplace
 remains a sample preview in either mode and does not import invoices or start runs.
 
-For the marketplace and its commerce API at `http://127.0.0.1:4311`, run
-`npm run build` followed by `npm run storefront`. Commerce is disabled by default.
-An enabled local storefront without a Postgres URL uses a separate PGlite store.
-The storefront does not expose workspace routes. The hosted Pi commerce API
-is separate from the browser wallet connection page.
+`npm run storefront` serves the commerce API at `http://127.0.0.1:4311`. A frontend
+build is only needed if you want to open the marketplace on that port instead of
+through Vite. Pi sign-in is disabled by default. For a local Pi Sandbox test, use a
+Staging app and set `HANDOFF_PI_AUTH_ENABLED=1`, `HANDOFF_PI_NETWORK=Pi Testnet`,
+`HANDOFF_PI_SANDBOX=1`, and a local `HANDOFF_SESSION_SECRET` of at least 32 characters
+in `.env`. Keep `HANDOFF_COMMERCE_URL` at its local default and leave external
+database URLs unset to use the separate PGlite store. The storefront does not
+expose workspace routes.
 
 With Docker and Compose, `docker compose up --build` serves the local workspace
 API and sample marketplace at `http://127.0.0.1:18431`. Its named data volume

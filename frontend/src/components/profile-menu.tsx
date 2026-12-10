@@ -1,6 +1,8 @@
+import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, LifeBuoy, LogIn, Settings } from 'lucide-react'
-import { guestAvatarUrl } from '../person-avatar'
+import { guestAvatarUrl, personAvatarUrl } from '../person-avatar'
+import { useCommerceAccount } from '../pi-auth'
 import { usePopover } from './use-popover'
 
 const links = [
@@ -10,6 +12,8 @@ const links = [
 
 export default function ProfileMenu() {
   const { id, trigger, panel, open, style, toggle } = usePopover({ animate: true })
+  const account = useCommerceAccount()
+  const avatar = useMemo(() => account ? personAvatarUrl(account.id) : guestAvatarUrl, [account])
 
   return (
     <>
@@ -23,7 +27,7 @@ export default function ProfileMenu() {
         aria-controls={style ? id : undefined}
         onClick={toggle}
       >
-        <img className="user-avatar" src={guestAvatarUrl} alt="" />
+        <img className="user-avatar" src={avatar} alt="" />
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {style &&
@@ -38,15 +42,20 @@ export default function ProfileMenu() {
             tabIndex={-1}
             style={style}
           >
+            {account && (
+              <p className="profile-menu-account">Signed in as <strong>{account.username || 'Pi account'}</strong></p>
+            )}
             <nav aria-label="Account navigation">
-              <a href="/auth/">
-                <LogIn size={16} aria-hidden="true" />
-                Connect wallet
-              </a>
+              {!account && (
+                <a href="/auth/">
+                  <LogIn size={16} aria-hidden="true" />
+                  Connect wallet
+                </a>
+              )}
               <a href="/profile/">
                 <img
                   className="user-avatar"
-                  src={guestAvatarUrl}
+                  src={avatar}
                   alt=""
                   width={16}
                   height={16}

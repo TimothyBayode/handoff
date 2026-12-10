@@ -415,6 +415,12 @@ body.has-popover::before {
   padding: 6px;
   overflow-y: auto;
 }
+.profile-menu-account {
+  margin: 0;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  font-size: var(--catalogue-body-size);
+}
 .profile-menu a {
   display: flex;
   align-items: center;
@@ -1233,6 +1239,7 @@ select:focus-visible {
 }
 .guest-profile h2 {
   margin-top: 0;
+  overflow-wrap: anywhere;
 }
 .appearance-option {
   display: inline-flex;

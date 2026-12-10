@@ -1,4 +1,5 @@
-import { guestAvatarUrl } from '../person-avatar'
+import { guestAvatarUrl, personAvatarUrl } from '../person-avatar'
+import { useCommerceAccount } from '../pi-auth'
 import { toggleTheme, useTheme } from '../theme'
 
 function AppearanceSetting() {
@@ -15,6 +16,26 @@ function AppearanceSetting() {
   )
 }
 
+function AccountProfile() {
+  const account = useCommerceAccount()
+
+  return (
+    <section className="guest-profile">
+      <img
+        className="user-avatar"
+        src={account ? personAvatarUrl(account.id) : guestAvatarUrl}
+        alt=""
+        width={64}
+        height={64}
+      />
+      <div>
+        <h2>{account ? account.username || 'Pi account' : 'Guest profile'}</h2>
+        <p>{account ? 'You’re signed in to Handoff with Pi.' : 'You’re browsing Handoff as a guest.'}</p>
+      </div>
+    </section>
+  )
+}
+
 export default function AccountPage({ page }: { page: 'profile' | 'settings' }) {
   return (
     <main className="privacy-page">
@@ -22,23 +43,7 @@ export default function AccountPage({ page }: { page: 'profile' | 'settings' }) 
         ← Back to the marketplace
       </a>
       <h1>{page === 'profile' ? 'Profile' : 'Setting'}</h1>
-      {page === 'profile' ? (
-        <section className="guest-profile">
-          <img
-            className="user-avatar"
-            src={guestAvatarUrl}
-            alt=""
-            width={64}
-            height={64}
-          />
-          <div>
-            <h2>Guest profile</h2>
-            <p>You&apos;re browsing Handoff as a guest.</p>
-          </div>
-        </section>
-      ) : (
-        <AppearanceSetting />
-      )}
+      {page === 'profile' ? <AccountProfile /> : <AppearanceSetting />}
     </main>
   )
 }

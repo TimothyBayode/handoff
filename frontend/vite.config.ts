@@ -6,6 +6,10 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
+const sandboxContentSecurityPolicy = [
+  "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com",
+  "connect-src 'self' https://socialchain.app https://api.minepi.com https://sdk.minepi.com ws://localhost:3000 ws://127.0.0.1:3000",
+].join('; ')
 
 function prerenderedPages(): Plugin {
   return {
@@ -39,6 +43,7 @@ function prerenderedPages(): Plugin {
             ].includes(pathname)
             res.statusCode = exportedError ? 200 : page.status
             res.setHeader('Content-Type', 'text/html; charset=utf-8')
+            res.setHeader('Content-Security-Policy', sandboxContentSecurityPolicy)
             res.end(
               req.method === 'HEAD'
                 ? undefined
@@ -63,7 +68,15 @@ export default defineConfig({
   appType: 'custom',
   plugins: [react(), tailwindcss(), prerenderedPages()],
   resolve: { alias: { '@': resolve(root, 'src') } },
-  server: { port: 3000 },
+  server: {
+    port: 3000,
+    proxy: {
+      '^/api/commerce(?:/|$)': {
+        target: 'http://127.0.0.1:4311',
+        changeOrigin: false,
+      },
+    },
+  },
   build: {
     outDir: 'out',
     emptyOutDir: true,

@@ -50,9 +50,9 @@ It does not create tables, change configuration, or contact Pi.
    `checkoutEnabled: false`, and `activationReady: false`. Those flags alone do
    not prove sign-in works.
 2. In Pi Browser, open `/auth/` and choose Continue with Pi. Handoff should
-   reach `/agents/` after the server verifies the sign-in. In the same browser,
-   open `/api/commerce/session` and confirm it returns the verified account.
-   The account menu is not yet wired to display that session.
+   reach `/agents/` after the server verifies the sign-in and confirms the browser
+   session. Open the dashboard's profile menu and Profile page to see the signed-in
+   Pi account.
 3. Record the deployment, Pi network, and pass or fail result. Do not record
    access tokens, cookies, or secrets. Follow the [API contract](API.md#sign-in)
    for session handling. Testnet checkout, device activation, and revocation

@@ -29,14 +29,14 @@ function verify(value,message) { assert.ok(value,message); checks++; console.log
 const errors = [];
 
 function trackErrors(page, url) {
-  const fallbackIcon = new URL('/favicon.ico', url).href;
+  const optionalResources = ['/favicon.ico', '/api/commerce/session'].map(path => new URL(path, url).href);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() !== 'error') return;
     const source = message.location().url;
     const text = message.text();
-    // Chromium requests this optional icon even when the page declares no favicon.
-    if (source === fallbackIcon && /^Failed to load resource:.*\b404\b/.test(text)) return;
+    // A standalone catalogue may have neither the optional icon nor a commerce service.
+    if (optionalResources.includes(source) && /^Failed to load resource:.*\b404\b/.test(text)) return;
     errors.push(`${source || url}: ${text}`);
   });
 }
@@ -262,7 +262,9 @@ async function checkMarketplace(base, label) {
     await page.click(helpLink);
     await page.waitForSelector('.privacy-page');
     verify(await page.$eval('main', node => node.textContent.includes('not encrypted')), `${label}: Help & Support opens the privacy page`);
-    verify(!requests.some(value => new URL(value).pathname.startsWith('/api/')), `${label}: preview makes no backend API requests`);
+    const sessionUrl = new URL('/api/commerce/session', url).href;
+    verify(!requests.some(value => new URL(value).pathname.startsWith('/api/') && value !== sessionUrl),
+      `${label}: the optional session lookup is the only preview API request`);
     // Embedded data: SVGs are assets, not third-party network requests.
     const externalRequests = requests.filter(value => {
       const request = new URL(value);

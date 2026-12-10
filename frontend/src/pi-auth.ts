@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export type CommerceConfig = {
   authEnabled: boolean;
   checkoutEnabled: boolean;
@@ -9,21 +11,15 @@ export type CommerceConfig = {
 
 export type CommerceAccount = {
   id: string;
-  username: string;
-};
-
-type PiUser = {
-  uid?: string;
-  username?: string;
+  username: string | null;
 };
 
 type PiAuthResult = {
   accessToken: string;
-  user?: PiUser;
 };
 
 type PiSdk = {
-  init(options: { version: string; sandbox?: boolean }): void;
+  init(options: { version: string; sandbox?: boolean }): void | Promise<void>;
   authenticate(
     scopes: string[],
     onIncompletePaymentFound: (payment: unknown) => void,
@@ -40,31 +36,46 @@ const SDK_URL = 'https://sdk.minepi.com/pi-sdk.js';
 const CONFIG_URL = '/api/commerce/config';
 const SESSION_URL = '/api/commerce/session';
 const SIGN_IN_URL = '/api/commerce/auth/pi';
+const SDK_TIMEOUT_MS = 20_000;
+const SIGN_IN_TIMEOUT_MS = 60_000;
 
 let sdkPromise: Promise<PiSdk> | null = null;
-let sdkInitialized = false;
+let sdkInitPromise: Promise<void> | null = null;
+
+function commerceError(message: string, code?: string) {
+  return Object.assign(new Error(message), { code });
+}
 
 async function readJson(response: Response) {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = new Error(
+    throw commerceError(
       typeof body?.error === 'string' ? body.error : 'Handoff could not complete this request.',
+      typeof body?.code === 'string' ? body.code : undefined,
     );
-    (error as Error & { code?: string }).code =
-      typeof body?.code === 'string' ? body.code : undefined;
-    throw error;
   }
   return body;
 }
 
+function readCommerceAccount(value: unknown): CommerceAccount | null {
+  if (!value || typeof value !== 'object') return null;
+  const { id, username } = value as Partial<CommerceAccount>;
+  if (typeof id !== 'string' || !id || (username !== null && typeof username !== 'string')) {
+    return null;
+  }
+  return { id, username };
+}
+
 export async function fetchCommerceConfig(signal?: AbortSignal): Promise<CommerceConfig> {
-  const body = await readJson(
-    await fetch(CONFIG_URL, {
-      signal,
-      cache: 'no-store',
-      headers: { Accept: 'application/json' },
-    }),
-  );
+  const response = await fetch(CONFIG_URL, {
+    signal,
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  });
+  if (response.status === 404) {
+    throw commerceError('Pi sign-in is not configured for this deployment.', 'AUTH_DISABLED');
+  }
+  const body = await readJson(response);
   return {
     authEnabled: body?.authEnabled === true,
     checkoutEnabled: body?.checkoutEnabled === true,
@@ -78,66 +89,115 @@ export async function fetchCommerceConfig(signal?: AbortSignal): Promise<Commerc
 export async function fetchCommerceSession(
   signal?: AbortSignal,
 ): Promise<CommerceAccount | null> {
-  const body = await readJson(
-    await fetch(SESSION_URL, {
-      signal,
-      cache: 'no-store',
-      headers: { Accept: 'application/json' },
-    }),
-  );
-  const account = body?.account;
-  if (account && typeof account.id === 'string' && typeof account.username === 'string') {
-    return { id: account.id, username: account.username };
+  const response = await fetch(SESSION_URL, {
+    signal,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  });
+  if (response.status === 404) return null;
+  return readCommerceAccount((await readJson(response))?.account);
+}
+
+export function useCommerceAccount(): CommerceAccount | null {
+  const [account, setAccount] = useState<CommerceAccount | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchCommerceSession(controller.signal)
+      .then(session => {
+        if (!controller.signal.aborted) setAccount(session);
+      })
+      .catch(() => {
+        // The public catalogue still works without the commerce service.
+      });
+    return () => controller.abort();
+  }, []);
+
+  return account;
+}
+
+async function waitForPi<T>(response: Promise<T>, timeout: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      response,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(commerceError('Pi did not respond in time.', 'PI_TIMEOUT')), timeout);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
-  return null;
 }
 
 function loadSdk() {
   if (window.Pi) return Promise.resolve(window.Pi);
-  sdkPromise ??= new Promise<PiSdk>((resolve, reject) => {
+  if (!sdkPromise) {
     const script = document.createElement('script');
     script.src = SDK_URL;
     script.async = true;
-    script.addEventListener('load', () => {
-      if (window.Pi) resolve(window.Pi);
-      else reject(new Error('The Pi SDK did not start.'));
+    const loaded = new Promise<PiSdk>((resolve, reject) => {
+      script.addEventListener('load', () => {
+        if (window.Pi) resolve(window.Pi);
+        else reject(new Error('The Pi SDK did not start.'));
+      }, { once: true });
+      script.addEventListener('error', () => reject(new Error('The Pi SDK could not load.')), { once: true });
     });
-    script.addEventListener('error', () => {
+    sdkPromise = waitForPi(loaded, SDK_TIMEOUT_MS).catch(error => {
+      script.remove();
       sdkPromise = null;
-      reject(new Error('The Pi SDK could not load.'));
+      throw error;
     });
     document.head.append(script);
-  });
+  }
   return sdkPromise;
 }
 
 export async function signInWithPi(config: CommerceConfig): Promise<CommerceAccount> {
-  const pi = await loadSdk();
-  if (!sdkInitialized) {
-    pi.init({ version: '2.0', sandbox: config.sandbox });
-    sdkInitialized = true;
+  if (config.sandbox && window.parent === window) {
+    throw commerceError('Open the app through Pi Sandbox to sign in.', 'SANDBOX_REQUIRED');
   }
+  const pi = await loadSdk();
+  sdkInitPromise ??= waitForPi(Promise.resolve(pi.init({ version: '2.0', sandbox: config.sandbox })), SDK_TIMEOUT_MS)
+    .catch(error => {
+      sdkInitPromise = null;
+      throw error;
+    });
+  // The Pi SDK detects the Sandbox asynchronously before it can authorize a user.
+  await sdkInitPromise;
   // No payments scope is requested here, so incomplete payments cannot occur.
-  const auth = await pi.authenticate(['username'], () => {});
+  const auth = await waitForPi(pi.authenticate(['username'], () => {}), SIGN_IN_TIMEOUT_MS);
   if (!auth?.accessToken) throw new Error('Pi did not return an access token.');
 
   const result = await readJson(
     await fetch(SIGN_IN_URL, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ accessToken: auth.accessToken }),
     }),
   );
-  const account = result?.account ?? auth.user;
-  return {
-    id: typeof account?.id === 'string' ? account.id : (account?.uid ?? ''),
-    username: typeof account?.username === 'string' ? account.username : '',
-  };
+  const account = readCommerceAccount(result?.account);
+  const session = account ? await fetchCommerceSession() : null;
+  if (!session || session.id !== account?.id) {
+    throw commerceError('Handoff could not confirm your session.', 'SESSION_NOT_CONFIRMED');
+  }
+  return session;
 }
 
 export function signInMessage(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
   if (code === 'AUTH_DISABLED') return 'Pi sign-in is not configured for this deployment.';
+  if (code === 'SANDBOX_REQUIRED') {
+    return 'Open your Staging app’s Pi Sandbox link and choose Continue with Pi there.';
+  }
+  if (code === 'PI_TIMEOUT') {
+    return 'Pi did not respond in time. Reopen your app in Pi Sandbox or Pi Browser and try again.';
+  }
+  if (code === 'SESSION_NOT_CONFIRMED') {
+    return 'Handoff could not confirm your session. Open Handoff in Pi Browser and try signing in again.';
+  }
   if (code === 'HOST_DENIED' || code === 'ORIGIN_DENIED') {
     return 'This address cannot start a Pi sign-in. Open Handoff from its Pi URL.';
   }

@@ -34,13 +34,14 @@ when checkout is off. One Pi is 10,000,000 stroops.
 All paths in this section start with `/api/commerce`.
 
 1. `GET /session` returns `{ account: null }` or `{ account, csrf, expires }`.
-   The account has `id` and `username`. Use the ID as the UI's local account key.
+   The account has `id` and `username` (a string or `null`). Use the ID as the UI's local account key.
    The server identifies the account from its session and verifies the
    app-specific UID with Pi's `/me` endpoint. A client-supplied account ID
    never authorizes an action.
 2. Request Pi's `username` scope. Send the returned `accessToken` in the JSON
    body of `POST /auth/pi`. The response is `{ account, csrf, token, expires }`
-   and sets an HttpOnly session cookie. The Pi token is used for verification
+   and sets an HttpOnly session cookie. The browser checks `/session` for the
+   same account before opening the dashboard. The Pi token is used for verification
    and is never stored by Handoff. Request `payments` as well before buying or
    recovering a payment, then exchange the new Pi token for a Handoff session.
 3. Send `Content-Type: application/json` and `X-Handoff-CSRF` on authenticated
