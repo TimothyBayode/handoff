@@ -21,10 +21,13 @@ test('Vercel uses the static frontend export and generated deployment configurat
   assert.match(csp, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com\/embed\/;/);
   assert.match(csp, /frame-ancestors 'none'/);
   assert.doesNotMatch(csp, /sdk\.minepi\.com/);
-  const commerceCsp = deploymentConfig([], [], { piAuth: true }).routes[0].headers['Content-Security-Policy'];
+  const commerceHeaders = deploymentConfig([], [], { piAuth: true }).routes[0].headers;
+  const commerceCsp = commerceHeaders['Content-Security-Policy'];
   assert.match(commerceCsp, /script-src 'self' https:\/\/sdk\.minepi\.com;/);
   assert.match(commerceCsp, /connect-src 'self' https:\/\/api\.minepi\.com https:\/\/sdk\.minepi\.com https:\/\/socialchain\.app;/);
   assert.match(commerceCsp, /frame-src https:\/\/sdk\.minepi\.com https:\/\/sandbox\.minepi\.com https:\/\/www\.youtube-nocookie\.com\/embed\/;/);
+  assert.match(commerceCsp, /frame-ancestors 'self' https:\/\/\*\.pinet\.com https:\/\/\*\.minepi\.com$/);
+  assert.equal(commerceHeaders['X-Frame-Options'], undefined);
   assert.doesNotMatch(commerceCsp, /unsafe-inline|unsafe-eval|http:\/\//);
   assert.equal(output.routes[0].headers['X-Content-Type-Options'], 'nosniff');
   assert.equal(output.routes[0].headers['X-Frame-Options'], undefined);

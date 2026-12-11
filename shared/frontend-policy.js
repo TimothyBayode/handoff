@@ -22,13 +22,17 @@ export function frontendPolicy(scriptHashes = [], frameAncestors = ["'none'"], {
 }
 
 export function deploymentConfig(scriptHashes = [], previewPaths = [], options = {}) {
+  // Pi Browser opens the Commerce storefront inside its Pi-owned wrapper.
+  const frameAncestors = options.piAuth
+    ? ["'self'", 'https://*.pinet.com', 'https://*.minepi.com']
+    : ["'none'"];
   return {
     version: 3,
     routes: [
       {
         src: '/.*',
         headers: {
-          'Content-Security-Policy': frontendPolicy(scriptHashes, ["'none'"], options),
+          'Content-Security-Policy': frontendPolicy(scriptHashes, frameAncestors, options),
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'no-referrer',
           'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
