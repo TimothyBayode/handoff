@@ -66,6 +66,8 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
       activation: activation.status(),
       ...service.snapshot() });
   });
+  app.get('/api/commerce/session', (_req, _res, next) =>
+    next(new HandoffError('NOT_FOUND', 'This endpoint was not found.', 404)));
   app.use('/api', (req, _res, next) => {
     try {
       const cookie = req.get('cookie')?.match(/(?:^|;\s*)handoff_local=([a-f0-9]{64})(?:;|$)/)?.[1];

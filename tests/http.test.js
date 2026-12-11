@@ -47,6 +47,11 @@ test('anonymous workspace reads are refused', async t => {
   const response = await fetch(base + '/api/workspace');
   assert.equal(response.status,401);
 });
+test('an absent commerce session endpoint returns not found to anonymous clients', async t => {
+  const { base } = await fixture(t);
+  const response = await fetch(base + '/api/commerce/session');
+  assert.equal(response.status,404);
+});
 test('workspace activation routes require a local session and expose no device credentials', async t => {
   const { base, request } = await fixture(t);
   assert.equal((await fetch(base + '/api/activation')).status,401);
