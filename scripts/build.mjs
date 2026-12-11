@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { deploymentConfig, inlineScriptHashes } from '../shared/frontend-policy.js';
 
+const commerceBuild = process.argv.includes('--commerce');
+
 const types = spawnSync(process.execPath, ['node_modules/typescript/bin/tsc', '--project', 'frontend/tsconfig.json', '--noEmit'], { stdio: 'inherit' });
 if (types.status !== 0) process.exit(types.status || 1);
 
@@ -54,16 +56,19 @@ const scriptHashes = [...new Set(await pageHashes('frontend/out'))].sort();
 // Express reads this generated manifest; it is not a public asset.
 await writeFile('frontend/out/.handoff-csp.json', JSON.stringify(scriptHashes));
 
+const validationKey = process.env.HANDOFF_PI_VALIDATION_KEY;
+if (commerceBuild && validationKey) {
+  await writeFile('frontend/out/validation-key.txt', validationKey);
+}
+
 // Only replace the generated deployment output, not .vercel/project.json or other local settings.
 await rm('.vercel/output', { recursive: true, force: true });
 await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
   recursive: true, filter: path => basename(path) !== '.handoff-csp.json'
 });
-const deployment = deploymentConfig(scriptHashes, previewPagePaths, {
-  piAuth: process.argv.includes('--commerce')
-});
-if (process.argv.includes('--commerce')) {
+const deployment = deploymentConfig(scriptHashes, previewPagePaths, { piAuth: commerceBuild });
+if (commerceBuild) {
   const { addCommerceFunction } = await import('./build-commerce.mjs');
   await addCommerceFunction('.vercel/output', deployment);
 }
