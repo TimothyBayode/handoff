@@ -22,9 +22,9 @@ export function frontendPolicy(scriptHashes = [], frameAncestors = ["'none'"], {
 }
 
 export function deploymentConfig(scriptHashes = [], previewPaths = [], options = {}) {
-  // Pi Browser opens the Commerce storefront inside its Pi-owned wrapper.
+  // Pi's SDK recognizes the PiNet root as well as its subdomains as wrapper origins.
   const frameAncestors = options.piAuth
-    ? ["'self'", 'https://*.pinet.com', 'https://*.minepi.com']
+    ? ["'self'", 'https://pinet.com', 'https://*.pinet.com', 'https://*.minepi.com']
     : ["'none'"];
   return {
     version: 3,

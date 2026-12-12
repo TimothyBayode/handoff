@@ -1,4 +1,5 @@
 import { createCommerceApp } from './app.js';
+import { HandoffError } from '../errors.js';
 
 const prefix = '/api/commerce';
 const segment = '[A-Za-z0-9_-]{1,120}';
@@ -25,7 +26,12 @@ export default function handler(req, res) {
     req.url = `/${path}`;
     app ||= createCommerceApp();
     return app(req, res);
-  } catch {
-    return reply(res,503,'CONFIGURATION_REQUIRED','Handoff accounts need a valid operator configuration.');
+  } catch (error) {
+    // Configuration messages are operator guidance such as "Set HANDOFF_PI_NETWORK to ...".
+    // They never contain secret values, and hiding them makes a bad deployment undebuggable.
+    const detail = error instanceof HandoffError && error.code === 'BAD_CONFIG'
+      ? error.message : 'Handoff accounts need a valid operator configuration.';
+    if (detail !== error?.message) console.error('Commerce configuration failed:', error);
+    return reply(res,503,'CONFIGURATION_REQUIRED',detail);
   }
 }

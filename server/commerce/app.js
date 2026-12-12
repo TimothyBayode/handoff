@@ -31,7 +31,10 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     return req.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookieName+'='))?.slice(cookieName.length+1) || null;
   }
   function cookie(token,seconds = 3600) {
-    return `${cookieName}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${secure?'; Secure':''}`;
+    // Pi Browser can frame the app from a PiNet origin, which makes this cookie cross-site.
+    // SameSite=Lax would then be withheld and the confirmed session would look empty.
+    const sameSite = secure ? 'None' : 'Lax';
+    return `${cookieName}=${token}; HttpOnly; SameSite=${sameSite}; Path=/; Max-Age=${seconds}${secure?'; Secure':''}`;
   }
   app.use((req,res,next) => {
     res.set({'Cache-Control':'no-store','Content-Security-Policy':COMMERCE_CSP,

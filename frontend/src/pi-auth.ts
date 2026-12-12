@@ -36,11 +36,31 @@ const SDK_URL = 'https://sdk.minepi.com/pi-sdk.js';
 const CONFIG_URL = '/api/commerce/config';
 const SESSION_URL = '/api/commerce/session';
 const SIGN_IN_URL = '/api/commerce/auth/pi';
+const SESSION_TOKEN_KEY = 'handoff.commerce.session';
 const SDK_TIMEOUT_MS = 20_000;
 const SIGN_IN_TIMEOUT_MS = 60_000;
 
 let sdkPromise: Promise<PiSdk> | null = null;
 let sdkInitPromise: Promise<void> | null = null;
+
+// Pi Browser frames the app from a PiNet origin and iOS blocks third-party cookies there.
+// Keeping the confirmed session token lets `/session` work even when the cookie is withheld.
+function readSessionToken(): string | null {
+  try {
+    return globalThis.sessionStorage?.getItem(SESSION_TOKEN_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionToken(token: string | null) {
+  try {
+    if (token) globalThis.sessionStorage?.setItem(SESSION_TOKEN_KEY, token);
+    else globalThis.sessionStorage?.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    // Storage can be blocked in a third-party frame; the cookie still carries the session.
+  }
+}
 
 function commerceError(message: string, code?: string) {
   return Object.assign(new Error(message), { code });
@@ -89,14 +109,19 @@ export async function fetchCommerceConfig(signal?: AbortSignal): Promise<Commerc
 export async function fetchCommerceSession(
   signal?: AbortSignal,
 ): Promise<CommerceAccount | null> {
+  const token = readSessionToken();
   const response = await fetch(SESSION_URL, {
     signal,
     credentials: 'same-origin',
     cache: 'no-store',
-    headers: { Accept: 'application/json' },
+    headers: token
+      ? { Accept: 'application/json', Authorization: `Bearer ${token}` }
+      : { Accept: 'application/json' },
   });
   if (response.status === 404) return null;
-  return readCommerceAccount((await readJson(response))?.account);
+  const account = readCommerceAccount((await readJson(response))?.account);
+  if (!account && token) writeSessionToken(null);
+  return account;
 }
 
 export function useCommerceAccount(): CommerceAccount | null {
@@ -178,6 +203,7 @@ export async function signInWithPi(config: CommerceConfig): Promise<CommerceAcco
       body: JSON.stringify({ accessToken: auth.accessToken }),
     }),
   );
+  writeSessionToken(typeof result?.token === 'string' ? result.token : null);
   const account = readCommerceAccount(result?.account);
   const session = account ? await fetchCommerceSession() : null;
   if (!session || session.id !== account?.id) {
@@ -189,6 +215,13 @@ export async function signInWithPi(config: CommerceConfig): Promise<CommerceAcco
 export function signInMessage(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
   if (code === 'AUTH_DISABLED') return 'Pi sign-in is not configured for this deployment.';
+  if (code === 'CONFIGURATION_REQUIRED') {
+    return 'Pi sign-in is not configured correctly on this deployment yet.';
+  }
+  if (code === 'SERVICE_UNAVAILABLE') {
+    return 'Handoff could not reach its account service. Try again shortly.';
+  }
+  if (code === 'RATE_LIMITED') return 'Too many sign-in attempts. Try again in ten minutes.';
   if (code === 'SANDBOX_REQUIRED') {
     return 'Open your Staging app’s Pi Sandbox link and choose Continue with Pi there.';
   }
