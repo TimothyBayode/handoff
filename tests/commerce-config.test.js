@@ -52,6 +52,9 @@ test('managed Postgres uses TLS without letting sslmode override the decision',(
   assert.equal(tlsForUrl('postgresql://u:p@localhost/db'),undefined);
   assert.equal(tlsForUrl('postgresql://u:p@example.com/db?sslmode=disable'),false);
   assert.deepEqual(tlsForUrl(remote,false),{rejectUnauthorized:false});
+  const ca='-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----';
+  assert.deepEqual(tlsForUrl(remote,true,ca),{rejectUnauthorized:true,ca});
+  assert.deepEqual(tlsForUrl(remote,false,ca),{rejectUnauthorized:false,ca});
 });
 
 const hostedSignIn = {

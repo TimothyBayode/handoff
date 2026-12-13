@@ -1,12 +1,12 @@
 import pg from 'pg';
 import { HandoffError } from '../errors.js';
 
-export function tlsForUrl(value,rejectUnauthorized = true) {
+export function tlsForUrl(value,rejectUnauthorized = true,ca = '') {
   if (/[?&]sslmode=(disable|allow)\b/.test(value)) return false;
   try {
     if (['localhost','127.0.0.1','::1'].includes(new URL(value).hostname)) return undefined;
   } catch { /* The driver will report the malformed connection string. */ }
-  return {rejectUnauthorized};
+  return {rejectUnauthorized,...(ca?{ca}:{})};
 }
 
 export function connectionStringForTls(value,tls) {
@@ -74,7 +74,7 @@ export async function applyCommerceMigrations(client) {
 export async function openCommerceDatabase(config) {
   let database;
   if (config.databaseUrl) {
-    const ssl=tlsForUrl(config.databaseUrl,config.pgTlsVerify !== false);
+    const ssl=tlsForUrl(config.databaseUrl,config.pgTlsVerify !== false,config.databaseCa);
     const pool = new pg.Pool({connectionString:connectionStringForTls(config.databaseUrl,ssl), ssl,
       max:3, connectionTimeoutMillis:5000, idleTimeoutMillis:10_000, query_timeout:8000});
     database = {

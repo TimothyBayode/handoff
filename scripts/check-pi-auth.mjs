@@ -21,7 +21,7 @@ export function piAuthPreflight(env = process.env) {
   if (!url?.hostname || !['postgres:', 'postgresql:'].includes(url.protocol)) {
     throw new Error('Use a valid Postgres connection URL.');
   }
-  const ssl = tlsForUrl(config.databaseUrl, config.pgTlsVerify);
+  const ssl = tlsForUrl(config.databaseUrl, config.pgTlsVerify, config.databaseCa);
   if (ssl?.rejectUnauthorized !== true || ['ssl', 'sslcert', 'sslkey', 'sslrootcert'].some(key => url.searchParams.has(key))) {
     throw new Error('Hosted Postgres must use verified TLS without connection URL overrides.');
   }

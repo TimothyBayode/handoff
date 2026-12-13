@@ -37,7 +37,9 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
       value = {ready:true};
     } catch (error) {
       const code = typeof error?.code === 'string' ? error.code : error?.name || 'UNKNOWN';
-      console.error('Commerce database check failed:', code, String(error?.message || '').slice(0, 240));
+      let host = 'unparsable';
+      try { host = new URL(config.databaseUrl).host; } catch { /* Keep the fallback. */ }
+      console.error('Commerce database check failed:', code, host, String(error?.message || '').slice(0, 200));
       value = {ready:false};
     }
     databaseCheck = {at:Date.now(), value};
