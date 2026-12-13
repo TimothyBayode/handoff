@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { fetchCommerceConfig, signInMessage, signInWithPi } from '../pi-auth'
+import { fetchCommerceConfig, refreshCommerceSession, signInMessage, signInWithPi } from '../pi-auth'
 
 export default function SignInButton() {
   const [pending, setPending] = useState(false)
@@ -22,7 +22,7 @@ export default function SignInButton() {
         return
       }
       await signInWithPi(config)
-      window.location.reload()
+      refreshCommerceSession()
     } catch (error) {
       setFeedback(signInMessage(error))
     } finally {

@@ -79,10 +79,8 @@ async function checkLanding(url, label) {
       `${label}: Browse agents opens the marketplace at /agents/`);
 
     await page.setJavaScriptEnabled(true);
-    await Promise.all([
-      page.waitForNavigation({waitUntil:'networkidle0'}),
-      page.click('.topbar a[aria-label="Handoff home"]'),
-    ]);
+    await page.click('.topbar a[aria-label="Handoff home"]');
+    await page.waitForSelector('.landing-hero');
     verify(new URL(page.url()).pathname === '/' && await page.$('.landing-hero'),
       `${label}: the Handoff wordmark opens the landing page`);
     verify(await page.$('.landing [aria-label="Toggle color theme"]') === null &&
@@ -282,12 +280,11 @@ async function checkHires(base, label) {
     trackErrors(page, url);
     await page.setViewport({width:1280,height:950});
     await page.goto(url, {waitUntil:'networkidle0'});
-    await Promise.all([
-      page.waitForNavigation({waitUntil:'networkidle0'}),
-      page.click('.main-nav a[aria-label="My Hires"]'),
-    ]);
-    verify(await page.title() === 'My Hires — Handoff' &&
-      await page.$eval('.hires-panel h1', heading => heading.textContent === 'My Hires') &&
+    await page.click('.main-nav a[aria-label="My Hires"]');
+    await page.waitForSelector('.hire-live-card');
+    verify(new URL(page.url()).pathname === '/hires/' &&
+      await page.title() === 'My Hires — Handoff' &&
+      (await page.$$('.hires-panel h1, .hires-panel header')).length === 0 &&
       (await page.$$('.hire-live-card')).length === 5,
     `${label}: My Hires opens with active sample jobs`);
     await page.$$eval('.hire-filters button', buttons => buttons.find(button => button.textContent === 'Active').click());
@@ -325,9 +322,10 @@ async function checkAuth(url, label) {
     await page.setViewport({width:1280,height:950});
     await page.goto(authUrl.href,{waitUntil:'networkidle0'});
     verify(await page.title() === 'Sign In — Handoff' &&
-      await page.$eval('#auth-title', node => node.textContent === 'Sign In to Continue') &&
-      await page.$eval('#auth-wallet-title', node => node.textContent === 'Choose your signin method'),
-    `${label}: the auth route shows Sign In to Continue and the sign-in method hint`);
+      await page.$$eval('#auth-title', nodes => nodes.length === 1 &&
+        nodes[0].textContent === 'Sign In to Continue') &&
+      await page.$$eval('.auth-access-panel h2', nodes => nodes.length === 0),
+    `${label}: the auth route shows a single Sign In to Continue heading`);
     const signInLabels = await page.$$eval('.auth-button-label', labels => labels.map(label => label.textContent.trim()));
     assert.deepEqual(signInLabels, ['Continue with Pi']);
     verify(await page.$$eval('.auth-button', buttons => buttons.length === 1 && buttons.every(button => {
@@ -356,40 +354,35 @@ async function checkAuth(url, label) {
         return style.animationName === 'auth-avatar-scroll' &&
           style.animationIterationCount === 'infinite';
       }),
-    `${label}: the bottom of the ad column shows the self-scrolling agent avatars`);
+    `${label}: the avatar strips show self-scrolling agent avatars`);
     verify(await page.$eval('.auth-button', button => !button.disabled) &&
       (await page.$$('.auth-soon')).length === 0,
     `${label}: only the Pi sign-in option is offered and it can be chosen`);
-    verify((await page.$$('.auth-ad-art')).length === 0 &&
-      await page.$$eval('.auth-ad img', images => images.length >= 24) &&
-      await page.$eval('.auth-ad-copy h2', node => node.textContent === 'Find your next agent') &&
-      await page.$eval('.auth-ad-view', link => {
-        const style = getComputedStyle(link);
-        return style.borderTopWidth === '0px' && style.boxShadow !== 'none' &&
-          link.pathname === '/agents/' && !link.target;
-      }) &&
-      (await page.$$('.auth-ad-label')).length === 0,
-    `${label}: the featured ad promotes the Handoff agent marketplace with a borderless shadowed View button`);
+    verify((await page.$$('.auth-ad-copy, .auth-ad-view, .auth-ad-panel, .auth-ad-art')).length === 0 &&
+      await page.$$eval('.auth-avatar-marquee', strips => strips.length === 2),
+    `${label}: the auth page drops the marketplace ad and keeps one avatar strip per side`);
+    verify(await page.$eval('.auth-page', page => {
+      const style = getComputedStyle(page);
+      return style.backgroundColor === 'rgb(255, 255, 255)' &&
+        style.backgroundImage === 'none';
+    }), `${label}: the auth page background is plain white`);
     verify(await page.evaluate(() => {
-      const panel = document.querySelector('.auth-ad-panel').getBoundingClientRect();
-      const middle = panel.left + panel.width / 2;
-      return ['.auth-ad-copy h2', '.auth-ad-copy p', '.auth-ad-view'].every(selector =>
-        [...document.querySelectorAll(selector)].every(node => {
-          const rect = node.getBoundingClientRect();
-          return Math.abs(rect.left + rect.width / 2 - middle) <= 1;
-        }));
-    }), `${label}: the ad copy is centred on the right column`);
+      const strips = document.querySelectorAll('.auth-avatar-marquee');
+      const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
+      return strips[0].getBoundingClientRect().bottom <= panel.top &&
+        strips[1].getBoundingClientRect().top >= panel.bottom;
+    }), `${label}: the avatar strips sit above and below the sign-in control`);
     verify(await page.evaluate(() => {
-      const panel = document.querySelector('.auth-ad-panel').getBoundingClientRect();
-      const top = document.querySelector('.auth-ad-panel > .auth-ad').getBoundingClientRect().top;
-      const marquees = document.querySelectorAll('.auth-avatar-marquee');
-      const bottom = marquees[marquees.length - 1].getBoundingClientRect().bottom;
-      return Math.abs((top + bottom) / 2 - (panel.top + panel.height / 2)) <= 1;
-    }), `${label}: the ad column contents are centred vertically`);
-    verify(await page.$eval('.auth-ad-panel', ads => {
-      const wallet = ads.previousElementSibling.getBoundingClientRect();
-      return ads.getBoundingClientRect().left === wallet.right;
-    }), `${label}: the desktop auth page shows the ads beside the sign-in control`);
+      const middle = innerWidth / 2;
+      return ['.auth-brand', '.auth-access-panel h1', '.auth-agreement', '.auth-button'].every(selector => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return Math.abs(rect.left + rect.width / 2 - middle) <= 1;
+      });
+    }), `${label}: the sign-in content is centred on the page horizontally`);
+    verify(await page.evaluate(() => {
+      const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
+      return Math.abs(panel.top + panel.height / 2 - innerHeight / 2) <= 1;
+    }), `${label}: the sign-in content is centred on the page vertically`);
     verify(await page.$eval('.auth-agreement', node => node.textContent.startsWith('By connecting your Pi profile, you agree to our')) &&
       await page.$eval('.auth-agreement a[href="/privacy/"]', link => link.textContent === 'Privacy Policy') &&
       (await page.$$('.auth-exit')).length === 0,
@@ -416,11 +409,14 @@ async function checkAuth(url, label) {
     }), `${label}: the left panel contents are centred vertically`);
 
     await page.setViewport({width:320,height:640});
-    verify(await page.$eval('.auth-ad-panel', ads => {
+    verify(await page.evaluate(() => {
+      const strips = document.querySelectorAll('.auth-avatar-marquee');
+      const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
       const root = document.documentElement;
-      return ads.getBoundingClientRect().top >= ads.previousElementSibling.getBoundingClientRect().bottom &&
+      return strips[0].getBoundingClientRect().bottom <= panel.top &&
+        strips[1].getBoundingClientRect().top >= panel.bottom &&
         root.scrollWidth === root.clientWidth;
-    }), `${label}: the auth panels stack without horizontal overflow on mobile`);
+    }), `${label}: the mobile auth page stacks the strips around the sign-in control`);
 
     verify(await page.$eval('.auth-feedback', node => node.textContent === '') &&
       !requests.some(value => new URL(value).pathname.startsWith('/api/')),

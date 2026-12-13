@@ -1,7 +1,8 @@
-import { useId, useState, type RefObject } from 'react'
+import { useId, useState } from 'react'
 import { FileSpreadsheet, FileText, Printer, X } from 'lucide-react'
 import type { Hire } from '../../hires/data'
 import { exportHires, type HireExportFormat } from '../../hires/export'
+import type { usePopover } from '../use-popover'
 
 const formats = [
   { id: 'csv', label: 'CSV', description: 'Download a comma-separated file', icon: FileText },
@@ -10,10 +11,10 @@ const formats = [
 ] as const
 
 export default function ExportDialog({
-  dialog,
+  popover,
   hires,
 }: {
-  dialog: RefObject<HTMLDialogElement | null>
+  popover: ReturnType<typeof usePopover>
   hires: Hire[]
 }) {
   const titleId = useId()
@@ -25,7 +26,7 @@ export default function ExportDialog({
     setError('')
     try {
       await exportHires(format, hires)
-      dialog.current?.close()
+      popover.close()
     } catch (failure) {
       setError(format === 'pdf' && failure instanceof Error ? failure.message : 'The export could not be created. Please try again.')
     } finally {
@@ -34,12 +35,26 @@ export default function ExportDialog({
   }
 
   return (
-    <dialog className="hires-dialog hire-export-dialog" ref={dialog} aria-labelledby={titleId} onClose={() => setError('')}>
+    <section
+      ref={popover.panel}
+      id={popover.id}
+      className="popover export-popover"
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      hidden={popover.style === null}
+      style={popover.style ?? undefined}
+    >
       <div className="hires-dialog-heading">
         <h2 id={titleId}>Export hires</h2>
-        <form method="dialog">
-          <button className="hires-menu-button" aria-label="Close export dialog" type="submit"><X size={19} aria-hidden="true" /></button>
-        </form>
+        <button
+          className="collapse-button"
+          type="button"
+          aria-label="Close export choices"
+          onClick={popover.close}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
       </div>
       <p className="hire-muted">
         {hires.length === 0 ? 'No matching hires to export.' : `Export ${hires.length} ${hires.length === 1 ? 'hire' : 'hires'} from the current filters.`}
@@ -53,6 +68,6 @@ export default function ExportDialog({
         ))}
       </div>
       {error && <p className="hire-export-error" role="alert">{error}</p>}
-    </dialog>
+    </section>
   )
 }

@@ -35,11 +35,16 @@
   min-height: 42px;
   padding: 8px 13px;
 }
-.hire-button.hire-primary,
-.export-toggle {
+.hire-button.hire-primary {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-foreground);
+}
+/* Match the Discover filter toggle instead of the primary button fill. */
+.export-toggle {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
 }
 .hire-button.hire-primary:hover {
   border-color: var(--foreground);
@@ -64,13 +69,6 @@
   font-size: clamp(29px, 4vw, 43px);
   line-height: 1.15;
   letter-spacing: -0.035em;
-}
-.hire-dashboard-title {
-  margin: 0 0 6px;
-  font-size: clamp(22px, 2.3vw, 28px);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
 }
 .hire-muted {
   margin: 0;
@@ -327,6 +325,12 @@
   background: var(--card);
   color: var(--foreground);
   box-shadow: 0 12px 40px #0003;
+}
+.export-popover {
+  --popover-width: min(22rem, calc(100% - 24px));
+  padding: 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .hires-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .hires-dialog-heading .hires-menu-button { width: 36px; height: 36px; }

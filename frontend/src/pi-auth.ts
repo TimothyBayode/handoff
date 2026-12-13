@@ -38,6 +38,7 @@ const CONFIG_URL = '/api/commerce/config';
 const SESSION_URL = '/api/commerce/session';
 const SIGN_IN_URL = '/api/commerce/auth/pi';
 const SESSION_TOKEN_KEY = 'handoff.commerce.session';
+const SESSION_EVENT = 'handoff:session';
 const SDK_TIMEOUT_MS = 20_000;
 const SIGN_IN_TIMEOUT_MS = 60_000;
 
@@ -126,6 +127,15 @@ export async function fetchCommerceSession(
   return account;
 }
 
+export function hasCommerceSessionToken(): boolean {
+  return readSessionToken() !== null;
+}
+
+/** Re-reads the account after an in-document sign-in. */
+export function refreshCommerceSession() {
+  globalThis.dispatchEvent?.(new Event(SESSION_EVENT));
+}
+
 export function useCommerceAccountState(): {
   account: CommerceAccount | null;
   loading: boolean;
@@ -134,6 +144,13 @@ export function useCommerceAccountState(): {
     account: null,
     loading: true,
   });
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setVersion(current => current + 1);
+    window.addEventListener(SESSION_EVENT, refresh);
+    return () => window.removeEventListener(SESSION_EVENT, refresh);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,7 +162,7 @@ export function useCommerceAccountState(): {
         if (!controller.signal.aborted) setState({ account: null, loading: false });
       });
     return () => controller.abort();
-  }, []);
+  }, [version]);
 
   return state;
 }

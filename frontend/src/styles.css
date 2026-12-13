@@ -11,10 +11,12 @@
   --control-border: #858585;
   --ring: #777;
   --tint: #fff8f8;
+  --hover-amber: #fbb44a;
+  --hover-amber-foreground: #151515;
+  --amber-text: #b8770f;
   --saved-color: #1d4ed8;
   --saved-border: #bfdbfe;
   --saved-background: #eff6ff;
-  --saved-hover-color: #93c5fd;
   --banner-overlay: transparent;
   font-family: Arial, Helvetica, sans-serif;
 }
@@ -30,11 +32,11 @@
   --border: #383838;
   --control-border: #8a8a8a;
   --ring: #d0d0d0;
+  --amber-text: #fbb44a;
   --tint: #292426;
   --saved-color: #93c5fd;
   --saved-border: #375883;
   --saved-background: #182a43;
-  --saved-hover-color: #1d4ed8;
   --banner-overlay: #000b;
 }
 * {
@@ -109,8 +111,16 @@ button {
 .brand {
   display: flex;
   align-items: center;
+  gap: 6px;
   flex: 0 0 200px;
   text-decoration: none;
+}
+.brand-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  object-fit: cover;
 }
 .brand-wordmark {
   color: #000;
@@ -988,7 +998,7 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted-foreground);
+  color: var(--amber-text);
   font-size: 14px;
   margin-bottom: 9px;
 }
@@ -1052,12 +1062,12 @@ select:focus-visible {
 @media (hover: hover) {
   .go-button:hover,
   .save-button:hover {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--hover-amber);
+    border-color: var(--hover-amber);
+    color: var(--hover-amber-foreground);
   }
   .save-button.saved:hover {
-    color: var(--saved-hover-color);
+    color: var(--hover-amber-foreground);
   }
 }
 .agent-grid.list-view {
@@ -1178,7 +1188,7 @@ select:focus-visible {
 }
 .dialog-meta {
   margin: 18px 0;
-  color: var(--muted-foreground);
+  color: var(--amber-text);
   font-size: 13px;
 }
 .dialog-launch {
@@ -1399,6 +1409,11 @@ select:focus-visible {
   }
   .brand-wordmark {
     font-size: 24px;
+  }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
   }
   .main-nav {
     --mobile-nav-padding: 6px;
