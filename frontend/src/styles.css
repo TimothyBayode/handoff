@@ -484,9 +484,40 @@ body.has-popover::before {
   font-size: 14px;
   text-decoration: none;
 }
+.profile-menu-signout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hire-failed, #b42318);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-menu-signout:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.profile-menu-error {
+  margin: 6px 0 0;
+  padding: 0 10px 8px;
+  color: var(--hire-failed, #b42318);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .profile-menu a:hover,
 .profile-menu a:focus-visible {
   background: var(--muted);
+}
+@media (hover: hover) {
+  .profile-menu-signout:hover:not(:disabled) {
+    background: var(--muted);
+  }
 }
 .workspace {
   --workspace-gap: 26px;
