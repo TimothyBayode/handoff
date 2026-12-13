@@ -1,14 +1,14 @@
 {
   "fingerprints": {
     "marketplace": "908c38b6869fedc1ba89fb4fb3283094421f72b5e6a6818a0ccf88ee93728068",
-    "styles": "cf4023bfdda3dbd4bdc9e1bb15531612d87d77d2193b87cff10ae5dcf36996f9",
+    "styles": "05999622a07737d8aa040dd65bd42c890acac647b44439aac15ebf944eb9f0bb",
     "landing": "4488aec616b9cff8524902fac0b4ea16b6a6890fb30f1b914114a1d070ee8a8c",
     "landingStyles": "a03f06cba8567d51a07b87966b92470d8bcf80f01eed01957b067eb59c0bece2",
     "privacy": "03bd7063abeb9d6d779f2b4ffe7fabbf13bddd719723b806f3dad3455c946f61",
     "notFound": "56c2503e5e3d310757282d7e17afdd978490e904e10ec2053c71f25e9c17d2a8",
     "auth": "fbbef1a1a8aff1c6c88d15eb3ebfa7f39e926d2a8168c8ed9de91694f8afc159",
     "authStyles": "eb2ee1bde02134bb68e5f1ab8008d2ecac3c6347473b993de3f1af9043f984a6",
-    "piAuth": "164785b279c22880ef13b15b46bfdd85c0ccc658aeb8e0144099c91611163040"
+    "piAuth": "f4a292e4e42513702d4d85535b93681ff6caf8dd053cb3775488b485e1b5a594"
   },
   "assets": {
     "placeholder-user.jpg": "22be067d748175598a5e00123902f5c8332dd7f101de03dfb92ec08d85bb5e53",

@@ -9,9 +9,11 @@ import {
   Sun,
 } from 'lucide-react'
 import { toggleTheme, useTheme } from '../theme'
+import { useCommerceAccountState } from '../pi-auth'
 import { mobileViewportQuery } from '../viewport'
 import Notifications from './notifications'
 import ProfileMenu from './profile-menu'
+import SignInButton from './sign-in-button'
 
 const navigationItems = [
   { label: 'Discover', icon: Compass, href: '/agents/' },
@@ -33,6 +35,11 @@ export default function SiteHeader({
   const [navHidden, setNavHidden] = useState(false)
   const navigation = useRef<HTMLElement>(null)
   const dark = useTheme() === 'dark'
+  const { account, loading } = useCommerceAccountState()
+  // Discover swaps the account controls for one sign-in action until a Pi session exists.
+  const discoverSession = page === 'discover'
+  const discovering = discoverSession && loading
+  const signedOut = discoverSession && !loading && !account
 
   useEffect(() => {
     const mobile = window.matchMedia(mobileViewportQuery)
@@ -170,9 +177,15 @@ export default function SiteHeader({
           <Sun className="theme-icon--light" size={20} aria-hidden="true" />
           <Moon className="theme-icon--dark" size={20} aria-hidden="true" />
         </button>
-        <Notifications />
-        <span className="header-divider" />
-        <ProfileMenu />
+        {discovering ? null : signedOut ? (
+          <SignInButton />
+        ) : (
+          <>
+            <Notifications />
+            <span className="header-divider" />
+            <ProfileMenu />
+          </>
+        )}
       </div>
     </header>
   )

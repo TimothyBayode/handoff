@@ -126,22 +126,32 @@ export async function fetchCommerceSession(
   return account;
 }
 
-export function useCommerceAccount(): CommerceAccount | null {
-  const [account, setAccount] = useState<CommerceAccount | null>(null);
+export function useCommerceAccountState(): {
+  account: CommerceAccount | null;
+  loading: boolean;
+} {
+  const [state, setState] = useState<{ account: CommerceAccount | null; loading: boolean }>({
+    account: null,
+    loading: true,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
     void fetchCommerceSession(controller.signal)
       .then(session => {
-        if (!controller.signal.aborted) setAccount(session);
+        if (!controller.signal.aborted) setState({ account: session, loading: false });
       })
       .catch(() => {
-        // The public catalogue still works without the commerce service.
+        if (!controller.signal.aborted) setState({ account: null, loading: false });
       });
     return () => controller.abort();
   }, []);
 
-  return account;
+  return state;
+}
+
+export function useCommerceAccount(): CommerceAccount | null {
+  return useCommerceAccountState().account;
 }
 
 async function waitForPi<T>(response: Promise<T>, timeout: number): Promise<T> {
