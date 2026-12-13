@@ -34,6 +34,10 @@ export default function AuthPage() {
         setFeedback('Pi sign-in is not configured for this deployment.')
         return
       }
+      if (!config.databaseReady) {
+        setFeedback('Handoff cannot reach its account database right now. Try again shortly.')
+        return
+      }
       await signInWithPi(config)
       window.location.assign('/agents/')
     } catch (error) {

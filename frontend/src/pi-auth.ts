@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 export type CommerceConfig = {
   authEnabled: boolean;
+  databaseReady: boolean;
   checkoutEnabled: boolean;
   activationReady: boolean;
   sandbox: boolean;
@@ -98,6 +99,7 @@ export async function fetchCommerceConfig(signal?: AbortSignal): Promise<Commerc
   const body = await readJson(response);
   return {
     authEnabled: body?.authEnabled === true,
+    databaseReady: body?.databaseReady === true,
     checkoutEnabled: body?.checkoutEnabled === true,
     activationReady: body?.activationReady === true,
     sandbox: body?.sandbox !== false,
