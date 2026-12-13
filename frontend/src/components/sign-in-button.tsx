@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { fetchCommerceConfig, signInMessage, signInWithPi } from '../pi-auth'
 
@@ -30,17 +30,33 @@ export default function SignInButton() {
     }
   }
 
+  // Without JavaScript the same control stays a plain link to the sign-in page.
+  function handleClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return
+    }
+    event.preventDefault()
+    void signIn()
+  }
+
   return (
     <>
-      <button
-        type="button"
+      <a
         className="header-signin-button"
-        disabled={pending}
-        aria-busy={pending}
-        onClick={() => void signIn()}
+        href="/auth/"
+        aria-busy={pending || undefined}
+        aria-disabled={pending || undefined}
+        onClick={handleClick}
       >
         {pending ? 'Signing in…' : 'Sign In'}
-      </button>
+      </a>
       {feedback &&
         createPortal(
           <p className="header-signin-feedback" role="status">

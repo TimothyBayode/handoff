@@ -191,6 +191,9 @@ button {
   gap: 8px;
 }
 .header-signin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   padding: 0 15px;
   border: 1px solid var(--border);
@@ -201,9 +204,10 @@ button {
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
 }
-.header-signin-button:disabled {
+.header-signin-button[aria-disabled='true'] {
   cursor: progress;
   opacity: 0.7;
 }
@@ -225,7 +229,7 @@ button {
   line-height: 1.45;
 }
 @media (hover: hover) {
-  .header-signin-button:hover:not(:disabled) {
+  .header-signin-button:hover:not([aria-disabled='true']) {
     background: var(--muted);
   }
 }
