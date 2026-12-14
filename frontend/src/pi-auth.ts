@@ -18,12 +18,21 @@ type PiAuthResult = {
   accessToken: string;
 };
 
-type PiSdk = {
+export type PiSdk = {
   init(options: { version: string; sandbox?: boolean }): void | Promise<void>;
   authenticate(
     scopes: string[],
     onIncompletePaymentFound: (payment: unknown) => void,
   ): Promise<PiAuthResult>;
+  createPayment(
+    payment: { amount: number; memo: string; metadata: Record<string, unknown> },
+    callbacks: {
+      onReadyForServerApproval: (paymentId: string) => void;
+      onReadyForServerCompletion: (paymentId: string, txid: string) => void;
+      onCancel: (paymentId: string) => void;
+      onError: (error: Error, payment?: unknown) => void;
+    },
+  ): void;
 };
 
 declare global {
@@ -37,6 +46,7 @@ const CONFIG_URL = '/api/commerce/config';
 const SESSION_URL = '/api/commerce/session';
 const SIGN_IN_URL = '/api/commerce/auth/pi';
 const SESSION_TOKEN_KEY = 'handoff.commerce.session';
+const CSRF_TOKEN_KEY = 'handoff.commerce.csrf';
 const SDK_TIMEOUT_MS = 20_000;
 const SIGN_IN_TIMEOUT_MS = 60_000;
 
@@ -50,6 +60,23 @@ function readSessionToken(): string | null {
     return globalThis.sessionStorage?.getItem(SESSION_TOKEN_KEY) ?? null;
   } catch {
     return null;
+  }
+}
+
+export function readCsrfToken(): string | null {
+  try {
+    return globalThis.sessionStorage?.getItem(CSRF_TOKEN_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCsrfToken(token: string | null) {
+  try {
+    if (token) globalThis.sessionStorage?.setItem(CSRF_TOKEN_KEY, token);
+    else globalThis.sessionStorage?.removeItem(CSRF_TOKEN_KEY);
+  } catch {
+    // Storage can be blocked in a third-party frame; the cookie still carries the session.
   }
 }
 
@@ -119,7 +146,9 @@ export async function fetchCommerceSession(
       : { Accept: 'application/json' },
   });
   if (response.status === 404) return null;
-  const account = readCommerceAccount((await readJson(response))?.account);
+  const body = await readJson(response);
+  if (typeof body?.csrf === 'string') writeCsrfToken(body.csrf);
+  const account = readCommerceAccount(body?.account);
   if (!account && token) writeSessionToken(null);
   return account;
 }
@@ -179,7 +208,7 @@ function loadSdk() {
   return sdkPromise;
 }
 
-export async function signInWithPi(config: CommerceConfig): Promise<CommerceAccount> {
+export async function initializePi(config: CommerceConfig): Promise<PiSdk> {
   if (config.sandbox && window.parent === window) {
     throw commerceError('Open the app through Pi Sandbox to sign in.', 'SANDBOX_REQUIRED');
   }
@@ -191,8 +220,21 @@ export async function signInWithPi(config: CommerceConfig): Promise<CommerceAcco
     });
   // The Pi SDK detects the Sandbox asynchronously before it can authorize a user.
   await sdkInitPromise;
-  // No payments scope is requested here, so incomplete payments cannot occur.
-  const auth = await waitForPi(pi.authenticate(['username'], () => {}), SIGN_IN_TIMEOUT_MS);
+  return pi;
+}
+
+export async function signInWithPi(
+  config: CommerceConfig,
+  { scopes = ['username'], onIncompletePaymentFound = () => {} }: {
+    scopes?: string[];
+    onIncompletePaymentFound?: (payment: unknown) => void;
+  } = {},
+): Promise<CommerceAccount> {
+  const pi = await initializePi(config);
+  const auth = await waitForPi(
+    pi.authenticate(scopes, onIncompletePaymentFound),
+    SIGN_IN_TIMEOUT_MS,
+  );
   if (!auth?.accessToken) throw new Error('Pi did not return an access token.');
 
   const result = await readJson(
@@ -204,6 +246,7 @@ export async function signInWithPi(config: CommerceConfig): Promise<CommerceAcco
     }),
   );
   writeSessionToken(typeof result?.token === 'string' ? result.token : null);
+  writeCsrfToken(typeof result?.csrf === 'string' ? result.csrf : null);
   const account = readCommerceAccount(result?.account);
   const session = account ? await fetchCommerceSession() : null;
   if (!session || session.id !== account?.id) {

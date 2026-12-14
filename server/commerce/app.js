@@ -6,6 +6,7 @@ import { createPiClient } from './pi.js';
 import { createAccounts } from './accounts.js';
 import { createPayments } from './payments.js';
 import { createDevices } from './devices.js';
+import { createCatalogue } from './agents.js';
 import { demand, HandoffError } from '../errors.js';
 
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
@@ -22,7 +23,9 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   async function services() {
     if (!initialization) initialization = (async () => {
       const db = database || await openCommerceDatabase(config);
-      return {db,accounts:createAccounts(db,pi,config),payments:createPayments(db,pi,config),devices:createDevices(db,config)};
+      const catalogue = createCatalogue(db, config);
+      return {db,catalogue,accounts:createAccounts(db,pi,config),
+        payments:createPayments(db,pi,config,catalogue),devices:createDevices(db,config)};
     })().catch(error => { initialization = null; throw error; });
     return initialization;
   }
@@ -65,6 +68,9 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     const checkoutReady=config.checkoutEnabled&&authReady;
     res.json({authEnabled:authReady,checkoutEnabled:checkoutReady,network:config.network,
       sandbox:config.sandbox,activationReady:checkoutReady&&config.activationEnabled,price:checkoutReady?config.price:null});
+  });
+  app.get('/agents',async (_req,res) => {
+    res.json({agents:await (await services()).catalogue.list()});
   });
   app.get('/session',async (req,res) => {
     if (!config.authEnabled || !tokenFrom(req)) return res.json({account:null});
@@ -120,7 +126,8 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
       [req.commerceSession.account.id,config.network]);
     res.json({entitlements:await payments.active(req.commerceSession.account.id),pending:pending.rows});
   });
-  app.post('/intents',async (req,res) => res.status(201).json(await (await services()).payments.intent(req.commerceSession)));
+  app.post('/intents',async (req,res) => res.status(201).json(
+    await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));
   app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.commerceSession.account.id)}));
   app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession)));
   app.post('/devices/:id/revoke',async (req,res)=>{

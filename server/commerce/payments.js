@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { parseAmount, formatAmount } from '../../shared/invoices.js';
 import { demand, HandoffError } from '../errors.js';
 
-const AGENT = 'follow-up-desk';
 const DURATION = 30 * 86_400_000;
-const MEMO = 'Handoff Follow-up Desk / 30-day Testnet access';
+const DEFAULT_AGENT = 'follow-up-desk';
 
 export function verifiedAmount(value) {
   demand(typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 999_999_999,
@@ -17,7 +16,7 @@ export function verifiedAmount(value) {
 export function verifyPayment(payment, intent, uid, config, {allowCancelled = false} = {}) {
   demand(payment && payment.user_uid === uid && payment.direction === 'user_to_app' &&
     payment.network === intent.network && intent.network === config.network && payment.to_address === intent.merchant &&
-    payment.metadata?.relay_intent === intent.id && payment.metadata?.agent === AGENT &&
+    payment.metadata?.relay_intent === intent.id && payment.metadata?.agent === intent.agent &&
     payment.memo === intent.memo && verifiedAmount(payment.amount) === String(intent.amount_stroops),
     'PAYMENT_MISMATCH','This payment does not match your Handoff purchase.',409);
   demand(payment.status && ['developer_approved','transaction_verified','developer_completed','cancelled','user_cancelled']
@@ -28,9 +27,9 @@ export function verifyPayment(payment, intent, uid, config, {allowCancelled = fa
   return payment;
 }
 
-export function createPayments(database, pi, config) {
+export function createPayments(database, pi, config, catalogue) {
   function requireCheckout(session) {
-    demand(config.checkoutEnabled && config.network === 'Pi Testnet','CHECKOUT_DISABLED','Testnet checkout is not configured.',503);
+    demand(config.checkoutEnabled,'CHECKOUT_DISABLED','Checkout is not configured.',503);
     demand(session.scopes.includes('payments'),'PAYMENT_PERMISSION_REQUIRED','Sign in with Pi payment permission before checkout.',403);
   }
   async function active(accountId) {
@@ -88,20 +87,27 @@ export function createPayments(database, pi, config) {
         [payment.transaction.txid.toLowerCase(),now,paymentId]);
       await tx.query("UPDATE relay_intents SET state='completed' WHERE id=$1",[intent.id]);
       return (await tx.query(`INSERT INTO relay_entitlements(id,account_id,payment_id,agent,network,starts_at,expires_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,[randomUUID(),session.account.id,paymentId,AGENT,intent.network,now,now+DURATION])).rows[0];
+        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,[randomUUID(),session.account.id,paymentId,intent.agent,intent.network,now,now+DURATION])).rows[0];
     });
   }
   return {
     active,
-    async intent(session) {
+    async intent(session, agentId = DEFAULT_AGENT) {
       requireCheckout(session);
+      demand(typeof agentId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(agentId),
+        'BAD_AGENT','Choose a valid agent.');
+      const agent = await catalogue.get(agentId);
+      demand(agent,'AGENT_NOT_FOUND','This agent is not available.',404);
+      demand(agent.price !== '0','AGENT_UNAVAILABLE','This agent is not available for hire.',409);
+      const amount = parseAmount(agent.price);
+      const memo = `Handoff ${agent.title} / 30-day access`;
       return database.transaction(async tx => {
         await tx.query('SELECT id FROM relay_accounts WHERE id=$1 FOR UPDATE',[session.account.id]);
-        const current = await tx.query('SELECT id FROM relay_entitlements WHERE account_id=$1 AND network=$2 AND expires_at>$3',
-          [session.account.id,config.network,Date.now()]);
-        demand(current.rows.length === 0,'ALREADY_ACTIVE','You already have a current Testnet access record.',409);
+        const current = await tx.query('SELECT id FROM relay_entitlements WHERE account_id=$1 AND agent=$2 AND network=$3 AND expires_at>$4',
+          [session.account.id,agent.id,config.network,Date.now()]);
+        demand(current.rows.length === 0,'ALREADY_ACTIVE','You already have a current access record for this agent.',409);
         const existing = (await tx.query("SELECT * FROM relay_intents WHERE account_id=$1 AND agent=$2 AND network=$3 AND state IN ('open','approved')",
-          [session.account.id,AGENT,config.network])).rows[0];
+          [session.account.id,agent.id,config.network])).rows[0];
         if (existing?.payment_id) throw new HandoffError('PAYMENT_PENDING','Recover the existing payment before starting another purchase.',409);
         let row = existing;
         if (row && Number(row.expires_at)<=Date.now()) {
@@ -110,9 +116,9 @@ export function createPayments(database, pi, config) {
         }
         if (!row) row = (await tx.query(`INSERT INTO relay_intents(id,account_id,agent,network,merchant,amount_stroops,memo,state,created_at,expires_at)
           VALUES($1,$2,$3,$4,$5,$6,$7,'open',$8,$9) RETURNING *`,
-          [randomUUID(),session.account.id,AGENT,config.network,config.merchant,config.price,MEMO,Date.now(),Date.now()+86_400_000])).rows[0];
-        return {id:row.id,amount:Number(formatAmount(row.amount_stroops)),memo:row.memo,
-          metadata:{relay_intent:row.id,agent:AGENT}};
+          [randomUUID(),session.account.id,agent.id,config.network,config.merchant,amount,memo,Date.now(),Date.now()+86_400_000])).rows[0];
+        return {id:row.id,agent:row.agent,amount:Number(formatAmount(row.amount_stroops)),memo:row.memo,
+          metadata:{relay_intent:row.id,agent:row.agent}};
       });
     },
     async approve(paymentId, session) {

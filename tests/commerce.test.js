@@ -90,8 +90,8 @@ async function login(token=TOKEN_A) {
   const response=await request('/auth/pi',{body:{accessToken:token,uid:'forged-victim'}});
   assert.equal(response.status,200);return response.body;
 }
-async function purchase(session,id='pay-a') {
-  const response=await request('/intents',{session,body:{amount:0.0000001}});
+async function purchase(session,id='pay-a',agent='follow-up-desk') {
+  const response=await request('/intents',{session,body:{agent,amount:0.0000001}});
   assert.equal(response.status,201);
   const intent=response.body;
   payments.set(id,{identifier:id,user_uid:session===null?'':'uid-a',amount:intent.amount,memo:intent.memo,
@@ -106,7 +106,7 @@ async function machine(path,body) {
 }
 
 test('commerce schema records its applied migration',async()=>{
-  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3}]);
+  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4}]);
 });
 test('sign-in uses verified app UID, not payload UID or username',async()=>{
   const a=await login();const b=await login(TOKEN_B);
@@ -135,9 +135,46 @@ test('older clients can use the legacy CSRF header but it does not override the 
 test('price is server-owned and repeated intent requests reuse one intent',async()=>{
   const session=await login();const {intent}=await purchase(session);
   assert.equal(intent.amount,1.25);
-  assert.equal(intent.memo,'Handoff Follow-up Desk / 30-day Testnet access');
+  assert.equal(intent.memo,'Handoff Follow-up Desk / 30-day access');
   const again=await request('/intents',{session,body:{amount:999}});
   assert.deepEqual(again.body,intent);
+});
+test('the hosted bot catalogue comes from the server',async()=>{
+  const response=await request('/agents');
+  assert.equal(response.status,200);
+  const agent=response.body.agents.find(item=>item.id==='follow-up-desk');
+  assert.equal(agent.title,'Follow-up Desk');
+  assert.equal(agent.author,'Handoff');
+  assert.equal(agent.price,'1.25');
+});
+test('a bot is hired at its own price and records its own access',async t=>{
+  await db.query(`INSERT INTO relay_agents(id,title,description,category,author,price_stroops,active,updated_at)
+    VALUES('second-bot','Second Bot','A second hosted bot.','Research','Handoff',25000000,TRUE,$1)`,[Date.now()]);
+  t.after(()=>db.query("DELETE FROM relay_agents WHERE id='second-bot'"));
+  const session=await login();
+  const {id,intent}=await purchase(session,'pay-second','second-bot');
+  assert.equal(intent.amount,2.5);
+  assert.equal(intent.memo,'Handoff Second Bot / 30-day access');
+  assert.equal(intent.metadata.agent,'second-bot');
+  assert.equal((await request(`/payments/${id}/approve`,{session,body:{}})).status,200);
+  const completed=await request(`/payments/${id}/complete`,{session,body:{txid:TX}});
+  assert.equal(completed.status,200);
+  assert.equal(completed.body.entitlement.agent,'second-bot');
+});
+test('an unknown bot cannot be hired',async()=>{
+  const session=await login();
+  assert.equal((await request('/intents',{session,body:{agent:'missing-bot'}})).status,404);
+});
+test('checkout can run on Pi Network in live mode',()=>{
+  const settings={HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',HANDOFF_PI_NETWORK:'Pi Network',
+    HANDOFF_PI_SANDBOX:'0',HANDOFF_SESSION_SECRET:'test-secret-'.repeat(4),HANDOFF_PI_API_KEY:'fixture-server-key',
+    HANDOFF_PI_MERCHANT_ADDRESS:MERCHANT,HANDOFF_PI_PRICE:'1.25'};
+  const mainnet=commerceConfig(settings);
+  assert.equal(mainnet.checkoutEnabled,true);
+  assert.equal(mainnet.network,'Pi Network');
+  assert.equal(mainnet.sandbox,false);
+  assert.equal(commerceConfig({...settings,HANDOFF_PI_PRICE:''}).checkoutEnabled,true);
+  assert.throws(()=>commerceConfig({...settings,HANDOFF_PI_SANDBOX:'1'}),/sandbox mode/);
 });
 test('a version 2 purchase keeps its original memo through migration and recovery',async()=>{
   const session=await login();

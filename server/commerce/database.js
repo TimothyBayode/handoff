@@ -52,7 +52,13 @@ CREATE TABLE IF NOT EXISTS relay_accounts (
   name TEXT NOT NULL, revoked_at BIGINT, created_at BIGINT NOT NULL, last_seen_at BIGINT NOT NULL
 )`,`CREATE INDEX IF NOT EXISTS relay_devices_account ON relay_devices(account_id,created_at)`],[`
   ALTER TABLE relay_intents ADD COLUMN memo TEXT NOT NULL DEFAULT 'Relay Follow-up Desk / 30-day Testnet access'
-`]];
+`],[`
+CREATE TABLE IF NOT EXISTS relay_agents (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL,
+  author TEXT NOT NULL, price_stroops BIGINT NOT NULL CHECK(price_stroops>=0),
+  active BOOLEAN NOT NULL DEFAULT TRUE, updated_at BIGINT NOT NULL
+)`
+]];
 
 export async function applyCommerceMigrations(client) {
   await client.query(`CREATE TABLE IF NOT EXISTS relay_schema_migrations (

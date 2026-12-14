@@ -28,22 +28,22 @@ export function commerceConfig(env = process.env) {
   demand(url.replace(/\/$/,'') === origin, 'BAD_CONFIG', 'HANDOFF_COMMERCE_URL must be an exact origin.');
   demand(['Pi Testnet','Pi Network'].includes(network), 'BAD_CONFIG', 'Set HANDOFF_PI_NETWORK to Pi Testnet or Pi Network.');
   demand(!authEnabled || sessionSecret.length >= 32, 'BAD_CONFIG', 'Set HANDOFF_SESSION_SECRET to at least 32 characters.');
-  demand(!checkoutEnabled || (authEnabled && network === 'Pi Testnet'), 'BAD_CONFIG',
-    'Checkout requires sign-in and is Testnet-only.');
-  demand(!checkoutEnabled || sandbox,'BAD_CONFIG','Testnet checkout requires Pi SDK sandbox mode.');
+  demand(!checkoutEnabled || authEnabled, 'BAD_CONFIG', 'Checkout requires Pi sign-in.');
+  demand(!checkoutEnabled || sandbox === (network === 'Pi Testnet'), 'BAD_CONFIG',
+    'Use Pi SDK sandbox mode on Pi Testnet and live mode on Pi Network.');
   const apiKey = setting('PI_API_KEY') || '';
   const merchant = setting('PI_MERCHANT_ADDRESS') || '';
   const priceSetting = setting('PI_PRICE');
   const price = priceSetting ? parseAmount(priceSetting) : null;
-  demand(!checkoutEnabled || (apiKey && isPiAddress(merchant) && price),
-    'BAD_CONFIG', 'Testnet checkout requires the app API key, merchant address, and an explicit Pi price.');
+  demand(!checkoutEnabled || (apiKey && isPiAddress(merchant)),
+    'BAD_CONFIG', 'Checkout requires the app API key and merchant address.');
   if (price) demand(Number(Number(formatAmount(price)).toFixed(7)) === Number(formatAmount(price)) &&
     parseAmount(Number(formatAmount(price)).toFixed(7)) === price, 'BAD_CONFIG', 'The Pi price must round-trip exactly through the SDK.');
   const origins = new Set([origin]);
   if (env.VERCEL_PROJECT_PRODUCTION_URL) origins.add(`https://${env.VERCEL_PROJECT_PRODUCTION_URL}`);
   if (env.VERCEL_URL) origins.add(`https://${env.VERCEL_URL}`);
   const activationEnabled=flag('DEVICE_ACTIVATION_ENABLED', setting('DEVICE_ACTIVATION_ENABLED'));
-  demand(!activationEnabled||checkoutEnabled,'BAD_CONFIG','Device activation requires Testnet checkout.');
+  demand(!activationEnabled||checkoutEnabled,'BAD_CONFIG','Device activation requires checkout.');
   const signingKeys=activationEnabled?loadEntitlementKeys({privateKey:setting('ENTITLEMENT_PRIVATE_KEY'),
     publicKey:setting('ENTITLEMENT_PUBLIC_KEY'),kid:setting('ENTITLEMENT_KID')}):null;
   return {
