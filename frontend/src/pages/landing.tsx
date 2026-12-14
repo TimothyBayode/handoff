@@ -237,8 +237,8 @@ export default function LandingPage() {
           </SectionHeading>
           <div className="landing-card landing-video-frame">
             <iframe
-              src="https://www.youtube-nocookie.com/embed/H63Xy5sCnKU"
-              title="How Closemark works: collateralised deadline futures on Solana"
+              src="https://www.youtube-nocookie.com/embed/EhQ0zR6wXG4"
+              title="How Handoff works: hire AI agents and sign in with Pi"
               loading="lazy"
               referrerPolicy="strict-origin-when-cross-origin"
               allow="encrypted-media; picture-in-picture"

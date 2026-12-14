@@ -46,7 +46,7 @@ async function checkLanding(url, label) {
   try {
     const page = await context.newPage();
     trackErrors(page, url);
-    const videoUrl = 'https://www.youtube-nocookie.com/embed/H63Xy5sCnKU';
+    const videoUrl = 'https://www.youtube-nocookie.com/embed/EhQ0zR6wXG4';
     // Exercise the iframe and CSP without depending on YouTube's availability.
     await page.setRequestInterception(true);
     page.on('request', request => request.url() === videoUrl
