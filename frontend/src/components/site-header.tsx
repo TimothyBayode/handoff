@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   Activity,
   BotMessageSquare,
@@ -9,9 +9,12 @@ import {
   Sun,
 } from 'lucide-react'
 import { toggleTheme, useTheme } from '../theme'
+import { navigate } from '../navigate'
+import { useCommerceAccountState } from '../pi-auth'
 import { mobileViewportQuery } from '../viewport'
 import Notifications from './notifications'
 import ProfileMenu from './profile-menu'
+import SignInButton from './sign-in-button'
 
 const navigationItems = [
   { label: 'Discover', icon: Compass, href: '/agents/' },
@@ -33,6 +36,31 @@ export default function SiteHeader({
   const [navHidden, setNavHidden] = useState(false)
   const navigation = useRef<HTMLElement>(null)
   const dark = useTheme() === 'dark'
+  const { account } = useCommerceAccountState()
+  // Discover swaps the account controls for one sign-in action until a Pi session exists.
+  const signedOut = page === 'discover' && !account
+
+  // Keep signed-in visits in this document; a full load drops the Pi Browser session.
+  function handleLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return
+    }
+    const href = event.currentTarget.getAttribute('href')
+    if (!href || href.startsWith('#')) return
+    event.preventDefault()
+    navigate(href)
+  }
+
+  useEffect(() => {
+    setActiveIndex(currentIndex)
+  }, [currentIndex])
 
   useEffect(() => {
     const mobile = window.matchMedia(mobileViewportQuery)
@@ -113,7 +141,8 @@ export default function SiteHeader({
 
   return (
     <header className={`topbar${dark ? ' dark-mode' : ''}`}>
-      <a className="brand" href="/" aria-label="Handoff home">
+      <a className="brand" href="/" aria-label="Handoff home" onClick={handleLink}>
+        <img className="brand-mark" src="/favicon.jpg" alt="" width={30} height={30} />
         <span className="brand-wordmark">Handoff</span>
       </a>
       <nav
@@ -139,6 +168,7 @@ export default function SiteHeader({
                 href={href}
                 aria-label={label}
                 aria-current={index === currentIndex ? 'page' : undefined}
+                onClick={handleLink}
               >
                 {content}
               </a>
@@ -170,9 +200,15 @@ export default function SiteHeader({
           <Sun className="theme-icon--light" size={20} aria-hidden="true" />
           <Moon className="theme-icon--dark" size={20} aria-hidden="true" />
         </button>
-        <Notifications />
-        <span className="header-divider" />
-        <ProfileMenu />
+        {signedOut ? (
+          <SignInButton />
+        ) : (
+          <>
+            <Notifications />
+            <span className="header-divider" />
+            <ProfileMenu />
+          </>
+        )}
       </div>
     </header>
   )

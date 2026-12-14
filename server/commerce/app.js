@@ -29,6 +29,25 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     })().catch(error => { initialization = null; throw error; });
     return initialization;
   }
+  let databaseCheck;
+  async function databaseStatus() {
+    if (!database && !config.databaseUrl) return {ready:false};
+    if (databaseCheck && Date.now() - databaseCheck.at < 15_000) return databaseCheck.value;
+    let value;
+    try {
+      const {db} = await services();
+      await db.query('SELECT 1');
+      value = {ready:true};
+    } catch (error) {
+      const code = typeof error?.code === 'string' ? error.code : error?.name || 'UNKNOWN';
+      let host = 'unparsable';
+      try { host = new URL(config.databaseUrl).host; } catch { /* Keep the fallback. */ }
+      console.error('Commerce database check failed:', code, host, String(error?.message || '').slice(0, 200));
+      value = {ready:false};
+    }
+    databaseCheck = {at:Date.now(), value};
+    return value;
+  }
   function tokenFrom(req) {
     if (req.get('authorization')) return req.get('authorization').match(/^Bearer ([a-f0-9]{64})$/)?.[1] || null;
     return req.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookieName+'='))?.slice(cookieName.length+1) || null;
@@ -62,11 +81,12 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     if (!['GET','HEAD'].includes(req.method) && (!req.body || Array.isArray(req.body))) return next(new HandoffError('BAD_BODY','Send a JSON object.'));
     next();
   });
-  app.get('/config',(_req,res) => {
+  app.get('/config',async (_req,res) => {
     const storageReady=Boolean(database||config.databaseUrl);
     const authReady=config.authEnabled&&storageReady;
-    const checkoutReady=config.checkoutEnabled&&authReady;
-    res.json({authEnabled:authReady,checkoutEnabled:checkoutReady,network:config.network,
+    const health=authReady?await databaseStatus():{ready:false};
+    const checkoutReady=config.checkoutEnabled&&authReady&&health.ready;
+    res.json({authEnabled:authReady,databaseReady:health.ready,checkoutEnabled:checkoutReady,network:config.network,
       sandbox:config.sandbox,activationReady:checkoutReady&&config.activationEnabled,price:checkoutReady?config.price:null});
   });
   app.get('/agents',async (_req,res) => {
@@ -142,6 +162,8 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     if (error.type === 'entity.parse.failed') return res.status(400).json({code:'BAD_JSON',error:'Send valid JSON.'});
     if (error.type === 'entity.too.large') return res.status(413).json({code:'TOO_LARGE',error:'The request is too large.'});
     if (error.code === '23505') return res.status(409).json({code:'ALREADY_RECORDED',error:'This purchase or transaction is already recorded.'});
+    console.error('Commerce request failed:', typeof error?.code === 'string' ? error.code : error?.name || 'UNKNOWN',
+      String(error?.message || '').slice(0, 240));
     res.status(503).json({code:'SERVICE_UNAVAILABLE',error:'The account service could not confirm this action. Check your purchase status before trying again.'});
   });
   return app;

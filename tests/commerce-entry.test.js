@@ -9,7 +9,7 @@ import handler from '../server/commerce/entry.js';
 import {addCommerceFunction} from '../scripts/build-commerce.mjs';
 import {deploymentConfig} from '../shared/frontend-policy.js';
 
-const disabled = {authEnabled:false,checkoutEnabled:false,network:'Pi Testnet',sandbox:true,activationReady:false,price:null};
+const disabled = {authEnabled:false,databaseReady:false,checkoutEnabled:false,network:'Pi Testnet',sandbox:true,activationReady:false,price:null};
 async function listen(t, handler) {
   const flags = {HANDOFF_PI_AUTH_ENABLED:'0',HANDOFF_PI_CHECKOUT_ENABLED:'0',HANDOFF_DEVICE_ACTIVATION_ENABLED:'0',
     HANDOFF_PI_NETWORK:'Pi Testnet',HANDOFF_PI_SANDBOX:'1',VERCEL:''};

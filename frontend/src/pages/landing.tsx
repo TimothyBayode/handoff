@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import {
   ArrowUpRight, Check, ChevronUp, ClipboardCheck, Clock3, FileText, LayoutGrid, ListChecks,
   LockKeyhole, Menu, Minus,
@@ -7,6 +7,24 @@ import {
   BriefArtwork, CatalogueArtwork, ChartArtwork, HeroArtwork,
   MatchArtwork, StatusArtwork, WaveformArtwork,
 } from './landing/artwork'
+import { useCommerceAccount } from '../pi-auth'
+import { navigate } from '../navigate'
+
+// Keep the signed-in dashboard click inside this document so Pi Browser keeps the session.
+function openDashboard(event: MouseEvent<HTMLAnchorElement>) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return
+  }
+  event.preventDefault()
+  navigate('/agents/')
+}
 
 const features = [
   {
@@ -133,7 +151,7 @@ function BackToTopButton() {
   )
 }
 
-function LandingHeader() {
+function LandingHeader({ signedIn }: { signedIn: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const header = useRef<HTMLElement>(null)
   const menuToggle = useRef<HTMLButtonElement>(null)
@@ -188,7 +206,10 @@ function LandingHeader() {
             <a href="#">Enterprise</a>
             <a href="#">Resources</a>
           </nav>
-          <a className="landing-button landing-button--amber" href="/auth/">Get Started</a>
+          <a className="landing-button landing-button--amber" href={signedIn ? '/agents/' : '/auth/'}
+            onClick={signedIn ? openDashboard : undefined}>
+            {signedIn ? 'Open dashboard' : 'Get Started'}
+          </a>
         </div>
       </div>
     </header>
@@ -196,9 +217,12 @@ function LandingHeader() {
 }
 
 export default function LandingPage() {
+  // Signed-in visitors get the dashboard instead of a second sign-in prompt.
+  const signedIn = Boolean(useCommerceAccount())
+
   return (
     <div className="landing">
-      <LandingHeader />
+      <LandingHeader signedIn={signedIn} />
 
       <main>
         <section className="landing-hero" aria-labelledby="landing-title">
@@ -213,8 +237,8 @@ export default function LandingPage() {
           </SectionHeading>
           <div className="landing-card landing-video-frame">
             <iframe
-              src="https://www.youtube-nocookie.com/embed/H63Xy5sCnKU"
-              title="How Closemark works: collateralised deadline futures on Solana"
+              src="https://www.youtube-nocookie.com/embed/EhQ0zR6wXG4"
+              title="How Handoff works: hire AI agents and sign in with Pi"
               loading="lazy"
               referrerPolicy="strict-origin-when-cross-origin"
               allow="encrypted-media; picture-in-picture"
@@ -267,7 +291,10 @@ export default function LandingPage() {
             <SectionHeading id="landing-comparison-title" description="Find an agent without starting from a blank prompt. For invoice reminders, work from your own files and review each draft before it leaves your workspace.">
               A better way to<br /><Accent>hand off work</Accent>
             </SectionHeading>
-            <a className="landing-button landing-button--amber" href="/auth/">Get Started</a>
+            <a className="landing-button landing-button--amber" href={signedIn ? '/agents/' : '/auth/'}
+              onClick={signedIn ? openDashboard : undefined}>
+              {signedIn ? 'Open dashboard' : 'Get Started'}
+            </a>
           </div>
           <div className="landing-comparison-card">
             <table>

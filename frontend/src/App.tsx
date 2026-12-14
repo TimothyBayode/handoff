@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import MarketplacePage from './pages/marketplace'
 import AccountPage from './pages/account'
 import MyHiresPage from './pages/MyHiresPage'
@@ -24,8 +25,21 @@ export function pageForPath(pathname: string) {
   return 'not-found'
 }
 
+export function pageTitle(page: ReturnType<typeof pageForPath>) {
+  if (page === 'auth') return 'Sign In — Handoff'
+  if (page === 'hires') return 'My Hires — Handoff'
+  if (page === 'hire-detail') return 'Hire Details — Handoff'
+  return 'Handoff — AI Agents Marketplace'
+}
+
 export default function App({ pathname }: { pathname: string }) {
   const page = pageForPath(pathname)
+
+  // In-document navigation keeps the session, so the tab title needs updating too.
+  useEffect(() => {
+    document.title = pageTitle(page)
+  }, [page])
+
   switch (page) {
     case 'landing':
       return <LandingPage />

@@ -21,63 +21,62 @@
 
 .auth-page {
   /* Scale the reference's type and spacing, but fill the viewport edge to edge. */
-  --auth-unit: min(0.05vw, 0.068svh);
-  --auth-radius: calc(27 * var(--auth-unit));
+  --auth-unit: min(0.046vw, 0.062svh);
   /* Fixed light palette so the page is unaffected by the global theme switch. */
-  --background: #e9e9eb;
+  --background: #fff;
   --foreground: #151515;
   --card: #fff;
   --muted-foreground: #767676;
   color-scheme: light;
-  display: grid;
-  grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
-  height: 100svh;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: 'Wallet Poppins', Arial, sans-serif;
-}
-
-.auth-access-panel {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  overflow: hidden;
-  padding: calc(65 * var(--auth-unit)) 12%;
-  border-radius: var(--auth-radius) 0 0 var(--auth-radius);
+  min-height: 100svh;
+  padding-block: calc(36 * var(--auth-unit));
   background: var(--background);
+  color: var(--foreground);
+  font-family: 'Wallet Poppins', Arial, sans-serif;
   text-align: center;
 }
 
-.auth-access-panel::before {
-  position: absolute;
-  z-index: -1;
-  inset-block-start: calc(-134 * var(--auth-unit));
-  inset-inline-start: calc(-394 * var(--auth-unit));
-  width: calc(1262 * var(--auth-unit));
-  aspect-ratio: 1;
-  border: max(1px, calc(1.6 * var(--auth-unit))) solid
-    color-mix(in srgb, var(--foreground) 12%, transparent);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
+.auth-access-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: calc(780 * var(--auth-unit));
+  margin-block: calc(48 * var(--auth-unit));
+  padding-inline: 16px;
+  text-align: center;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(9 * var(--auth-unit));
+  margin-block-end: calc(44 * var(--auth-unit));
+  color: inherit;
+  font-size: calc(38 * var(--auth-unit));
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.auth-brand img {
+  flex: none;
+  width: calc(44 * var(--auth-unit));
+  height: calc(44 * var(--auth-unit));
+  border-radius: calc(12 * var(--auth-unit));
+  object-fit: cover;
 }
 
 .auth-access-panel h1 {
   margin: 0;
-  font-size: calc(53 * var(--auth-unit));
-  font-weight: 700;
-  line-height: calc(60 * var(--auth-unit));
-}
-
-.auth-access-panel h2 {
-  margin: calc(104 * var(--auth-unit)) 0 0;
-  font-size: calc(37 * var(--auth-unit));
+  font-size: calc(40 * var(--auth-unit));
   font-weight: 500;
-  line-height: calc(44 * var(--auth-unit));
+  line-height: calc(48 * var(--auth-unit));
 }
 
 .auth-agreement {
@@ -144,6 +143,7 @@
 }
 
 .auth-avatar-marquee {
+  width: 100%;
   overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
@@ -202,13 +202,6 @@
       0 calc(1 * var(--auth-unit)) calc(2 * var(--auth-unit)) rgb(15 23 42 / 16%),
       0 calc(7 * var(--auth-unit)) calc(22 * var(--auth-unit)) rgb(15 23 42 / 14%);
   }
-
-  .auth-ad-view:hover {
-    background: #fafafa;
-    box-shadow:
-      0 calc(1 * var(--auth-unit)) calc(2 * var(--auth-unit)) rgb(15 23 42 / 16%),
-      0 calc(7 * var(--auth-unit)) calc(22 * var(--auth-unit)) rgb(15 23 42 / 14%);
-  }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -232,78 +225,6 @@
   margin: 0;
 }
 
-.auth-ad-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  overflow: hidden;
-  padding: calc(35 * var(--auth-unit)) 0;
-  border-radius: 0 var(--auth-radius) var(--auth-radius) 0;
-  background: var(--card);
-}
-
-.auth-ad {
-  width: auto;
-  max-width: calc(703 * var(--auth-unit));
-  margin-inline: auto;
-}
-
-.auth-ad + .auth-ad {
-  margin-top: calc(88 * var(--auth-unit));
-}
-
-.auth-avatar-marquee {
-  width: 100%;
-  max-width: none;
-  margin-inline: 0;
-}
-
-.auth-ad-art {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.auth-ad-copy {
-  text-align: center;
-}
-
-.auth-ad-copy h2 {
-  margin: 0 0 calc(16 * var(--auth-unit));
-  font-size: calc(63.7 * var(--auth-unit));
-  font-weight: 700;
-  line-height: calc(74 * var(--auth-unit));
-}
-
-.auth-ad-copy p {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: calc(16.5 * var(--auth-unit));
-  line-height: calc(24 * var(--auth-unit));
-}
-
-.auth-ad-copy p + p {
-  margin-top: calc(24 * var(--auth-unit));
-}
-
-.auth-ad-view {
-  display: inline-grid;
-  width: calc(262 * var(--auth-unit));
-  min-height: calc(77 * var(--auth-unit));
-  margin-top: calc(76 * var(--auth-unit));
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow:
-    0 calc(1 * var(--auth-unit)) calc(2 * var(--auth-unit)) rgb(15 23 42 / 12%),
-    0 calc(5 * var(--auth-unit)) calc(16 * var(--auth-unit)) rgb(15 23 42 / 10%);
-  color: var(--foreground);
-  font-size: calc(22 * var(--auth-unit));
-  text-decoration: none;
-}
-
 @media (max-width: 1150px) {
   .auth-agreement-break {
     display: none;
@@ -312,54 +233,51 @@
 
 @media (max-width: 800px) {
   .auth-page {
-    --auth-unit: clamp(0.63px, 0.12vw, 0.85px);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    place-content: normal;
-    height: auto;
-    min-height: 100svh;
-  }
-
-  .auth-access-panel,
-  .auth-ad-panel {
-    padding-inline: clamp(18px, 6vw, 48px);
+    --auth-unit: clamp(0.48px, 0.092vw, 0.66px);
+    padding-block: 20px;
   }
 
   .auth-access-panel {
-    padding-block: 42px 36px;
-    border-radius: var(--auth-radius) var(--auth-radius) 0 0;
+    margin-block: 28px;
+    padding-inline: clamp(14px, 4.8vw, 36px);
+  }
+
+  .auth-brand {
+    gap: 5px;
+    margin-block-end: 12px;
+    font-size: 18px;
+  }
+
+  .auth-brand img {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
   }
 
   .auth-access-panel h1 {
-    font-size: clamp(24px, 6.5vw, 40px);
-    line-height: 1.15;
-  }
-
-  .auth-access-panel h2 {
-    margin-top: 32px;
-    font-size: clamp(20px, 4.6vw, 28px);
-    line-height: 1.22;
+    font-size: clamp(17px, 4.2vw, 24px);
+    line-height: 1.2;
   }
 
   .auth-agreement {
-    margin-top: 14px;
+    margin-top: 10px;
   }
 
   .auth-wallets {
-    gap: 14px;
-    margin-top: 32px;
+    gap: 10px;
+    margin-top: 22px;
   }
 
   .auth-button {
-    gap: 8px;
-    min-height: 48px;
-    padding: 8px 14px;
-    border-radius: 14px;
-    font-size: 17px;
+    gap: 6px;
+    min-height: 40px;
+    padding: 6px 11px;
+    border-radius: 11px;
+    font-size: 14.5px;
   }
 
   .auth-button-icon {
-    width: 24px;
+    width: 20px;
   }
 
   .auth-avatar-marquee .auth-avatar-track {
@@ -367,42 +285,8 @@
   }
 
   .auth-avatar-marquee img {
-    width: 96px;
-    height: 96px;
-    margin-right: 14px;
-  }
-
-  .auth-ad {
-    width: 100%;
-    margin-inline: 0;
-  }
-
-  .auth-avatar-marquee {
-    margin-inline: 0;
-  }
-
-  .auth-ad-panel {
-    padding-top: 24px;
-    border-radius: 0 0 var(--auth-radius) var(--auth-radius);
-  }
-
-  .auth-ad-copy {
-    margin-top: 20px;
-    padding-inline-start: 0;
-    text-align: center;
-  }
-
-  .auth-ad-copy h2 {
-    font-size: clamp(24px, 6vw, 40px);
-    line-height: 1.15;
-  }
-
-  .auth-ad-copy p {
-    font-size: max(13px, calc(16 * var(--auth-unit)));
-    line-height: 1.5;
-  }
-
-  .auth-ad-view {
-    margin-inline: 0;
+    width: 76px;
+    height: 76px;
+    margin-right: 11px;
   }
 }

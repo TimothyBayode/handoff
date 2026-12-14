@@ -5,13 +5,14 @@ import ExportDialog from '../components/hires/export-dialog'
 import { ActiveHires, HireList, HireSummary } from '../components/hires/hire-list'
 import HiresShell from '../components/hires/hires-shell'
 import SearchField from '../components/search-field'
+import { usePopover } from '../components/use-popover'
 import { filterHires, hireFilters, isLiveHire, previewHires, type HireFilter } from '../hires/data'
 
 export default function MyHiresPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<HireFilter>('All')
   const searchInput = useRef<HTMLInputElement>(null)
-  const exportDialog = useRef<HTMLDialogElement>(null)
+  const exporter = usePopover({ dismissOnScroll: false })
   const helper = useRef<HTMLDialogElement>(null)
   const filtered = filterHires(previewHires, filter, query)
 
@@ -38,12 +39,15 @@ export default function MyHiresPage() {
             </div>
           </div>
           <button
+            ref={exporter.trigger}
             className="icon-button export-toggle"
             type="button"
             aria-label="Export hires"
             aria-haspopup="dialog"
+            aria-controls={exporter.id}
+            aria-expanded={exporter.open}
             title="Export hires"
-            onClick={() => exportDialog.current?.showModal()}
+            onClick={exporter.toggle}
           >
             <Download size={20} aria-hidden="true" />
           </button>
@@ -51,10 +55,6 @@ export default function MyHiresPage() {
       )}
     >
       <div className="hires-panel">
-        <header>
-          <h1 className="hire-dashboard-title">My Hires</h1>
-          <p className="hire-muted">Track agent jobs, review results, and see what each hire cost.</p>
-        </header>
         <HireSummary hires={previewHires} />
         <div className="hire-filters" role="group" aria-label="Hire status filters">
           {hireFilters.map((status) => (
@@ -67,7 +67,7 @@ export default function MyHiresPage() {
         <HireList hires={filtered} />
         <AskHandoff dialog={helper} onFilter={applyShortcut} />
       </div>
-      <ExportDialog dialog={exportDialog} hires={filtered} />
+      <ExportDialog popover={exporter} hires={filtered} />
     </HiresShell>
   )
 }

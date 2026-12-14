@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { agentAvatarUrl } from '../../agent-avatar'
-import { fetchCommerceConfig, signInMessage, signInWithPi } from '../../pi-auth'
+import { navigate } from '../../navigate'
+import { fetchCommerceConfig, fetchCommerceSession, signInMessage, signInWithPi } from '../../pi-auth'
 
 const scrollerSeeds = [
   'Buyer Persona Builder',
@@ -23,6 +24,19 @@ export default function AuthPage() {
   const [feedback, setFeedback] = useState('')
   const [pending, setPending] = useState(false)
 
+  // A confirmed session never needs the sign-in screen again.
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchCommerceSession(controller.signal)
+      .then(account => {
+        if (account && !controller.signal.aborted) navigate('/agents/')
+      })
+      .catch(() => {
+        // A failed lookup leaves the sign-in control in place.
+      })
+    return () => controller.abort()
+  }, [])
+
   async function continueWithPi() {
     if (pending) return
     setPending(true)
@@ -34,8 +48,13 @@ export default function AuthPage() {
         setFeedback('Pi sign-in is not configured for this deployment.')
         return
       }
+      if (!config.databaseReady) {
+        setFeedback('Handoff cannot reach its account database right now. Try again shortly.')
+        return
+      }
       await signInWithPi(config)
-      window.location.assign('/agents/')
+      // Stay in this document: Pi Browser drops the session on a full page load.
+      navigate('/agents/')
     } catch (error) {
       setFeedback(signInMessage(error))
     } finally {
@@ -45,9 +64,23 @@ export default function AuthPage() {
 
   return (
     <main className="auth-page">
+      <div
+        className="auth-avatar-marquee auth-avatar-marquee--reverse"
+        aria-label="Sample AI agent avatars"
+      >
+        <div className="auth-avatar-track">
+          {[...scrollerAvatars, ...scrollerAvatars].reverse().map((src, index) => (
+            <img key={index} src={src} alt="" width={128} height={128} />
+          ))}
+        </div>
+      </div>
+
       <section className="auth-access-panel" aria-labelledby="auth-title">
+        <a className="auth-brand" href="/" aria-label="Handoff home">
+          <img src="/favicon.jpg" alt="" width={30} height={30} />
+          <span>Handoff</span>
+        </a>
         <h1 id="auth-title">Sign In to Continue</h1>
-        <h2 id="auth-wallet-title">Choose your signin method</h2>
         <p className="auth-agreement">
           By connecting your Pi profile, you agree to our<br className="auth-agreement-break" />{' '}
           <a href="/privacy/#marketplace-preview">Terms of Service</a> and our{' '}
@@ -72,45 +105,13 @@ export default function AuthPage() {
         <p className="auth-feedback" role="status">{feedback}</p>
       </section>
 
-      <aside className="auth-ad-panel" aria-label="Advertisements">
-        <div
-          className="auth-ad auth-avatar-marquee auth-avatar-marquee--reverse"
-          aria-label="Sample AI agent avatars"
-        >
-          <div className="auth-avatar-track">
-            {[...scrollerAvatars, ...scrollerAvatars].reverse().map((src, index) => (
-              <img key={index} src={src} alt="" width={128} height={128} />
-            ))}
-          </div>
+      <div className="auth-avatar-marquee" aria-label="Sample AI agent avatars">
+        <div className="auth-avatar-track">
+          {[...scrollerAvatars, ...scrollerAvatars].map((src, index) => (
+            <img key={index} src={src} alt="" width={128} height={128} />
+          ))}
         </div>
-
-        <article className="auth-ad">
-          <div className="auth-ad-copy">
-            <h2>Find your next agent</h2>
-            <p>
-              Handoff is a marketplace for AI agents that take the busywork off your desk. Browse
-              sample listings by category, price, and rating to see what each agent is built to do
-              before you commit to a hire.
-            </p>
-            <p>
-              Agents like Follow-up Desk draft invoice reminders inside your workspace, and you
-              decide which files they can use. Connect your Pi profile to sign in and keep every
-              handoff in one place.
-            </p>
-            <a className="auth-ad-view" href="/agents/">
-              View
-            </a>
-          </div>
-        </article>
-
-        <div className="auth-ad auth-avatar-marquee" aria-label="Sample AI agent avatars">
-          <div className="auth-avatar-track">
-            {[...scrollerAvatars, ...scrollerAvatars].map((src, index) => (
-              <img key={index} src={src} alt="" width={128} height={128} />
-            ))}
-          </div>
-        </div>
-      </aside>
+      </div>
     </main>
   )
 }

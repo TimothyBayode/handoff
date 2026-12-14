@@ -24,7 +24,7 @@ Set these server-side settings for the Production environment when authorized:
 
 | Setting | Value |
 | --- | --- |
-| `HANDOFF_COMMERCE_URL` | `https://handoff-xarkgg.vercel.app` |
+| `HANDOFF_COMMERCE_URL` | `https://handoff.timothybayode.xyz` |
 | `HANDOFF_PI_AUTH_ENABLED` | `1` |
 | `HANDOFF_PI_NETWORK` | `Pi Network` |
 | `HANDOFF_PI_SANDBOX` | `0` |
@@ -32,6 +32,7 @@ Set these server-side settings for the Production environment when authorized:
 | `HANDOFF_DEVICE_ACTIVATION_ENABLED` | `0` |
 | `HANDOFF_SESSION_SECRET` | A stable, randomly generated value of at least 32 characters |
 | `HANDOFF_DATABASE_URL` | The Postgres connection URL. A managed `DATABASE_URL` or `POSTGRES_URL` also works. |
+| `HANDOFF_DATABASE_CA` | Optional. The provider's root CA in PEM form when it serves a private chain, such as Supabase's `prod-ca-2021.crt`. Literal `\n` escapes are accepted. |
 | `HANDOFF_PG_TLS_VERIFY` | `1` |
 
 Store secrets in the server environment only. Do not use `VITE_*` variables,

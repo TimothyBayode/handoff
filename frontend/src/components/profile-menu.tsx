@@ -1,8 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, LifeBuoy, LogIn, Settings } from 'lucide-react'
+import { ChevronDown, LifeBuoy, LogIn, LogOut, Settings } from 'lucide-react'
+import { navigate } from '../navigate'
 import { guestAvatarUrl, personAvatarUrl } from '../person-avatar'
-import { useCommerceAccount } from '../pi-auth'
+import { logoutCommerce, refreshCommerceSession, useCommerceAccount } from '../pi-auth'
 import { usePopover } from './use-popover'
 
 const links = [
@@ -14,6 +15,23 @@ export default function ProfileMenu() {
   const { id, trigger, panel, open, style, toggle } = usePopover({ animate: true })
   const account = useCommerceAccount()
   const avatar = useMemo(() => account ? personAvatarUrl(account.id) : guestAvatarUrl, [account])
+  const [signingOut, setSigningOut] = useState(false)
+  const [error, setError] = useState('')
+
+  async function signOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    setError('')
+    try {
+      await logoutCommerce()
+      refreshCommerceSession()
+      // Leave the signed-in pages behind so the wrapper reload keeps the visitor here.
+      navigate('/')
+    } catch {
+      setError('Sign-out did not complete. Try again.')
+      setSigningOut(false)
+    }
+  }
 
   return (
     <>
@@ -68,7 +86,20 @@ export default function ProfileMenu() {
                   {label}
                 </a>
               ))}
+              {account && (
+                <button
+                  type="button"
+                  className="profile-menu-signout"
+                  disabled={signingOut}
+                  aria-busy={signingOut}
+                  onClick={() => void signOut()}
+                >
+                  <LogOut size={16} aria-hidden="true" />
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              )}
             </nav>
+            {error && <p className="profile-menu-error" role="alert">{error}</p>}
           </section>,
           document.body,
         )}

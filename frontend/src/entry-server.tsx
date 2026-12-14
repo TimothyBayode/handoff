@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
-import App, { pageForPath } from './App'
+import App, { pageForPath, pageTitle } from './App'
 import { hireHref, previewHires } from './hires/data'
 
 export const previewPagePaths = ['/agents/', '/auth/', '/hires/', ...previewHires.map(({ id }) => hireHref(id))]
@@ -19,7 +19,7 @@ export function render(pathname: string) {
   return {
     appHtml: markup.slice(preloads.length),
     headHtml: `${notFound ? '<meta name="robots" content="noindex" />' : ''}${preloads}`,
-    title: page === 'auth' ? 'Sign In — Handoff' : page === 'hires' ? 'My Hires — Handoff' : page === 'hire-detail' ? 'Hire Details — Handoff' : undefined,
+    title: pageTitle(page),
     status: notFound ? 404 : 200,
   }
 }

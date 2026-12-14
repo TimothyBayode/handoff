@@ -52,6 +52,9 @@ export function commerceConfig(env = process.env) {
     pgTlsVerify: flag('PG_TLS_VERIFY', setting('PG_TLS_VERIFY') ?? '1'),
     activationEnabled,signingKeys,
     databaseUrl: setting('DATABASE_URL') || env.DATABASE_URL || env.POSTGRES_URL || '',
+    // Managed Postgres sometimes serves a private certificate chain (for example Supabase's
+    // root CA). Supplying that CA keeps full verification instead of disabling TLS checks.
+    databaseCa: (setting('DATABASE_CA') || '').replace(/\\n/g,'\n').trim(),
     serverless: Boolean(env.VERCEL),
     pgliteDir: setting('COMMERCE_PGLITE_DIR') || 'data/commerce'
   };

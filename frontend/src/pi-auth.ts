@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 export type CommerceConfig = {
   authEnabled: boolean;
+  databaseReady: boolean;
   checkoutEnabled: boolean;
   activationReady: boolean;
   sandbox: boolean;
@@ -45,8 +46,10 @@ const SDK_URL = 'https://sdk.minepi.com/pi-sdk.js';
 const CONFIG_URL = '/api/commerce/config';
 const SESSION_URL = '/api/commerce/session';
 const SIGN_IN_URL = '/api/commerce/auth/pi';
+const LOGOUT_URL = '/api/commerce/logout';
 const SESSION_TOKEN_KEY = 'handoff.commerce.session';
 const CSRF_TOKEN_KEY = 'handoff.commerce.csrf';
+const SESSION_EVENT = 'handoff:session';
 const SDK_TIMEOUT_MS = 20_000;
 const SIGN_IN_TIMEOUT_MS = 60_000;
 
@@ -125,6 +128,7 @@ export async function fetchCommerceConfig(signal?: AbortSignal): Promise<Commerc
   const body = await readJson(response);
   return {
     authEnabled: body?.authEnabled === true,
+    databaseReady: body?.databaseReady === true,
     checkoutEnabled: body?.checkoutEnabled === true,
     activationReady: body?.activationReady === true,
     sandbox: body?.sandbox !== false,
@@ -153,22 +157,48 @@ export async function fetchCommerceSession(
   return account;
 }
 
-export function useCommerceAccount(): CommerceAccount | null {
-  const [account, setAccount] = useState<CommerceAccount | null>(null);
+export function hasCommerceSessionToken(): boolean {
+  return readSessionToken() !== null;
+}
+
+/** Re-reads the account after an in-document sign-in. */
+export function refreshCommerceSession() {
+  globalThis.dispatchEvent?.(new Event(SESSION_EVENT));
+}
+
+export function useCommerceAccountState(): {
+  account: CommerceAccount | null;
+  loading: boolean;
+} {
+  const [state, setState] = useState<{ account: CommerceAccount | null; loading: boolean }>({
+    account: null,
+    loading: true,
+  });
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setVersion(current => current + 1);
+    window.addEventListener(SESSION_EVENT, refresh);
+    return () => window.removeEventListener(SESSION_EVENT, refresh);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     void fetchCommerceSession(controller.signal)
       .then(session => {
-        if (!controller.signal.aborted) setAccount(session);
+        if (!controller.signal.aborted) setState({ account: session, loading: false });
       })
       .catch(() => {
-        // The public catalogue still works without the commerce service.
+        if (!controller.signal.aborted) setState({ account: null, loading: false });
       });
     return () => controller.abort();
-  }, []);
+  }, [version]);
 
-  return account;
+  return state;
+}
+
+export function useCommerceAccount(): CommerceAccount | null {
+  return useCommerceAccountState().account;
 }
 
 async function waitForPi<T>(response: Promise<T>, timeout: number): Promise<T> {
@@ -253,6 +283,44 @@ export async function signInWithPi(
     throw commerceError('Handoff could not confirm your session.', 'SESSION_NOT_CONFIRMED');
   }
   return session;
+}
+
+/**
+ * Ends the server session and forgets the local token. The server expires the
+ * HttpOnly cookie, which is the piece this page cannot clear on its own.
+ */
+export async function logoutCommerce(): Promise<void> {
+  const token = readSessionToken();
+  const stored: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const current = await fetch(SESSION_URL, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { Accept: 'application/json', ...stored },
+  });
+  const session = await current.json().catch(() => null);
+  const csrf = typeof session?.csrf === 'string' ? session.csrf : null;
+  if (session?.account && csrf) {
+    const response = await fetch(LOGOUT_URL, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Handoff-CSRF': csrf,
+        ...stored,
+      },
+      body: '{}',
+    });
+    // An already-expired server session needs no revoke: just forget the token.
+    if (!response.ok && response.status !== 401) {
+      const failure = await response.json().catch(() => null);
+      throw commerceError(
+        typeof failure?.error === 'string' ? failure.error : 'Handoff could not sign you out.',
+        typeof failure?.code === 'string' ? failure.code : undefined,
+      );
+    }
+  }
+  writeSessionToken(null);
 }
 
 export function signInMessage(error: unknown): string {
