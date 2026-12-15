@@ -62,6 +62,11 @@ as returned by config, not a fallback inferred from the page URL.
 `price` is a decimal Pi string. Only active bots with a price can be hired.
 The client never sets a price.
 
+The operator registers hosted bots with `HANDOFF_HOSTED_AGENTS`, a JSON array of
+`{ id, title, description, category, author, price }`. `HANDOFF_PI_PRICE` prices
+the built-in Follow-up Desk. A bot removed from configuration stops being listed
+and cannot be hired again; existing access records are not changed.
+
 | Request | Result |
 | --- | --- |
 | `GET /purchases` | `{ entitlements, pending }`. Current access and unfinished intents for this account. |
