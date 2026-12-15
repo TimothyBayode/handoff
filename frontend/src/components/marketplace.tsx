@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { agentAvatarUrl } from '../agent-avatar'
 import { personAvatarUrl } from '../person-avatar'
+import { fetchCatalogue, hireAgent } from '../commerce'
 import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
 import AgentSearch from './agent-search'
 import SiteHeader from './site-header'
@@ -42,6 +43,9 @@ type Agent = {
   pricing: 'Free' | 'Paid' | 'Premium'
   avatarUrl: string
   score: number
+  agentId?: string
+  pricePi?: string
+  hosted?: boolean
 }
 
 const agentListings: Omit<Agent, 'avatarUrl' | 'authorAvatarUrl'>[] = [
@@ -357,7 +361,7 @@ function AgentCard({
   return (
     <article className="agent-card">
       <div className="card-banner">
-        <span className="pricing-badge">{agent.pricing}</span>
+        <span className="pricing-badge">{agent.pricePi ? `${agent.pricePi} Pi` : agent.pricing}</span>
         {listView && emblem}
       </div>
       {!listView && emblem}
@@ -418,18 +422,24 @@ function AgentDetails({
   saved,
   liked,
   starred,
+  hiring,
+  hireFeedback,
   onSave,
   onLike,
   onStar,
+  onHire,
   onClose,
 }: {
   agent: Agent
   saved: boolean
   liked: boolean
   starred: boolean
+  hiring: boolean
+  hireFeedback: string
   onSave: () => void
   onLike: () => void
   onStar: () => void
+  onHire: () => void
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -477,15 +487,19 @@ function AgentDetails({
         Built by <strong>{agent.author}</strong>
       </div>
       <p className="dialog-preview-note">
-        Sample listing and statistics. Agent launches and Pi checkout are not
-        connected yet.
+        {agent.hosted
+          ? `Hosted by Handoff. ${agent.pricePi} Pi for 30 days of access.${hireFeedback ? ` ${hireFeedback}` : ''}`
+          : 'Sample listing and statistics. Agent launches and Pi checkout are not connected yet.'}
       </p>
       <div className="dialog-actions">
         <button
           type="button"
           className="go-button dialog-launch"
-          aria-label="Hire"
+          aria-label={`Hire ${agent.title}`}
           aria-describedby={`${countId}-hires`}
+          aria-busy={agent.hosted ? hiring : undefined}
+          disabled={agent.hosted ? hiring : undefined}
+          onClick={agent.hosted ? onHire : undefined}
         >
           <Send size={15} fill="currentColor" />
           <span className="dialog-launch-label">
@@ -574,6 +588,35 @@ export default function Marketplace() {
   const filters = usePopover({ dismissOnScroll: false })
   const [showSaved, setShowSaved] = useState(false)
   const [openedAgent, setOpenedAgent] = useState<Agent | null>(null)
+  const [hostedAgents, setHostedAgents] = useState<Agent[]>([])
+  const [hiring, setHiring] = useState(false)
+  const [hireFeedback, setHireFeedback] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchCatalogue(controller.signal).then((items) =>
+      setHostedAgents(
+        items.map((item) => ({
+          title: item.title,
+          description: item.description,
+          rating: 'New',
+          reviews: '0',
+          stats: { hires: 0, likes: 0, bookmarks: 0 },
+          author: item.author,
+          authorId: 'handoff-host',
+          authorAvatarUrl: personAvatarUrl(item.author),
+          category: item.category,
+          pricing: 'Paid',
+          avatarUrl: agentAvatarUrl(item.title),
+          score: 100,
+          agentId: item.id,
+          pricePi: item.price,
+          hosted: true,
+        })),
+      ),
+    )
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const title = new URLSearchParams(window.location.search).get('agent')
@@ -585,7 +628,7 @@ export default function Marketplace() {
     setSelected((current) => toggleValue(current, value))
   const visibleAgents = useMemo(() => {
     const term = query.trim().toLowerCase()
-    const filtered = agents.filter((agent) => {
+    const filtered = [...hostedAgents, ...agents].filter((agent) => {
       const matchesQuery =
         !term ||
         `${agent.title} ${agent.description} ${agent.category} ${agent.author}`
@@ -609,7 +652,7 @@ export default function Marketplace() {
         (a, b) => reviewCount(b.reviews) - reviewCount(a.reviews),
       )
     return filtered
-  }, [query, selected, sort, showSaved, saved])
+  }, [query, selected, sort, showSaved, saved, hostedAgents])
 
   useLayoutEffect(() => {
     if (!viewSliding) return
@@ -648,6 +691,19 @@ export default function Marketplace() {
     setShowSaved(false)
     setSort('Relevance')
   }
+  async function hire(agent: Agent) {
+    if (!agent.agentId || hiring) return
+    setHiring(true)
+    setHireFeedback('Opening Pi checkout...')
+    try {
+      await hireAgent(agent.agentId, setHireFeedback)
+      setHireFeedback('Access confirmed. Your hire is recorded.')
+    } catch (error) {
+      setHireFeedback(error instanceof Error ? error.message : 'The hire did not finish.')
+    } finally {
+      setHiring(false)
+    }
+  }
   const agentView = listView ? 'list' : 'grid'
   const renderAgentCards = (inListView: boolean) =>
     visibleAgents.map((agent) => (
@@ -657,7 +713,10 @@ export default function Marketplace() {
         saved={saved.includes(agent.title)}
         listView={inListView}
         onSave={() => toggleSave(agent.title)}
-        onOpen={() => setOpenedAgent(agent)}
+        onOpen={() => {
+          setHireFeedback('')
+          setOpenedAgent(agent)
+        }}
       />
     ))
 
@@ -918,6 +977,9 @@ export default function Marketplace() {
             setStarred((current) => toggleValue(current, openedAgent.title))
           }
           onClose={() => setOpenedAgent(null)}
+          hiring={hiring}
+          hireFeedback={hireFeedback}
+          onHire={() => void hire(openedAgent)}
         />
       )}
     </div>

@@ -9,7 +9,7 @@ and add checkout and device controls.
 
 | Surface | Development origin | Path |
 | --- | --- | --- |
-| Marketplace accounts and Testnet purchases | `http://127.0.0.1:4311` | `/api/commerce/*` |
+| Marketplace accounts and bot purchases | `http://127.0.0.1:4311` | `/api/commerce/*` |
 | Follow-up Desk workspace | `http://127.0.0.1:4310` | `/api/*` |
 
 Use relative URLs from the page served at the matching origin. Do not proxy the
@@ -55,27 +55,33 @@ The hosted storefront allows the official Pi SDK and its required origins.
 The local workspace keeps a separate policy without Pi origins. Use `sandbox`
 as returned by config, not a fallback inferred from the page URL.
 
-### Testnet checkout
+### Bot catalogue and checkout
+
+`GET /agents` returns the hosted bot catalogue as
+`{ agents: [{ id, title, description, category, author, price }] }`.
+`price` is a decimal Pi string. Only active bots with a price can be hired.
+The client never sets a price.
 
 | Request | Result |
 | --- | --- |
 | `GET /purchases` | `{ entitlements, pending }`. Current access and unfinished intents for this account. |
-| `POST /intents` with `{}` | `201 { id, amount, memo, metadata }`. Use the returned amount (in Pi), memo, and metadata verbatim for SDK checkout. |
+| `POST /intents` with `{ agent }` | `201 { id, agent, amount, memo, metadata }`. `agent` defaults to `follow-up-desk`. Use the returned amount (in Pi), memo, and metadata verbatim for SDK checkout. |
 | `POST /payments/:id/approve` with `{}` | `{ paymentId, state }`. Approval allows the SDK flow to proceed. It does not grant access. |
 | `POST /payments/:id/complete` with `{ txid }` | `{ entitlement }` only after the server confirms a completed and verified payment with Pi. |
 | `POST /payments/:id/recover` with `{}` | Reconciles an incomplete SDK payment. Returns the existing or newly verified entitlement. |
 
 In payment routes, `:id` is the Pi payment identifier, not the purchase intent ID.
-Callbacks can be retried. A verified purchase grants one 30-day access record;
-retrying does not extend it. On `PAYMENT_PENDING` or an uncertain provider
-response, check the existing payment rather than starting another. A confirmed
-`PAYMENT_CANCELLED` does not grant access. Use `/purchases` to display the
-server's account state. Checkout rejects Mainnet payments.
+Callbacks can be retried. A verified purchase grants one 30-day access record
+for that bot; retrying does not extend it. On `PAYMENT_PENDING` or an uncertain
+provider response, check the existing payment rather than starting another. A
+confirmed `PAYMENT_CANCELLED` does not grant access. Use `/purchases` to display
+the server's account state. Checkout follows the configured network: Pi Testnet
+with SDK sandbox mode, or Pi Network in live mode.
 New checkouts use the Handoff memo. An older purchase keeps its original memo
 so it can still be recovered.
 
 An entitlement in `GET /purchases` has `id`, `agent`, `network`, `starts_at`,
-and `expires_at`. The first agent ID is `follow-up-desk`. A pending intent has
+and `expires_at`; each hire records the bot it paid for in `agent`. The first agent ID is `follow-up-desk`. A pending intent has
 `id`, `payment_id` (or `null`), `state`, `amount_stroops`, and `created_at`.
 Treat stroop values as integers and avoid fractional Pi for comparisons.
 

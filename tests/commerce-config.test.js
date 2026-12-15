@@ -21,9 +21,14 @@ test('merchant addresses require a StrKey checksum',()=>{
   assert.equal(isPiAddress(merchant.slice(0,-1)+'A'),false);
   assert.throws(()=>commerceConfig({...configured,HANDOFF_PI_MERCHANT_ADDRESS:merchant.slice(0,-1)+'A'}));
 });
-test('checkout is explicitly priced and cannot charge Mainnet',()=>{
+test('checkout follows the configured network and Pi mode',()=>{
   assert.equal(commerceConfig(configured).price,'12500000');
-  for(const change of [{HANDOFF_PI_PRICE:''},{HANDOFF_PI_NETWORK:'Pi Network'},{HANDOFF_PI_AUTH_ENABLED:'0'},
+  const mainnet=commerceConfig({...configured,HANDOFF_PI_NETWORK:'Pi Network',HANDOFF_PI_SANDBOX:'0'});
+  assert.equal(mainnet.network,'Pi Network');
+  assert.equal(mainnet.checkoutEnabled,true);
+  assert.equal(mainnet.sandbox,false);
+  assert.equal(commerceConfig({...configured,HANDOFF_PI_PRICE:''}).checkoutEnabled,true);
+  for(const change of [{HANDOFF_PI_NETWORK:'Pi Network'},{HANDOFF_PI_AUTH_ENABLED:'0'},
     {HANDOFF_PI_API_KEY:''},{HANDOFF_SESSION_SECRET:'short'},{HANDOFF_PI_SANDBOX:'yes'},{HANDOFF_PI_SANDBOX:'0'}]) {
     assert.throws(()=>commerceConfig({...configured,...change}));
   }

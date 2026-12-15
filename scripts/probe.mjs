@@ -29,14 +29,15 @@ function verify(value,message) { assert.ok(value,message); checks++; console.log
 const errors = [];
 
 function trackErrors(page, url) {
-  const optionalResources = ['/favicon.ico', '/api/commerce/session'].map(path => new URL(path, url).href);
+  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() !== 'error') return;
     const source = message.location().url;
     const text = message.text();
     // A standalone catalogue may have neither the optional icon nor a commerce service.
-    if (optionalResources.includes(source) && /^Failed to load resource:.*\b404\b/.test(text)) return;
+    // The loopback workspace answers the optional account lookups with 401.
+    if (optionalResources.includes(source) && /^Failed to load resource:.*\b(401|404)\b/.test(text)) return;
     errors.push(`${source || url}: ${text}`);
   });
 }
@@ -104,9 +105,10 @@ async function checkMarketplace(base, label) {
       `${label}: the page uses the shared Handoff favicon`);
     verify((await page.$$('.agent-card')).length === 12, `${label}: sample marketplace renders`);
     verify(await page.$eval('.results-count strong', node => node.textContent === '12'), `${label}: count reflects the displayed listings`);
-    const guestAvatar = await page.$eval('.profile img', image => image.currentSrc);
+    verify(await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+      `${label}: guests see the header sign-in control instead of a profile menu`);
     const authorAvatars = await page.$$eval('.agent-card .author img', images => images.map(image => image.currentSrc));
-    verify(guestAvatar.startsWith('data:image/svg+xml'), `${label}: the profile displays a locally generated avatar`);
     verify(authorAvatars.length === 12 && authorAvatars.every(src => src.startsWith('data:image/svg+xml')) &&
       new Set(authorAvatars).size === authorAvatars.length, `${label}: sample authors have distinct locally generated avatars`);
 
@@ -244,25 +246,20 @@ async function checkMarketplace(base, label) {
     await page.click('[aria-label="Close filters"]');
     verify(await page.$eval('.filters-popover', node => node.hidden), `${label}: mobile filters open and close`);
 
-    await page.click('.profile');
-    const profileLink = '.profile-menu a[href="/profile/"]';
-    await page.waitForSelector(profileLink, {visible:true});
-    const menuAvatar = await page.$eval(`${profileLink} img`, image => image.src);
-    await page.click(profileLink);
+    const profileUrl = new URL('/profile/', base).href;
+    await page.goto(profileUrl, {waitUntil:'networkidle0'});
     await page.waitForSelector('.guest-profile img');
-    verify(menuAvatar === guestAvatar && await page.$eval('.guest-profile img', (image, avatar) => image.src === avatar, guestAvatar), `${label}: the profile menu and page show the same guest avatar`);
-    await page.goto(url, {waitUntil:'networkidle0'});
-    verify(await page.$eval('.profile img', (image, avatar) => image.src === avatar, guestAvatar), `${label}: the guest avatar persists across page loads`);
+    const guestAvatar = await page.$eval('.guest-profile img', image => image.currentSrc);
+    verify(guestAvatar.startsWith('data:image/svg+xml'), `${label}: the profile page shows a locally generated guest avatar`);
+    await page.goto(profileUrl, {waitUntil:'networkidle0'});
+    verify(await page.$eval('.guest-profile img', (image, avatar) => image.src === avatar, guestAvatar), `${label}: the guest avatar persists across page loads`);
 
-    await page.click('.profile');
-    const helpLink = '.profile-menu a[href="/privacy/#contact"]';
-    await page.waitForSelector(helpLink, {visible:true});
-    await page.click(helpLink);
+    await page.goto(new URL('/privacy/#contact', base).href, {waitUntil:'networkidle0'});
     await page.waitForSelector('.privacy-page');
     verify(await page.$eval('main', node => node.textContent.includes('not encrypted')), `${label}: Help & Support opens the privacy page`);
-    const sessionUrl = new URL('/api/commerce/session', url).href;
-    verify(!requests.some(value => new URL(value).pathname.startsWith('/api/') && value !== sessionUrl),
-      `${label}: the optional session lookup is the only preview API request`);
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);
+    verify(!requests.some(value => new URL(value).pathname.startsWith('/api/') && !optionalApis.includes(value)),
+      `${label}: the optional account lookups are the only preview API requests`);
     // Embedded data: SVGs are assets, not third-party network requests.
     const externalRequests = requests.filter(value => {
       const request = new URL(value);
@@ -395,7 +392,7 @@ async function checkAuth(url, label) {
     verify(await page.evaluate(() => {
       const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
       const middle = panel.left + panel.width / 2;
-      return ['.auth-access-panel h1', '.auth-access-panel h2', '.auth-agreement', '.auth-wallets',
+      return ['.auth-brand', '.auth-access-panel h1', '.auth-agreement', '.auth-wallets',
         '.auth-button'].every(selector => {
         const rect = document.querySelector(selector).getBoundingClientRect();
         return Math.abs(rect.left + rect.width / 2 - middle) <= 1;
@@ -403,7 +400,7 @@ async function checkAuth(url, label) {
     }), `${label}: the left panel contents are centred on its horizontal middle`);
     verify(await page.evaluate(() => {
       const panel = document.querySelector('.auth-access-panel').getBoundingClientRect();
-      const top = document.querySelector('.auth-access-panel h1').getBoundingClientRect().top;
+      const top = document.querySelector('.auth-brand').getBoundingClientRect().top;
       const bottom = document.querySelector('.auth-button').getBoundingClientRect().bottom;
       return Math.abs((top + bottom) / 2 - (panel.top + panel.height / 2)) <= 1;
     }), `${label}: the left panel contents are centred vertically`);
@@ -418,9 +415,10 @@ async function checkAuth(url, label) {
         root.scrollWidth === root.clientWidth;
     }), `${label}: the mobile auth page stacks the strips around the sign-in control`);
 
+    const authSessionUrl = new URL('/api/commerce/session', url).href;
     verify(await page.$eval('.auth-feedback', node => node.textContent === '') &&
-      !requests.some(value => new URL(value).pathname.startsWith('/api/')),
-      `${label}: opening the auth page makes no backend request`);
+      !requests.some(value => new URL(value).pathname.startsWith('/api/') && value !== authSessionUrl),
+      `${label}: opening the auth page makes only the optional session lookup`);
   } finally { await context.close(); }
 }
 
