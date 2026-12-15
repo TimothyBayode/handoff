@@ -33,9 +33,11 @@ export async function fetchCatalogue(signal?: AbortSignal): Promise<CatalogueAge
     const response = await fetch('/api/commerce/agents', {
       signal, cache: 'no-store', headers: { Accept: 'application/json' },
     })
-    if (!response.ok) return []
-    const body = await response.json()
-    return Array.isArray(body?.agents) ? body.agents.filter(isCatalogueAgent) : []
+    // Read the body even on a failed status so the request always settles.
+    const body = await response.json().catch(() => null)
+    return response.ok && Array.isArray(body?.agents)
+      ? body.agents.filter(isCatalogueAgent)
+      : []
   } catch {
     return []
   }
