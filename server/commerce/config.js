@@ -4,6 +4,40 @@ import { isPiAddress } from '../../shared/pi-address.js';
 import { loadEntitlementKeys } from '../entitlement-token.js';
 import { handoffSetting } from '../settings.js';
 
+const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+// Operators can register the bots Handoff hosts without a code change. Prices are
+// fixed here, never accepted from the client.
+function hostedAgents(value) {
+  if (value === undefined || value.trim() === '') return [];
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { parsed = null; }
+  demand(Array.isArray(parsed) && parsed.length <= 50, 'BAD_CONFIG',
+    'Set HANDOFF_HOSTED_AGENTS to a JSON array of at most 50 bots.');
+  const ids = new Set();
+  return parsed.map(agent => {
+    demand(agent && typeof agent === 'object' && !Array.isArray(agent), 'BAD_CONFIG',
+      'Each hosted bot must be a JSON object.');
+    const { id, title, description, category, author, price } = agent;
+    demand(typeof id === 'string' && AGENT_ID.test(id) && !ids.has(id), 'BAD_CONFIG',
+      'Each hosted bot needs a unique lowercase id of 1 to 64 characters.');
+    ids.add(id);
+    for (const field of ['title', 'description', 'category', 'author']) {
+      demand(typeof agent[field] === 'string' && agent[field].trim() !== '' &&
+        agent[field].length <= 200, 'BAD_CONFIG',
+        'Each hosted bot needs a title, description, category, and author of at most 200 characters.');
+    }
+    demand(typeof price === 'string', 'BAD_CONFIG',
+      'Each hosted bot needs a Pi price as a decimal string.');
+    let stroops = null;
+    try { stroops = parseAmount(price); } catch { /* Reported below. */ }
+    demand(stroops, 'BAD_CONFIG',
+      'Each hosted bot needs a Pi price greater than zero with at most seven decimals.');
+    return { id, title: title.trim(), description: description.trim(),
+      category: category.trim(), author: author.trim(), price: stroops };
+  });
+}
+
 function flag(name, value) {
   demand(value === undefined || value === '' || ['0','1'].includes(value), 'BAD_CONFIG',
     `Set HANDOFF_${name} to 0 or 1.`);
@@ -49,6 +83,7 @@ export function commerceConfig(env = process.env) {
   return {
     authEnabled, checkoutEnabled, sessionSecret, network, origin, origins,
     sandbox, apiKey, merchant, price,
+    hostedAgents: hostedAgents(setting('HOSTED_AGENTS')),
     pgTlsVerify: flag('PG_TLS_VERIFY', setting('PG_TLS_VERIFY') ?? '1'),
     activationEnabled,signingKeys,
     databaseUrl: setting('DATABASE_URL') || env.DATABASE_URL || env.POSTGRES_URL || '',

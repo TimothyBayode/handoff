@@ -59,6 +59,8 @@ before(async()=>{
     res.end(JSON.stringify(payment));
   }));
   config=commerceConfig({HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',
+    HANDOFF_HOSTED_AGENTS:JSON.stringify([{id:'second-bot',title:'Second Bot',
+      description:'A second hosted bot.',category:'Research',author:'Handoff',price:'2.5'}]),
     HANDOFF_SESSION_SECRET:'test-secret-'.repeat(4),HANDOFF_PI_API_KEY:'fixture-server-key',
     HANDOFF_PI_MERCHANT_ADDRESS:MERCHANT,HANDOFF_PI_PRICE:'1.25',HANDOFF_DEVICE_ACTIVATION_ENABLED:'1',
     HANDOFF_ENTITLEMENT_PRIVATE_KEY:PRIVATE_KEY,HANDOFF_ENTITLEMENT_PUBLIC_KEY:PUBLIC_KEY,HANDOFF_ENTITLEMENT_KID:'test-key-1'});
@@ -146,11 +148,11 @@ test('the hosted bot catalogue comes from the server',async()=>{
   assert.equal(agent.title,'Follow-up Desk');
   assert.equal(agent.author,'Handoff');
   assert.equal(agent.price,'1.25');
+  const second=response.body.agents.find(item=>item.id==='second-bot');
+  assert.equal(second.price,'2.5');
+  assert.equal(response.body.agents.length,2);
 });
-test('a bot is hired at its own price and records its own access',async t=>{
-  await db.query(`INSERT INTO relay_agents(id,title,description,category,author,price_stroops,active,updated_at)
-    VALUES('second-bot','Second Bot','A second hosted bot.','Research','Handoff',25000000,TRUE,$1)`,[Date.now()]);
-  t.after(()=>db.query("DELETE FROM relay_agents WHERE id='second-bot'"));
+test('a bot is hired at its own price and records its own access',async()=>{
   const session=await login();
   const {id,intent}=await purchase(session,'pay-second','second-bot');
   assert.equal(intent.amount,2.5);
