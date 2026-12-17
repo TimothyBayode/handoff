@@ -3,11 +3,13 @@ import { parseAmount, formatAmount } from '../../shared/invoices.js';
 import { isPiAddress } from '../../shared/pi-address.js';
 import { loadEntitlementKeys } from '../entitlement-token.js';
 import { handoffSetting } from '../settings.js';
+import { BUILT_IN_AGENTS } from './agents.js';
 
 const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const SUPPORTED_AGENT_IDS = new Set(BUILT_IN_AGENTS.map(agent => agent.id));
 
-// Operators can register the bots Handoff hosts without a code change. Prices are
-// fixed here, never accepted from the client.
+// Operators can override the listings and prices of hosted bots that Handoff can
+// actually run locally. Prices are fixed here, never accepted from the client.
 function hostedAgents(value) {
   if (value === undefined || value.trim() === '') return [];
   let parsed;
@@ -19,8 +21,8 @@ function hostedAgents(value) {
     demand(agent && typeof agent === 'object' && !Array.isArray(agent), 'BAD_CONFIG',
       'Each hosted bot must be a JSON object.');
     const { id, title, description, category, author, price } = agent;
-    demand(typeof id === 'string' && AGENT_ID.test(id) && !ids.has(id), 'BAD_CONFIG',
-      'Each hosted bot needs a unique lowercase id of 1 to 64 characters.');
+    demand(typeof id === 'string' && AGENT_ID.test(id) && SUPPORTED_AGENT_IDS.has(id) && !ids.has(id),
+      'BAD_CONFIG', 'Each hosted bot must use a supported local agent id.');
     ids.add(id);
     for (const field of ['title', 'description', 'category', 'author']) {
       demand(typeof agent[field] === 'string' && agent[field].trim() !== '' &&

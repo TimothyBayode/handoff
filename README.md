@@ -1,17 +1,21 @@
 # Handoff
 
-Handoff is a marketplace for personal AI agents that run locally. The public
-storefront is a sample preview. Follow-up Desk keeps invoice work on your machine.
+Handoff is a marketplace for personal AI agents. Hosted bots are listed by the
+server with fixed Pi prices, and their work runs locally on the user's machine
+through the workspace API.
 
-The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It displays labelled sample
-agent listings with search, category/pricing filters, sorting, saved views, and
-agent details. Navigation, additional metadata filters, publishing, accounts,
-checkout, and agent launches are preview-only until backend integration is ready.
+The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It displays
+labelled sample listings alongside hosted bots from `GET /api/commerce/agents`,
+with search, category/pricing filters, sorting, saved views, details, Pi
+sign-in, and a server-priced hire flow. The static sample listings remain
+preview-only.
 
-Follow-up Desk turns a Pi invoice register into a source-linked follow-up queue.
-Its local API supports scoped grants, drafting, review, and approved exports.
-See the [API contract](docs/API.md) for the separate workspace and marketplace
-origins and how to call them. The marketplace still shows sample data.
+Four hosted agents are built in: Follow-up Desk (1.25 Pi), Recap Desk (0.75 Pi),
+Support Reply Desk (1 Pi), and Prospect Brief Desk (1.5 Pi). Each turns a local
+source file into a source-linked review queue with its own scoped tools and
+approved text export. The hosted service never receives those source files or
+drafts. See the [API contract](docs/API.md) for the separate workspace and
+marketplace origins and how to call them.
 
 ## Project layout
 
@@ -23,8 +27,8 @@ origins and how to call them. The marketplace still shows sample data.
 - `frontend/index.html`: shared document metadata and the pre-rendered page mount.
 - `frontend/vite.config.ts`: Vite, React, Tailwind, and development page rendering.
 - `frontend/public/`: static assets.
-- `server/`: local workspace and hosted commerce APIs.
-- `shared/`: invoice validation and frontend security-policy helpers.
+- `server/`: local workspace, workflow registry, and hosted commerce APIs.
+- `shared/`: workflow parsers/model specs, invoice validation, and security-policy helpers.
 - `scripts/` and `tests/`: builds and verification.
 
 Dependencies and scripts are managed by the root `package.json` and
@@ -32,19 +36,23 @@ Dependencies and scripts are managed by the root `package.json` and
 
 ## Backend capabilities
 
-- CSV import with strict validation and exact Pi amounts.
-- Hash-bound, expiring permission grants with immediate revocation.
-- Deterministic overdue detection and explicitly labelled template drafts.
+- CSV and meeting-note import with strict per-workflow validation and exact Pi amounts.
+- Hash-bound, expiring permission grants scoped to one agent and its tools, with immediate revocation.
+- Deterministic template drafts for Follow-up Desk, Recap Desk, Support Reply Desk,
+  and Prospect Brief Desk.
 - Optional local-model drafting through a loopback or Docker Model Runner API.
 - Draft approval, dismissal, approved text exports, and local activity history.
 - Persistence across restarts without replaying interrupted runs.
-- Hosted Pi sign-in, server-verified Testnet checkout, and signed device
+- Hosted Pi sign-in, server-priced bot checkout, and signed per-bot device
   activation, disabled until configured. The hosted service uses Postgres.
 
-The purchase flow is tested with Pi protocol fixtures. Real Pi sign-in and a
-Testnet payment still need platform verification. Mainnet checkout, third-party
-publishing, and SoloHost distribution are unavailable. Handoff does not send
-messages or check invoice payment status, and there is no cloud-model fallback.
+Checkout follows the configured network: Pi Testnet with Pi SDK sandbox mode, or
+Pi Network in live mode. The purchase and activation flows are covered by Pi
+protocol-fixture tests. Real sign-in and payment depend on the configured Pi app,
+server wallet, and a funded Pi wallet; end-to-end Mainnet settlement has not yet
+been verified in production. Third-party bot publishing and SoloHost
+distribution are unavailable. Handoff does not send messages, check invoice
+payment status, or use a cloud-model fallback.
 
 ## Run locally
 
@@ -57,7 +65,8 @@ npm run dev
 
 Open `http://localhost:3000` for the frontend development server with hot reload.
 It forwards `/api/commerce` requests to the local storefront on `127.0.0.1:4311`.
-For Pi sign-in development, run `npm run storefront` in a second terminal.
+For hosted bot listings, checkout, and Pi sign-in development, run
+`npm run storefront` in a second terminal.
 The landing page is at `/`, the agent catalogue is at `/agents/`, and wallet
 connection is at `/auth/`. An approved browser wallet connection opens `/agents/`.
 
@@ -70,17 +79,22 @@ npm start
 
 `npm start` builds first, then opens the loopback-only Express server at
 `http://127.0.0.1:4310`. `npm run dev:server` watches backend changes and serves the
-last frontend build; run `npm run build` first if no export exists. The marketplace
-remains a sample preview in either mode and does not import invoices or start runs.
+last frontend build; run `npm run build` first if no export exists. That server
+exposes the local workspace API for all four workflows and hosts the static
+marketplace preview. It does not mount `/api/commerce`, so the marketplace there
+stays a sample preview; use the storefront or Vercel for hosted bot listings,
+checkout, and activation.
 
-`npm run storefront` serves the commerce API at `http://127.0.0.1:4311`. A frontend
-build is only needed if you want to open the marketplace on that port instead of
-through Vite. Pi sign-in is disabled by default. For a local Pi Sandbox test, use a
-Staging app and set `HANDOFF_PI_AUTH_ENABLED=1`, `HANDOFF_PI_NETWORK=Pi Testnet`,
+`npm run storefront` serves the commerce API and marketplace at
+`http://127.0.0.1:4311`. A frontend build is only needed if you want to open the
+marketplace on that port instead of through Vite. Pi sign-in is disabled by
+default. For a local Pi Sandbox test, use a Staging app and set
+`HANDOFF_PI_AUTH_ENABLED=1`, `HANDOFF_PI_NETWORK=Pi Testnet`,
 `HANDOFF_PI_SANDBOX=1`, and a local `HANDOFF_SESSION_SECRET` of at least 32 characters
-in `.env`. Keep `HANDOFF_COMMERCE_URL` at its local default and leave external
-database URLs unset to use the separate PGlite store. The storefront does not
-expose workspace routes.
+in `.env`. For live Pi Network checkout, set `HANDOFF_PI_NETWORK=Pi Network` and
+`HANDOFF_PI_SANDBOX=0` consistently. Keep `HANDOFF_COMMERCE_URL` at its local
+default and leave external database URLs unset to use the separate PGlite store.
+The storefront does not expose workspace routes.
 
 With Docker and Compose, `docker compose up --build` serves the local workspace
 API and sample marketplace at `http://127.0.0.1:18431`. Its named data volume
@@ -94,7 +108,26 @@ only an approved synthetic draft can be exported, and replaces the container
 to check that the named volume kept the records. It removes the test resources
 afterward. The check parses the Model Runner config without running inference.
 
-### Backend invoice format
+### Workspace workflows and import formats
+
+Each import names its `agent` (default `follow-up-desk` for existing clients).
+Grants cover one to three imports from the same agent and only tools from that
+workflow's set. The API keeps generic `invoice_id` and `customer` draft columns;
+workflow fields such as recap kind/owner/due, ticket priority, or prospect
+outreach angle live in `draft.meta`.
+
+| Hosted bot | Agent ID | Input | Tools | Export prefix |
+| --- | --- | --- | --- | --- |
+| Follow-up Desk | `follow-up-desk` | invoice register CSV | `read_invoices`, `draft_reminders`, `export_drafts` | `handoff-follow-ups` |
+| Recap Desk | `recap-desk` | meeting notes | `read_notes`, `draft_recap`, `export_recap` | `handoff-recap` |
+| Support Reply Desk | `support-reply-desk` | support ticket CSV | `read_tickets`, `draft_replies`, `export_replies` | `handoff-support-replies` |
+| Prospect Brief Desk | `prospect-brief-desk` | prospect CSV | `read_prospects`, `draft_briefs`, `export_briefs` | `handoff-prospect-briefs` |
+
+The read tool is mandatory in every grant. Imports and registers are limited to
+256 KB and 500 items/rows where applicable; selected imports must not overlap IDs.
+
+**Follow-up Desk** uses an invoice CSV. Dates use YYYY-MM-DD in UTC; status is
+`unpaid`, `paid`, or `void`; amounts have at most seven decimal places.
 
 ```csv
 invoice_id,customer,amount_pi,due_date,status
@@ -102,9 +135,45 @@ INV-101,Studio North,12.5,2026-11-20,unpaid
 INV-102,Amara,8,2026-11-28,paid
 ```
 
-Dates use YYYY-MM-DD in UTC. Status is `unpaid`, `paid`, or `void`. Amounts have
-at most seven decimal places. Registers are limited to 256 KB and 500 invoices.
-Selected registers must not contain overlapping invoice IDs.
+**Recap Desk** reads plain-text or Markdown meeting notes. Optional opening lines
+can set `Meeting:`/`# title`, `Date:`, and `Attendees:`. Lines beginning with
+`Decision:`, `Action:`, or `Question:` (or any line ending in `?`) become items;
+actions can include `@owner` and `due YYYY-MM-DD`. Line numbers stay attached to
+each exported item.
+
+```text
+Meeting: Weekly studio sync
+Date: 2026-12-17
+Attendees: Ada, Sam
+
+Decision: Launch the new pricing page next Thursday
+Action: Draft the migration note for existing customers @Ada due 2026-12-20
+Question: Which marketplace listings need new screenshots?
+```
+
+**Support Reply Desk** reads a ticket CSV with header
+`ticket_id,customer,message,received_at,status`. Status is `open`, `waiting`, or
+`closed`. Open tickets are ranked high, medium, or low using urgency terms and
+age; replies are drafted only for open tickets and quoted from the ticket message.
+
+```csv
+ticket_id,customer,message,received_at,status
+T-101,Amara,"I was charged twice and cannot access my download",2026-12-10,open
+T-102,Studio North,Can you send an invoice copy?,2026-12-16,open
+T-103,Blue Room,"Thanks, that fixed it",2026-12-16,closed
+```
+
+**Prospect Brief Desk** reads a prospect CSV with header
+`prospect_id,company,contact,notes`. Separate note fragments with `;`, `|`, or
+newlines. Prefix `question:` or `open question:` for open questions, `angle:` or
+`next step:` for an explicit outreach angle; fragments ending in `?` are questions
+and the rest are recorded as facts. Drafts keep facts and questions source-linked.
+
+```csv
+prospect_id,company,contact,notes
+P-101,Studio North,Ada,Asked for a walkthrough of the local workspace; team of 6; wants to keep invoices on device; open question: when do they need to decide?
+P-102,Blue Room,Sam,Next step: share the pricing page; evaluating before their January planning; budget not confirmed
+```
 
 Use the `HANDOFF_*` settings in `.env.example`. Existing `RELAY_*` settings are
 still read when the corresponding `HANDOFF_*` setting is absent. New workspace
@@ -116,14 +185,22 @@ controls and disk encryption. The runtime is for one operator, not a shared host
 
 Set `HANDOFF_MODEL_URL` to a local OpenAI-compatible endpoint that supports JSON
 Schema output and `HANDOFF_MODEL_NAME` to its model ID. Restart the backend and
-check `/api/model` before choosing `local-model`. Handoff sends only batch row
-numbers and days overdue to the model. It validates the follow-up questions and
-inserts invoice IDs, customer names, due dates, and amounts from the register.
-Only loopback and Docker Model Runner endpoints are accepted.
+check `/api/model` before choosing `local-model`. Only loopback and Docker Model
+Runner endpoints are accepted.
+
+Handoff sends each workflow only the rows needed for drafting: Follow-up Desk
+sends row numbers and overdue days; Recap Desk sends item kind and text; Support
+Reply Desk sends priority, age in days, and the ticket message; Prospect Brief
+Desk sends facts and open questions. IDs, customer/company metadata, dates, and
+amounts outside those rows are inserted locally around validated model text.
+Source text can itself contain personal details, so use a local model endpoint
+you trust.
 
 A missing or failed model does not turn into a cloud or template run. Templates
-are a separate, explicit drafting method. The sample marketplace does not test
-inference or verify that the desktop package is installed.
+are a separate, explicit drafting method. When activation is configured, a
+grant for one bot needs a signed device activation for that same bot to use
+`local-model`; a device activated for another bot cannot unlock it. Templates
+remain available without activation.
 
 ## Vercel
 
@@ -163,11 +240,17 @@ verify sign-in without enabling checkout or activation.
 See `.env.example` for the server settings. `HANDOFF_PI_AUTH_ENABLED`,
 `HANDOFF_PI_CHECKOUT_ENABLED`, and `HANDOFF_DEVICE_ACTIVATION_ENABLED` are off by
 default. Set `HANDOFF_DATABASE_URL` or a managed `DATABASE_URL`/`POSTGRES_URL`
-before enabling hosted sign-in. Testnet checkout also needs a Staging app
-wallet, its public merchant address, the server API key, and an explicit price.
-For signed activation, give the workspace only the exact commerce origin,
-entitlement public key, and matching key ID. The signing key stays on the
-commerce service.
+before enabling hosted sign-in. Checkout needs server-only
+`HANDOFF_PI_API_KEY`, a public merchant address in
+`HANDOFF_PI_MERCHANT_ADDRESS`, and a configured Pi app wallet; never expose these
+through frontend or `VITE_*` variables. Use `HANDOFF_PI_NETWORK=Pi Testnet` with
+`HANDOFF_PI_SANDBOX=1`, or `HANDOFF_PI_NETWORK=Pi Network` with
+`HANDOFF_PI_SANDBOX=0`. The four hosted bots have built-in server prices;
+`HANDOFF_HOSTED_AGENTS` may override their listing fields and prices, but rejects
+unknown agent IDs so the catalogue cannot sell a workflow Handoff cannot run.
+`HANDOFF_PI_PRICE` overrides the Follow-up Desk price. For signed activation, give
+the workspace only the exact commerce origin, entitlement public key, and
+matching key ID. The signing key stays on the commerce service.
 
 ## Verification
 

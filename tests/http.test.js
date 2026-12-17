@@ -9,6 +9,7 @@ import { verifyDesktopWorkspace } from '../scripts/probe-desktop.mjs';
 import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
 import { sampleCsv } from '../shared/invoices.js';
+import { recapExample } from '../shared/recap.js';
 
 async function fixture(t) {
   const store = openStore();
@@ -114,6 +115,33 @@ test('real HTTP import, grant, run, approval, export, and revocation loop', asyn
     `attachment; filename="handoff-follow-ups-${exported.body.id}.txt"`);
   await request(`/api/grants/${grant.body.id}/revoke`,{method:'POST',body:{}});
   assert.equal((await request(exported.body.url)).status,403);
+});
+test('recap desk runs through the local HTTP workspace with its own tools and export name', async t => {
+  const { request } = await fixture(t);
+  const input = await request('/api/imports',{method:'POST',body:{name:'Meeting notes.md',content:recapExample,agent:'recap-desk'}});
+  assert.equal(input.status,201);
+  assert.equal(input.body.agent,'recap-desk');
+  assert.equal(input.body.count,3);
+  const refused = await request('/api/grants',{method:'POST',body:{inputIds:[input.body.id],tools:['read_invoices','draft_reminders','export_drafts']}});
+  assert.equal(refused.status,400);
+  assert.equal(refused.body.code,'BAD_TOOLS');
+  const grant = await request('/api/grants',{method:'POST',body:{inputIds:[input.body.id],tools:['read_notes','draft_recap','export_recap']}});
+  assert.equal(grant.status,201);
+  assert.equal(grant.body.agent,'recap-desk');
+  const run = await request('/api/runs',{method:'POST',body:{grantId:grant.body.id,mode:'template'}});
+  assert.equal(run.status,201);
+  assert.equal(run.body.report.decisions,1);
+  const { drafts } = (await request('/api/workspace')).body;
+  const selection = {grantId:grant.body.id,draftIds:[drafts[0].id]};
+  assert.equal((await request('/api/exports',{method:'POST',body:selection})).status,403);
+  assert.equal((await request(`/api/drafts/${drafts[0].id}`,{method:'PATCH',body:{state:'approved'}})).status,200);
+  const exported = await request('/api/exports',{method:'POST',body:selection});
+  assert.equal(exported.status,201);
+  const download = await request(exported.body.url);
+  assert.match(download.body,/Decision: Launch the new pricing page next Thursday/);
+  assert.match(download.body,/Source: Meeting notes\.md line 5/);
+  assert.equal(download.headers.get('content-disposition'),
+    `attachment; filename="handoff-recap-${exported.body.id}.txt"`);
 });
 test('database content cannot be fetched as a public file', async t => {
   const { request } = await fixture(t);

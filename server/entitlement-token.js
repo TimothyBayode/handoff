@@ -2,6 +2,7 @@ import {createPrivateKey,createPublicKey,sign,verify,createHash} from 'node:cryp
 import {demand,HandoffError} from './errors.js';
 
 const encoded=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+const AGENT_ID=/^[a-z0-9][a-z0-9-]{0,63}$/;
 const keyFrom=(value,type)=>{
   demand(typeof value==='string'&&value.length>=40&&value.length<=512&&/^[A-Za-z0-9+/=]+$/.test(value),
     'BAD_SIGNING_KEY','Entitlement keys must be base64 DER values.');
@@ -46,7 +47,7 @@ export function readEntitlementClaims(token) {
   try {return JSON.parse(Buffer.from(parts[1],'base64url'));}
   catch {throw new HandoffError('BAD_ENTITLEMENT','The activation record is invalid.',403);}
 }
-export function verifyEntitlement(token,{publicKey,kid,issuer,deviceKey,now=Date.now()}) {
+export function verifyEntitlement(token,{publicKey,kid,issuer,deviceKey,now=Date.now(),agent}={}) {
   demand(typeof token==='string'&&token.length<=8192,'BAD_ENTITLEMENT','The activation record is invalid.',403);
   const parts=token.split('.');
   demand(parts.length===3&&parts.every(part=>/^[A-Za-z0-9_-]+$/.test(part)),'BAD_ENTITLEMENT','The activation record is invalid.',403);
@@ -59,7 +60,8 @@ export function verifyEntitlement(token,{publicKey,kid,issuer,deviceKey,now=Date
     verify(null,Buffer.from(`${parts[0]}.${parts[1]}`),key,Buffer.from(parts[2],'base64url')),
     'BAD_ENTITLEMENT','The activation signature is invalid.',403);
   const seconds=Math.floor(now/1000);
-  demand(payload.iss===issuer&&payload.aud==='relay-local-agent'&&payload.agent==='follow-up-desk'&&
+  demand(payload.iss===issuer&&payload.aud==='relay-local-agent'&&
+    typeof payload.agent==='string'&&AGENT_ID.test(payload.agent)&&(!agent||payload.agent===agent)&&
     typeof payload.sub==='string'&&typeof payload.device==='string'&&typeof payload.entitlement==='string'&&
     typeof payload.jti==='string'&&Number.isInteger(payload.iat)&&Number.isInteger(payload.exp)&&
     payload.iat<=seconds+60&&payload.exp>seconds&&payload.exp-payload.iat<=31*86_400&&

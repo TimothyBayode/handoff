@@ -10,6 +10,7 @@ import {createCommerceApp} from '../server/commerce/app.js';
 import {createPiClient} from '../server/commerce/pi.js';
 import {createActivation} from '../server/activation.js';
 import {createService} from '../server/service.js';
+import {readEntitlementClaims} from '../server/entitlement-token.js';
 import {openStore} from '../server/store.js';
 import {sampleCsv} from '../shared/invoices.js';
 
@@ -59,8 +60,9 @@ before(async()=>{
     res.end(JSON.stringify(payment));
   }));
   config=commerceConfig({HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',
-    HANDOFF_HOSTED_AGENTS:JSON.stringify([{id:'second-bot',title:'Second Bot',
-      description:'A second hosted bot.',category:'Research',author:'Handoff',price:'2.5'}]),
+    HANDOFF_HOSTED_AGENTS:JSON.stringify([{id:'prospect-brief-desk',title:'Prospect Brief Desk',
+      description:'Turns prospect notes into a concise brief with open questions and an outreach angle.',
+      category:'Sales',author:'Handoff',price:'1.6'}]),
     HANDOFF_SESSION_SECRET:'test-secret-'.repeat(4),HANDOFF_PI_API_KEY:'fixture-server-key',
     HANDOFF_PI_MERCHANT_ADDRESS:MERCHANT,HANDOFF_PI_PRICE:'1.25',HANDOFF_DEVICE_ACTIVATION_ENABLED:'1',
     HANDOFF_ENTITLEMENT_PRIVATE_KEY:PRIVATE_KEY,HANDOFF_ENTITLEMENT_PUBLIC_KEY:PUBLIC_KEY,HANDOFF_ENTITLEMENT_KID:'test-key-1'});
@@ -144,28 +146,72 @@ test('price is server-owned and repeated intent requests reuse one intent',async
 test('the hosted bot catalogue comes from the server',async()=>{
   const response=await request('/agents');
   assert.equal(response.status,200);
-  const agent=response.body.agents.find(item=>item.id==='follow-up-desk');
-  assert.equal(agent.title,'Follow-up Desk');
-  assert.equal(agent.author,'Handoff');
-  assert.equal(agent.price,'1.25');
-  const second=response.body.agents.find(item=>item.id==='second-bot');
-  assert.equal(second.price,'2.5');
-  assert.equal(response.body.agents.length,2);
+  const expected={
+    'follow-up-desk':['Follow-up Desk','Productivity','1.25'],
+    'recap-desk':['Recap Desk','Writing & Content','0.75'],
+    'support-reply-desk':['Support Reply Desk','Customer Service','1'],
+    'prospect-brief-desk':['Prospect Brief Desk','Sales','1.6']
+  };
+  assert.equal(response.body.agents.length,4);
+  for(const [id,[title,category,price]] of Object.entries(expected)) {
+    const agent=response.body.agents.find(item=>item.id===id);
+    assert.ok(agent,`missing hosted bot ${id}`);
+    assert.equal(agent.title,title);
+    assert.equal(agent.author,'Handoff');
+    assert.equal(agent.category,category);
+    assert.equal(agent.price,price);
+  }
 });
 test('a bot is hired at its own price and records its own access',async()=>{
   const session=await login();
-  const {id,intent}=await purchase(session,'pay-second','second-bot');
-  assert.equal(intent.amount,2.5);
-  assert.equal(intent.memo,'Handoff Second Bot / 30-day access');
-  assert.equal(intent.metadata.agent,'second-bot');
+  const {id,intent}=await purchase(session,'pay-prospect','prospect-brief-desk');
+  assert.equal(intent.amount,1.6);
+  assert.equal(intent.memo,'Handoff Prospect Brief Desk / 30-day access');
+  assert.equal(intent.metadata.agent,'prospect-brief-desk');
   assert.equal((await request(`/payments/${id}/approve`,{session,body:{}})).status,200);
   const completed=await request(`/payments/${id}/complete`,{session,body:{txid:TX}});
   assert.equal(completed.status,200);
-  assert.equal(completed.body.entitlement.agent,'second-bot');
+  assert.equal(completed.body.entitlement.agent,'prospect-brief-desk');
 });
 test('an unknown bot cannot be hired',async()=>{
   const session=await login();
   assert.equal((await request('/intents',{session,body:{agent:'missing-bot'}})).status,404);
+});
+test('another hosted bot purchase cannot unlock Follow-up Desk activation',async()=>{
+  const session=await login();
+  const recap=await purchase(session,'pay-recap','recap-desk');
+  assert.equal(recap.intent.amount,0.75);
+  assert.equal(recap.intent.memo,'Handoff Recap Desk / 30-day access');
+  assert.equal((await request(`/payments/${recap.id}/approve`,{session,body:{}})).status,200);
+  assert.equal((await request(`/payments/${recap.id}/complete`,{session,body:{txid:TX}})).status,200);
+  const blocked=await request('/devices/pairing',{session,body:{}});
+  assert.equal(blocked.status,403);
+  assert.equal(blocked.body.code,'ENTITLEMENT_REQUIRED');
+  const follow=await purchase(session,'pay-follow','follow-up-desk');
+  assert.equal((await request(`/payments/${follow.id}/approve`,{session,body:{}})).status,200);
+  assert.equal((await request(`/payments/${follow.id}/complete`,{session,body:{txid:'b'.repeat(64)}})).status,200);
+  assert.equal((await request('/devices/pairing',{session,body:{}})).status,201);
+});
+test('a recap desk purchase activates only a recap device',async()=>{
+  const session=await login();
+  const recap=await purchase(session,'pay-recap-agent','recap-desk');
+  assert.equal(recap.intent.amount,0.75);
+  assert.equal((await request(`/payments/${recap.id}/approve`,{session,body:{}})).status,200);
+  assert.equal((await request(`/payments/${recap.id}/complete`,{session,body:{txid:'c'.repeat(64)}})).status,200);
+  assert.equal((await request('/devices/pairing',{session,body:{agent:'Bad Agent'}})).status,400);
+  const blocked=await request('/devices/pairing',{session,body:{}});
+  assert.equal(blocked.status,403);
+  assert.equal(blocked.body.code,'ENTITLEMENT_REQUIRED');
+  const pairing=await request('/devices/pairing',{session,body:{agent:'recap-desk'}});
+  assert.equal(pairing.status,201);
+  const keys=generateKeyPairSync('ed25519');
+  const publicKey=keys.publicKey.export({format:'der',type:'spki'}).toString('base64');
+  const claim=await machine('/devices/claim',{code:pairing.body.code,publicKey,name:'Recap PC'});
+  assert.equal(claim.status,201);
+  assert.equal(readEntitlementClaims(claim.body.token).agent,'recap-desk');
+  const status=await machine('/devices/status',{token:claim.body.token});
+  assert.equal(status.status,200);
+  assert.equal(status.body.active,true);
 });
 test('checkout can run on Pi Network in live mode',()=>{
   const settings={HANDOFF_PI_AUTH_ENABLED:'1',HANDOFF_PI_CHECKOUT_ENABLED:'1',HANDOFF_PI_NETWORK:'Pi Network',

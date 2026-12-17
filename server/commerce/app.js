@@ -149,7 +149,7 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   app.post('/intents',async (req,res) => res.status(201).json(
     await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));
   app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.commerceSession.account.id)}));
-  app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession)));
+  app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession,req.body?.agent??'follow-up-desk')));
   app.post('/devices/:id/revoke',async (req,res)=>{
     await (await services()).devices.revoke(req.commerceSession.account.id,req.params.id);res.json({ok:true});
   });

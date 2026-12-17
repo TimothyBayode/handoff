@@ -3,6 +3,7 @@ import {demand} from '../errors.js';
 import {keyFingerprint,normalizePublicKey,signEntitlement,verifyEntitlement,readEntitlementClaims,publicKeyBase64} from '../entitlement-token.js';
 
 const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const AGENT_ID=/^[a-z0-9][a-z0-9-]{0,63}$/;
 function pairingCode() {
   const bytes=randomBytes(10);let bits=0,buffer=0,value='';
   for(const byte of bytes) {
@@ -24,14 +25,18 @@ export function createDevices(database,config) {
   const publicDevice=row=>({id:row.id,name:row.name,created_at:Number(row.created_at),last_seen_at:Number(row.last_seen_at),
     revoked_at:row.revoked_at===null?null:Number(row.revoked_at)});
   return {
-    async pairing(session) {
+    async pairing(session, agentId='follow-up-desk') {
       available();
+      demand(typeof agentId==='string'&&AGENT_ID.test(agentId),'BAD_AGENT','Choose a valid agent.');
       const now=Date.now();const code=pairingCode();
       const result=await database.transaction(async tx=>{
         await tx.query('SELECT id FROM relay_accounts WHERE id=$1 FOR UPDATE',[session.account.id]);
+        // Pair against one bot's active access record. A purchase for another
+        // hosted bot must not unlock this agent's local workspace.
         const entitlement=(await tx.query(`SELECT * FROM relay_entitlements WHERE account_id=$1 AND network=$2
-          AND expires_at>$3 ORDER BY expires_at DESC LIMIT 1`,[session.account.id,config.network,now])).rows[0];
-        demand(entitlement,'ENTITLEMENT_REQUIRED','A current Testnet access record is required before activation.',403);
+          AND agent=$3 AND expires_at>$4 ORDER BY expires_at DESC LIMIT 1`,
+          [session.account.id,config.network,agentId,now])).rows[0];
+        demand(entitlement,'ENTITLEMENT_REQUIRED','A current access record for this bot is required before activation.',403);
         await tx.query('UPDATE relay_pairings SET used_at=$1 WHERE account_id=$2 AND used_at IS NULL',[now,session.account.id]);
         return (await tx.query(`INSERT INTO relay_pairings(id,account_id,entitlement_id,code_hash,expires_at,created_at)
           VALUES($1,$2,$3,$4,$5,$6) RETURNING expires_at`,[randomUUID(),session.account.id,entitlement.id,
@@ -56,7 +61,8 @@ export function createDevices(database,config) {
           'PAIRING_INVALID','The activation code is invalid or expired.',404);
         const entitlement=(await tx.query('SELECT * FROM relay_entitlements WHERE id=$1 AND account_id=$2 FOR UPDATE',
           [pairing.entitlement_id,pairing.account_id])).rows[0];
-        demand(entitlement&&Number(entitlement.expires_at)>now,'ENTITLEMENT_EXPIRED','The Testnet access record has expired.',403);
+        demand(entitlement&&AGENT_ID.test(entitlement.agent)&&Number(entitlement.expires_at)>now,
+          'ENTITLEMENT_EXPIRED','This bot access record has expired.',403);
         const existing=(await tx.query('SELECT * FROM relay_devices WHERE public_key=$1',[canonicalKey])).rows[0];
         demand(!existing||existing.account_id===pairing.account_id,'PAIRING_INVALID','The activation code is invalid or expired.',404);
         const device=existing||((await tx.query(`INSERT INTO relay_devices(id,account_id,entitlement_id,public_key,name,created_at,last_seen_at)
@@ -66,7 +72,7 @@ export function createDevices(database,config) {
         await tx.query('UPDATE relay_pairings SET used_at=$1 WHERE id=$2',[now,pairing.id]);
         const issued=Math.floor(now/1000);const expires=Math.floor(Math.min(Number(entitlement.expires_at),now+30*86_400_000)/1000);
         const token=signEntitlement(config.signingKeys,{iss:config.origin,aud:'relay-local-agent',sub:pairing.account_id,
-          device:device.id,entitlement:entitlement.id,agent:'follow-up-desk',network:entitlement.network,
+          device:device.id,entitlement:entitlement.id,agent:entitlement.agent,network:entitlement.network,
           device_key:fingerprint,iat:issued,exp:expires,jti:randomUUID()});
         return {token,expiresAt:expires*1000,device:publicDevice({...device,name:name.trim(),last_seen_at:now,revoked_at:null})};
       });
@@ -88,9 +94,10 @@ export function createDevices(database,config) {
       demand(device,'DEVICE_NOT_FOUND','This device is no longer registered.',403);
       const verified=verifyEntitlement(token,{publicKey:publicKeyBase64(config.signingKeys.publicKey),
         kid:config.signingKeys.kid,issuer:config.origin,deviceKey:device.public_key});
-      const entitlement=(await database.query('SELECT expires_at FROM relay_entitlements WHERE id=$1 AND account_id=$2',
-        [verified.entitlement,verified.sub])).rows[0];
-      const active=device.revoked_at===null&&entitlement&&Number(entitlement.expires_at)>Date.now();
+      const entitlement=(await database.query('SELECT expires_at FROM relay_entitlements WHERE id=$1 AND account_id=$2 AND agent=$3',
+        [verified.entitlement,verified.sub,verified.agent])).rows[0];
+      const active=device.revoked_at===null&&device.entitlement_id===verified.entitlement&&
+        entitlement&&Number(entitlement.expires_at)>Date.now();
       if(active)await database.query('UPDATE relay_devices SET last_seen_at=$1 WHERE id=$2',[Date.now(),device.id]);
       return {active:Boolean(active),revoked:device.revoked_at!==null,expiresAt:verified.exp*1000};
     }

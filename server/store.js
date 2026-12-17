@@ -14,8 +14,8 @@ export function openStore(file = ':memory:') {
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS imports (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, content TEXT NOT NULL,
-      digest TEXT NOT NULL, created_at INTEGER NOT NULL
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, agent TEXT NOT NULL DEFAULT 'follow-up-desk',
+      content TEXT NOT NULL, digest TEXT NOT NULL, created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS grants (
       id TEXT PRIMARY KEY, agent TEXT NOT NULL, version TEXT NOT NULL,
@@ -35,7 +35,8 @@ export function openStore(file = ':memory:') {
       input_id TEXT NOT NULL REFERENCES imports(id), invoice_id TEXT NOT NULL,
       customer TEXT NOT NULL, source_row INTEGER NOT NULL, body TEXT NOT NULL,
       digest TEXT NOT NULL, approved_digest TEXT,
-      state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','dismissed'))
+      state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','dismissed')),
+      meta TEXT NOT NULL DEFAULT '{}'
     );
     CREATE TABLE IF NOT EXISTS exports (
       id TEXT PRIMARY KEY, grant_id TEXT NOT NULL REFERENCES grants(id),
@@ -49,8 +50,15 @@ export function openStore(file = ':memory:') {
       id INTEGER PRIMARY KEY CHECK(id=1), private_key TEXT NOT NULL, public_key TEXT NOT NULL,
       token TEXT NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, updated_at INTEGER NOT NULL
     );
-    PRAGMA user_version = 1;
   `);
+  const columns = table => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name));
+  if (!columns('imports').has('agent')) {
+    db.exec("ALTER TABLE imports ADD COLUMN agent TEXT NOT NULL DEFAULT 'follow-up-desk'");
+  }
+  if (!columns('drafts').has('meta')) {
+    db.exec("ALTER TABLE drafts ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
+  }
+  db.exec('PRAGMA user_version = 2');
   // In-flight work is never automatically replayed after a process restart.
   db.prepare("UPDATE runs SET state='interrupted', error_code='RESTARTED', finished_at=? WHERE state='running'")
     .run(Date.now());

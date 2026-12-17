@@ -97,7 +97,8 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
   app.post('/api/exports', (req, res) => res.status(201).json(service.exportDrafts(req.body)));
   app.get('/api/exports/:id', (req, res) => {
     const record = service.download(req.params.id);
-    res.set('Content-Disposition', `attachment; filename="handoff-follow-ups-${record.id}.txt"`);
+    const filename = record.filename || `handoff-follow-ups-${record.id}.txt`;
+    res.set('Content-Disposition', `attachment; filename="${filename}"`);
     res.type('text/plain').send(record.content);
   });
   app.use('/api', (_req, _res, next) => next(new HandoffError('NOT_FOUND', 'This endpoint was not found.', 404)));

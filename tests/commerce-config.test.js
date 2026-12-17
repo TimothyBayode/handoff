@@ -33,14 +33,15 @@ test('checkout follows the configured network and Pi mode',()=>{
     assert.throws(()=>commerceConfig({...configured,...change}));
   }
 });
-test('hosted bots are configured with operator prices',()=>{
-  const bot={id:'meeting-notes',title:'Meeting Notes',description:'Writes recaps.',category:'Productivity',author:'Handoff',price:'0.75'};
+test('hosted bot overrides are configured with operator prices only for supported workflows',()=>{
+  const bot={id:'recap-desk',title:'Recap Desk',description:'Writes recaps.',category:'Writing & Content',author:'Handoff',price:'0.75'};
   const config=commerceConfig({...configured,HANDOFF_HOSTED_AGENTS:JSON.stringify([bot])});
   assert.deepEqual(config.hostedAgents,[{...bot,price:'7500000'}]);
   for(const change of [
     {HANDOFF_HOSTED_AGENTS:'not-json'},
     {HANDOFF_HOSTED_AGENTS:'{}'},
     {HANDOFF_HOSTED_AGENTS:JSON.stringify([{...bot,id:'Bad Id'}])},
+    {HANDOFF_HOSTED_AGENTS:JSON.stringify([{...bot,id:'meeting-notes'}])},
     {HANDOFF_HOSTED_AGENTS:JSON.stringify([{...bot,price:'0'}])},
     {HANDOFF_HOSTED_AGENTS:JSON.stringify([{...bot,price:1.25}])},
     {HANDOFF_HOSTED_AGENTS:JSON.stringify([bot,bot])},

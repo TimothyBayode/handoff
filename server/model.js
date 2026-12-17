@@ -128,6 +128,52 @@ export function createModel({ url = '', name = '' } = {}) {
       try { result = JSON.parse(text); }
       catch { throw new HandoffError('MODEL_OUTPUT_INVALID', 'The model response was not valid JSON.', 502); }
       return parseDraftResponse(result.choices?.[0]?.message?.content, invoices);
+    },
+    async complete(spec, signal) {
+      demand(configured, 'MODEL_UNAVAILABLE',
+        'No local model is configured. Choose the labelled template workflow instead.', 503);
+      const payload = {
+        model: name, temperature: 0,
+        max_tokens: spec.maxTokens ?? Math.max(64, 32 + spec.rows.length * 96),
+        response_format: { type: 'json_schema',
+          json_schema: { name: spec.name, strict: true, schema: spec.schema } },
+        messages: [
+          { role: 'system', content: spec.system },
+          { role: 'user', content: JSON.stringify(spec.rows) }
+        ]
+      };
+      let response;
+      try {
+        response = await fetch(`${endpoint}/chat/completions`, {
+          method: 'POST', redirect: 'error',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+        });
+      } catch {
+        throw new HandoffError('MODEL_UNAVAILABLE', 'Local drafting did not finish. No cloud fallback was used.', 503);
+      }
+      demand(response.ok, 'MODEL_UNAVAILABLE', 'The local model could not draft this batch. No cloud fallback was used.', 503);
+      let text;
+      try { text = await boundedText(response); }
+      catch (error) {
+        if (error instanceof HandoffError) throw error;
+        throw new HandoffError('MODEL_UNAVAILABLE', 'Local drafting did not finish. No cloud fallback was used.', 503);
+      }
+      let result;
+      try { result = JSON.parse(text); }
+      catch { throw new HandoffError('MODEL_OUTPUT_INVALID', 'The model response was not valid JSON.', 502); }
+      const content = result.choices?.[0]?.message?.content;
+      demand(typeof content === 'string' && content.length <= 16_000,
+        'MODEL_OUTPUT_INVALID', 'The model returned an invalid response.', 502);
+      let parsed;
+      try { parsed = JSON.parse(content); }
+      catch { throw new HandoffError('MODEL_OUTPUT_INVALID', 'The model did not return valid JSON.', 502); }
+      try { return spec.parse(parsed); }
+      catch (error) {
+        if (error instanceof HandoffError) throw error;
+        throw new HandoffError('MODEL_OUTPUT_INVALID',
+          error.message || 'The model returned an invalid response.', 502);
+      }
     }
   };
 }

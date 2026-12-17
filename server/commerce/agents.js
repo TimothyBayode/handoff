@@ -1,20 +1,49 @@
-import { formatAmount } from '../../shared/invoices.js';
+import { formatAmount, parseAmount } from '../../shared/invoices.js';
 
-// Bots Handoff hosts itself. Their prices are set by the operator, not by the client.
-export const DEFAULT_AGENT = {
-  id: 'follow-up-desk',
-  title: 'Follow-up Desk',
-  description: 'Turns your Pi invoice register into a source-linked follow-up queue.',
-  category: 'Productivity',
-  author: 'Handoff'
-};
+// Bots Handoff hosts itself. Prices are fixed server-side defaults; operator
+// configuration can override these listings but cannot add unsupported agents.
+export const BUILT_IN_AGENTS = [
+  {
+    id: 'follow-up-desk',
+    title: 'Follow-up Desk',
+    description: 'Turns your Pi invoice register into a source-linked follow-up queue.',
+    category: 'Productivity',
+    author: 'Handoff',
+    price: '1.25'
+  },
+  {
+    id: 'recap-desk',
+    title: 'Recap Desk',
+    description: 'Reviews meeting notes and drafts a recap with clear decisions and next steps.',
+    category: 'Writing & Content',
+    author: 'Handoff',
+    price: '0.75'
+  },
+  {
+    id: 'support-reply-desk',
+    title: 'Support Reply Desk',
+    description: 'Sorts customer messages by urgency and drafts source-linked replies for your review.',
+    category: 'Customer Service',
+    author: 'Handoff',
+    price: '1'
+  },
+  {
+    id: 'prospect-brief-desk',
+    title: 'Prospect Brief Desk',
+    description: 'Turns prospect notes into a concise brief with open questions and an outreach angle.',
+    category: 'Sales',
+    author: 'Handoff',
+    price: '1.5'
+  }
+].map(agent => ({ ...agent, price: parseAmount(agent.price) }));
 
 export function createCatalogue(database, config) {
   let ensuring;
-  // HANDOFF_HOSTED_AGENTS adds or replaces bots; HANDOFF_PI_PRICE prices Follow-up Desk.
+  // HANDOFF_HOSTED_AGENTS overrides a built-in listing.
+  // HANDOFF_PI_PRICE overrides the Follow-up Desk price.
   function seeds() {
-    const agents = new Map();
-    if (config.price) agents.set(DEFAULT_AGENT.id, {...DEFAULT_AGENT, price: config.price});
+    const agents = new Map(BUILT_IN_AGENTS.map(agent => [agent.id, agent]));
+    if (config.price) agents.set('follow-up-desk', { ...agents.get('follow-up-desk'), price: config.price });
     for (const agent of config.hostedAgents ?? []) agents.set(agent.id, agent);
     return [...agents.values()];
   }
@@ -49,7 +78,7 @@ export function createCatalogue(database, config) {
     },
     async get(id) {
       await ensure();
-      const rows = (await database.query('SELECT * FROM relay_agents WHERE id=$1 AND active=TRUE',[id])).rows;
+      const rows = (await database.query('SELECT * FROM relay_agents WHERE id=$1 AND active=TRUE', [id])).rows;
       return rows[0] ? present(rows[0]) : null;
     }
   };
