@@ -1,26 +1,53 @@
 import { useId, useState, type RefObject } from 'react'
 import { ArrowUpRight, BotMessageSquare, X } from 'lucide-react'
-import type { HireFilter } from '../../hires/data'
+import { formatDate, formatPi, summarizeHires, type Hire, type HireFilter } from '../../hires/data'
 
 type Prompt = { label: string; filter?: HireFilter; response?: string }
-const prompts: Prompt[] = [
-  { label: 'Show failed hires', filter: 'Failed' },
-  { label: 'Show active jobs', filter: 'Active' },
-  { label: 'How much have I spent?', response: 'Total Spent adds the confirmed payments in this preview. Use Export to download the records you are currently viewing.' },
-  { label: 'How are my agents performing?', response: 'Open a hire to see that agent’s sample success rate, average response time, and reputation. The Completed filter shows jobs that finished.' },
-  { label: 'What happened with YieldMax?', response: 'The sample YieldMax research job completed. Open the YieldMax hire to read its summary and example output.' },
-  { label: 'Can I hire the same agent again?', response: 'Open the original hire and choose Hire Again to revisit that agent’s catalogue listing.' },
-]
+
+function buildPrompts(hires: Hire[]): Prompt[] {
+  const summary = summarizeHires(hires)
+  const active = hires.filter(hire => hire.kind === 'access')
+  const pending = hires.filter(hire => hire.kind === 'payment')
+  return [
+    { label: 'Show active access', filter: 'Active' },
+    { label: 'Show pending payments', filter: 'Pending' },
+    {
+      label: 'How much have I spent?',
+      response: summary.active
+        ? `Confirmed bot access totals ${formatPi(summary.spentStroops)} across ${summary.active} active ${summary.active === 1 ? 'record' : 'records'}. Pending checkouts are not counted until Pi confirms them.`
+        : 'No confirmed Pi access payment is recorded on this account yet. Pending checkouts are not counted until Pi confirms them.',
+    },
+    {
+      label: 'What is pending?',
+      response: pending.length
+        ? `${pending.length} ${pending.length === 1 ? 'checkout is' : 'checkouts are'} waiting on Pi: ${pending.map(hire => `${hire.agent} (${hire.status.toLowerCase()}, ${formatPi(hire.amountStroops)})`).join('; ')}.`
+        : 'Nothing is awaiting payment. Every checkout on this account has completed.',
+    },
+    {
+      label: 'Which bots do I have access to?',
+      response: active.length
+        ? `${active.map(hire => `${hire.agent}${hire.expiresAt ? ` until ${formatDate(hire.expiresAt)}` : ''}`).join('; ')}.`
+        : 'You do not have active bot access yet. Hire a hosted bot from the marketplace to start a 30-day access record.',
+    },
+    {
+      label: 'How do I export my records?',
+      response: 'Choose the export button above to download a CSV or Excel workbook, or open a print-ready copy. Exports include only the records matching the current filter and search.',
+    },
+  ]
+}
 
 export default function AskHandoff({
   dialog,
   onFilter,
+  hires,
 }: {
   dialog: RefObject<HTMLDialogElement | null>
   onFilter: (filter: HireFilter) => void
+  hires: Hire[]
 }) {
   const titleId = useId()
   const [answer, setAnswer] = useState('')
+  const prompts = buildPrompts(hires)
 
   function selectPrompt(prompt: Prompt) {
     if (prompt.filter) {
@@ -44,7 +71,7 @@ export default function AskHandoff({
         <span className="hire-summary-icon"><BotMessageSquare size={21} aria-hidden="true" /></span>
         <div>
           <h2 id="ask-handoff-title">Ask Handoff</h2>
-          <p className="hire-muted">Explore your sample hires with shortcuts and example answers.</p>
+          <p className="hire-muted">Jump to a status filter or get a summary of your real hire records.</p>
         </div>
         <button type="button" className="hire-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
           Open helper <ArrowUpRight size={15} aria-hidden="true" />
@@ -58,7 +85,7 @@ export default function AskHandoff({
             <button type="submit" className="hires-menu-button" aria-label="Close Ask Handoff"><X size={19} aria-hidden="true" /></button>
           </form>
         </div>
-        <p className="hire-muted">Preview helper · Example responses</p>
+        <p className="hire-muted">Account helper · Answers use your current hire records</p>
         {answer && <p className="hire-helper-answer" role="status">{answer}</p>}
         <div className="hire-prompts">{promptButtons}</div>
       </dialog>

@@ -1,9 +1,8 @@
 import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import App, { pageForPath, pageTitle } from './App'
-import { hireHref, previewHires } from './hires/data'
 
-export const previewPagePaths = ['/agents/', '/auth/', '/hires/', ...previewHires.map(({ id }) => hireHref(id))]
+export const previewPagePaths = ['/agents/', '/auth/', '/hires/', '/hires/detail/']
 
 export function render(pathname: string) {
   const markup = renderToString(

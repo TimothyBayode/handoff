@@ -13,242 +13,52 @@ import {
   ChevronDown,
   ChevronUp,
   Funnel,
-  Heart,
   LayoutGrid,
   Search,
   Send,
-  Star,
   TextAlignStart,
   X,
 } from 'lucide-react'
 import { agentAvatarUrl } from '../agent-avatar'
 import { personAvatarUrl } from '../person-avatar'
-import { fetchCatalogue, hireAgent } from '../commerce'
+import { fetchCatalogue, hireAgent, type CatalogueAgent } from '../commerce'
+import { useHydrated } from '../hydrated'
 import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
 import AgentSearch from './agent-search'
 import SiteHeader from './site-header'
 import SortMenu, { type AgentSort } from './sort-menu'
 import { usePopover } from './use-popover'
 
-type Agent = {
-  title: string
-  description: string
-  rating: string
-  reviews: string
-  stats: { hires: number; likes: number; bookmarks: number }
-  author: string
-  authorId: string
-  authorAvatarUrl: string
-  category: string
-  pricing: 'Free' | 'Paid' | 'Premium'
+type Agent = CatalogueAgent & {
   avatarUrl: string
-  score: number
-  agentId?: string
-  pricePi?: string
-  hosted?: boolean
+  authorAvatarUrl: string
+  priceValue: number
 }
 
-const agentListings: Omit<Agent, 'avatarUrl' | 'authorAvatarUrl'>[] = [
-  {
-    title: 'Buyer Persona Builder',
-    description:
-      "Most messaging fails because it's written for a generic buyer. This agent helps you define who you're really talking to.",
-    rating: '4.39',
-    reviews: '1.4K',
-    stats: { hires: 128, likes: 364, bookmarks: 92 },
-    author: 'Shaalin Parekh',
-    authorId: 'preview-person-01',
-    category: 'Marketing',
-    pricing: 'Premium',
-    score: 94,
-  },
-  {
-    title: 'HubSpot App Marketplace Scout',
-    description:
-      'This agent evaluates your HubSpot App Marketplace listing and helps you grow your reach.',
-    rating: '4.32',
-    reviews: '1.2K',
-    stats: { hires: 96, likes: 278, bookmarks: 81 },
-    author: 'Hugh Durkin',
-    authorId: 'preview-person-02',
-    category: 'CRM',
-    pricing: 'Premium',
-    score: 91,
-  },
-  {
-    title: 'Domain Idea Generator',
-    description:
-      'Generate domain ideas and provide data on which ones are available for your next big idea.',
-    rating: '4.40',
-    reviews: '2.4K',
-    stats: { hires: 213, likes: 486, bookmarks: 159 },
-    author: 'Arlene McCoy',
-    authorId: 'preview-person-03',
-    category: 'Productivity',
-    pricing: 'Paid',
-    score: 89,
-  },
-  {
-    title: 'Prospect Research by Sell',
-    description:
-      'Walk into every meeting armed with your prospect’s own words and the context that matters.',
-    rating: '4.30',
-    reviews: '1.6K',
-    stats: { hires: 171, likes: 327, bookmarks: 103 },
-    author: 'Cody Fisher',
-    authorId: 'preview-person-04',
-    category: 'Sales',
-    pricing: 'Free',
-    score: 86,
-  },
-  {
-    title: 'Video Script Generator',
-    description:
-      'Creates engaging scripts for various types of video content, such as product demos and social clips.',
-    rating: '4.39',
-    reviews: '1.4K',
-    stats: { hires: 112, likes: 308, bookmarks: 97 },
-    author: 'Darlene Robertson',
-    authorId: 'preview-person-05',
-    category: 'Writing & Content',
-    pricing: 'Premium',
-    score: 84,
-  },
-  {
-    title: 'Recent LinkedIn Post',
-    description:
-      'This agent summarizes the latest posts from a number of LinkedIn creators you follow.',
-    rating: '4.39',
-    reviews: '1.4K',
-    stats: { hires: 118, likes: 297, bookmarks: 106 },
-    author: 'Brooklyn Simmons',
-    authorId: 'preview-person-06',
-    category: 'Marketing',
-    pricing: 'Paid',
-    score: 82,
-  },
-  {
-    title: 'Build Your Brand DNA',
-    description:
-      'This agent helps you build your brand foundation by defining your voice and values.',
-    rating: '4.39',
-    reviews: '1.4K',
-    stats: { hires: 105, likes: 335, bookmarks: 114 },
-    author: 'Eleanor Pena',
-    authorId: 'preview-person-07',
-    category: 'Marketing',
-    pricing: 'Premium',
-    score: 79,
-  },
-  {
-    title: 'Meme Maker',
-    description:
-      'Automatically generates funny, on-trend memes by picking the right format and caption.',
-    rating: '4.39',
-    reviews: '1.4K',
-    stats: { hires: 189, likes: 442, bookmarks: 76 },
-    author: 'Leslie Alexander',
-    authorId: 'preview-person-08',
-    category: 'Other',
-    pricing: 'Free',
-    score: 77,
-  },
-  {
-    title: 'Customer Success Companion',
-    description:
-      'Keep every customer conversation thoughtful, timely, and focused on the next best step.',
-    rating: '4.28',
-    reviews: '986',
-    stats: { hires: 84, likes: 219, bookmarks: 69 },
-    author: 'Marvin McKinney',
-    authorId: 'preview-person-09',
-    category: 'Customer Service',
-    pricing: 'Free',
-    score: 75,
-  },
-  {
-    title: 'Campaign Copy Studio',
-    description:
-      'Draft clear campaign concepts and polished copy for every channel in your launch.',
-    rating: '4.36',
-    reviews: '812',
-    stats: { hires: 72, likes: 185, bookmarks: 63 },
-    author: 'Esther Howard',
-    authorId: 'preview-person-10',
-    category: 'Marketing',
-    pricing: 'Paid',
-    score: 72,
-  },
-  {
-    title: 'Meeting Notes Assistant',
-    description:
-      'Turn long meetings into clean summaries, decisions, and action items your team can use.',
-    rating: '4.31',
-    reviews: '730',
-    stats: { hires: 64, likes: 163, bookmarks: 54 },
-    author: 'Jenny Wilson',
-    authorId: 'preview-person-11',
-    category: 'Productivity',
-    pricing: 'Free',
-    score: 70,
-  },
-  {
-    title: 'Sales Email Coach',
-    description:
-      'Improve your outreach with concise, personal emails built around your prospect’s needs.',
-    rating: '4.26',
-    reviews: '654',
-    stats: { hires: 53, likes: 149, bookmarks: 48 },
-    author: 'Robert Fox',
-    authorId: 'preview-person-12',
-    category: 'Sales',
-    pricing: 'Premium',
-    score: 68,
-  },
-]
+function toAgent(item: CatalogueAgent): Agent {
+  return {
+    ...item,
+    avatarUrl: agentAvatarUrl(item.title),
+    authorAvatarUrl: personAvatarUrl(item.author),
+    priceValue: Number.parseFloat(item.price) || 0,
+  }
+}
 
-const agents: Agent[] = agentListings.map((agent) => ({
-  ...agent,
-  authorAvatarUrl: personAvatarUrl(agent.authorId),
-  avatarUrl: agentAvatarUrl(agent.title),
-}))
-
-const categories: [string, string][] = [
-  ['Marketing', '1,425'],
-  ['Productivity', '1,105'],
-  ['Sales', '656'],
-  ['Customer Service', '513'],
-  ['Other', '365'],
-  ['CRM', '256'],
-  ['Writing & Content', '145'],
-].map(([category]) => [
-  category,
-  String(agents.filter((agent) => agent.category === category).length),
-])
-const sections = [
-  'Team',
-  'Agent Type',
-  'Integrations',
-  'Author',
-  'Rating',
-  'Publish Date',
-]
 function CheckGroup({
   title,
   options,
   selected,
   onToggle,
   defaultOpen = false,
-  disabled = false,
 }: {
   title: string
   options: [string, string][]
   selected: string[]
   onToggle: (value: string) => void
   defaultOpen?: boolean
-  disabled?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
+  if (!options.length) return null
   return (
     <section className="filter-section">
       <button
@@ -266,10 +76,6 @@ function CheckGroup({
               <input
                 type="checkbox"
                 aria-label={label}
-                disabled={disabled}
-                title={
-                  disabled ? 'Backend data is not connected yet' : undefined
-                }
                 checked={selected.includes(label)}
                 onChange={() => onToggle(label)}
               />
@@ -283,55 +89,27 @@ function CheckGroup({
   )
 }
 
-function DialogActionCount({
-  id,
-  value,
-  unit,
-}: {
-  id: string
-  value: number | string
-  unit: string
-}) {
-  return (
-    <span id={id} className="dialog-action-count">
-      {value}
-      <span className="sr-only"> {unit}</span>
-    </span>
-  )
-}
-
 function AgentBookmark({
   title,
   saved,
   onSave,
-  bookmarkTotal,
   showLabel,
 }: {
   title: string
   saved: boolean
   onSave: () => void
-  bookmarkTotal?: number
   showLabel?: boolean
 }) {
-  const countId = useId()
   return (
     <button
       type="button"
       className={saved ? 'save-button saved' : 'save-button'}
       onClick={onSave}
       aria-label={saved ? `Remove ${title} from saved agents` : `Save ${title}`}
-      aria-describedby={bookmarkTotal === undefined ? undefined : countId}
       aria-pressed={saved}
     >
       <Bookmark size={20} fill={saved ? 'currentColor' : 'none'} />
       {showLabel && <span>Save</span>}
-      {bookmarkTotal !== undefined && (
-        <DialogActionCount
-          id={countId}
-          value={bookmarkTotal + (saved ? 1 : 0)}
-          unit="bookmarks"
-        />
-      )}
     </button>
   )
 }
@@ -361,19 +139,14 @@ function AgentCard({
   return (
     <article className="agent-card">
       <div className="card-banner">
-        <span className="pricing-badge">{agent.pricePi ? `${agent.pricePi} Pi` : agent.pricing}</span>
+        <span className="pricing-badge">{`${agent.price} Pi`}</span>
         {listView && emblem}
       </div>
       {!listView && emblem}
       <div className="card-content">
         <h2 title={agent.title}>{agent.title}</h2>
         <p className="agent-description">{agent.description}</p>
-        <div className="rating">
-          <Star size={17} fill="currentColor" strokeWidth={1} />
-          <span>
-            {agent.rating} ({agent.reviews})
-          </span>
-        </div>
+        <p className="agent-category">{agent.category}</p>
         <div className="author">
           <img
             className="avatar"
@@ -420,33 +193,22 @@ function isDialogBackdrop(event: MouseEvent<HTMLDialogElement>) {
 function AgentDetails({
   agent,
   saved,
-  liked,
-  starred,
   hiring,
   hireFeedback,
   onSave,
-  onLike,
-  onStar,
   onHire,
   onClose,
 }: {
   agent: Agent
   saved: boolean
-  liked: boolean
-  starred: boolean
   hiring: boolean
   hireFeedback: string
   onSave: () => void
-  onLike: () => void
-  onStar: () => void
   onHire: () => void
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pressedBackdrop = useRef(false)
-  const countId = useId()
-  // Use the existing sample review count as the starting star total.
-  const stars = reviewCount(agent.reviews) + (starred ? 1 : 0)
 
   useEffect(() => {
     const node = dialog.current
@@ -469,7 +231,7 @@ function AgentDetails({
       }}
       onClose={(event) => {
         // Ignore a stale close event from React Strict Mode's effect cleanup if
-        // the dialog has already reopened for the active preview.
+        // the dialog has already reopened for the active listing.
         if (!event.currentTarget.open) onClose()
       }}
     >
@@ -484,84 +246,37 @@ function AgentDetails({
       <h2 id="dialog-title">{agent.title}</h2>
       <p>{agent.description}</p>
       <div className="dialog-meta">
-        Built by <strong>{agent.author}</strong>
+        Built by <strong>{agent.author}</strong> · {agent.category}
       </div>
-      <p className="dialog-preview-note">
-        {agent.hosted
-          ? `Hosted by Handoff. ${agent.pricePi} Pi for 30 days of access.${hireFeedback ? ` ${hireFeedback}` : ''}`
-          : 'Sample listing and statistics. Agent launches and Pi checkout are not connected yet.'}
+      <p className="dialog-checkout-note">
+        {agent.price === '0'
+          ? `Hosted by ${agent.author}. No Pi charge is required for this bot.`
+          : `Hosted by ${agent.author}. ${agent.price} Pi for 30 days of access.`}
+        {hireFeedback ? ` ${hireFeedback}` : ''}
       </p>
       <div className="dialog-actions">
         <button
           type="button"
           className="go-button dialog-launch"
           aria-label={`Hire ${agent.title}`}
-          aria-describedby={`${countId}-hires`}
-          aria-busy={agent.hosted ? hiring : undefined}
-          disabled={agent.hosted ? hiring : undefined}
-          onClick={agent.hosted ? onHire : undefined}
+          aria-busy={hiring}
+          disabled={hiring}
+          onClick={onHire}
         >
           <Send size={15} fill="currentColor" />
           <span className="dialog-launch-label">
-            <span>Hire</span>
-            <DialogActionCount
-              id={`${countId}-hires`}
-              value={agent.stats.hires}
-              unit="hires"
-            />
+            <span>{hiring ? 'Hiring…' : 'Hire'}</span>
           </span>
-        </button>
-        <button
-          type="button"
-          className="save-button"
-          onClick={onLike}
-          aria-label="Like agent"
-          aria-pressed={liked}
-          aria-describedby={`${countId}-likes`}
-        >
-          <Heart
-            className="dialog-like-icon"
-            size={20}
-            fill={liked ? 'currentColor' : 'none'}
-          />
-          <DialogActionCount
-            id={`${countId}-likes`}
-            value={agent.stats.likes + (liked ? 1 : 0)}
-            unit="likes"
-          />
-        </button>
-        <button
-          type="button"
-          className="save-button"
-          onClick={onStar}
-          aria-label="Star agent"
-          aria-pressed={starred}
-          aria-describedby={`${countId}-stars`}
-        >
-          <Star
-            className="dialog-star-icon"
-            size={20}
-            fill={starred ? 'currentColor' : 'none'}
-          />
-          <DialogActionCount
-            id={`${countId}-stars`}
-            value={stars.toLocaleString('en-US')}
-            unit="stars"
-          />
         </button>
         <AgentBookmark
           title={agent.title}
           saved={saved}
           onSave={onSave}
-          bookmarkTotal={agent.stats.bookmarks}
         />
       </div>
     </dialog>
   )
 }
-
-const reviewCount = (value: string) =>
-  parseFloat(value) * (value.endsWith('K') ? 1000 : 1)
 
 function toggleValue(values: string[], value: string) {
   return values.includes(value)
@@ -570,12 +285,12 @@ function toggleValue(values: string[], value: string) {
 }
 
 export default function Marketplace() {
+  const hydrated = useHydrated()
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
-  const [sort, setSort] = useState<AgentSort>('Relevance')
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
+  const [selectedPrices, setSelectedPrices] = useState<string[]>([])
+  const [sort, setSort] = useState<AgentSort>('Name A–Z')
   const [saved, setSaved] = useState<string[]>([])
-  const [liked, setLiked] = useState<string[]>([])
-  const [starred, setStarred] = useState<string[]>([])
   const [desktopListView, setDesktopListView] = useState(false)
   const isMobile = useSyncExternalStore(
     subscribeToMobileViewport,
@@ -587,72 +302,79 @@ export default function Marketplace() {
   const viewTrack = useRef<HTMLDivElement>(null)
   const filters = usePopover({ dismissOnScroll: false })
   const [showSaved, setShowSaved] = useState(false)
-  const [openedAgent, setOpenedAgent] = useState<Agent | null>(null)
-  const [hostedAgents, setHostedAgents] = useState<Agent[]>([])
+  const [openedAgentId, setOpenedAgentId] = useState<string | null>(null)
+  const [catalogue, setCatalogue] = useState<CatalogueAgent[]>([])
+  const [catalogueLoading, setCatalogueLoading] = useState(true)
   const [hiring, setHiring] = useState(false)
   const [hireFeedback, setHireFeedback] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    void fetchCatalogue(controller.signal).then((items) =>
-      setHostedAgents(
-        items.map((item) => ({
-          title: item.title,
-          description: item.description,
-          rating: 'New',
-          reviews: '0',
-          stats: { hires: 0, likes: 0, bookmarks: 0 },
-          author: item.author,
-          authorId: 'handoff-host',
-          authorAvatarUrl: personAvatarUrl(item.author),
-          category: item.category,
-          pricing: 'Paid',
-          avatarUrl: agentAvatarUrl(item.title),
-          score: 100,
-          agentId: item.id,
-          pricePi: item.price,
-          hosted: true,
-        })),
-      ),
-    )
+    void fetchCatalogue(controller.signal).then((items) => {
+      if (controller.signal.aborted) return
+      setCatalogue(items)
+      setCatalogueLoading(false)
+    })
     return () => controller.abort()
   }, [])
 
-  useEffect(() => {
-    const title = new URLSearchParams(window.location.search).get('agent')
-    const requestedAgent = agents.find((agent) => agent.title === title)
-    if (requestedAgent) setOpenedAgent(requestedAgent)
-  }, [])
+  const agents = useMemo(() => catalogue.map(toAgent), [catalogue])
+  const openedAgent = openedAgentId
+    ? agents.find(agent => agent.id === openedAgentId) ?? null
+    : null
 
-  const toggle = (value: string) =>
-    setSelected((current) => toggleValue(current, value))
+  useEffect(() => {
+    if (!agents.length) return
+    const title = new URLSearchParams(window.location.search).get('agent')
+    if (!title) return
+    const requestedAgent = agents.find(agent => agent.id === title || agent.title === title)
+    if (requestedAgent) setOpenedAgentId(requestedAgent.id)
+  }, [agents])
+
+  const categories = useMemo<[string, string][]>(() => {
+    const counts = new Map<string, number>()
+    for (const agent of agents) counts.set(agent.category, (counts.get(agent.category) ?? 0) + 1)
+    return [...counts.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([category, count]) => [category, String(count)])
+  }, [agents])
+
+  const priceOptions = useMemo<[string, string][]>(() => {
+    const counts = new Map<string, number>()
+    for (const agent of agents) {
+      const label = `${agent.price} Pi`
+      counts.set(label, (counts.get(label) ?? 0) + 1)
+    }
+    return [...counts.entries()]
+      .sort(([left], [right]) => Number.parseFloat(left) - Number.parseFloat(right))
+      .map(([label, count]) => [label, String(count)])
+  }, [agents])
+
+  const toggleCategory = (value: string) =>
+    setSelectedCategories((current) => toggleValue(current, value))
+  const togglePrice = (value: string) =>
+    setSelectedPrices((current) => toggleValue(current, value))
   const visibleAgents = useMemo(() => {
     const term = query.trim().toLowerCase()
-    const filtered = [...hostedAgents, ...agents].filter((agent) => {
+    const filtered = agents.filter((agent) => {
       const matchesQuery =
         !term ||
         `${agent.title} ${agent.description} ${agent.category} ${agent.author}`
           .toLowerCase()
           .includes(term)
       const matchesCategory =
-        !selected.some((value) =>
-          categories.some(([category]) => category === value),
-        ) || selected.includes(agent.category)
-      const matchesPricing =
-        !selected.some((value) =>
-          ['Free', 'Paid', 'Premium'].includes(value),
-        ) || selected.includes(agent.pricing)
-      const savedFilter = !showSaved || saved.includes(agent.title)
-      return matchesQuery && matchesCategory && matchesPricing && savedFilter
+        !selectedCategories.length || selectedCategories.includes(agent.category)
+      const matchesPrice =
+        !selectedPrices.length || selectedPrices.includes(`${agent.price} Pi`)
+      const savedFilter = !showSaved || saved.includes(agent.id)
+      return matchesQuery && matchesCategory && matchesPrice && savedFilter
     })
-    if (sort === 'Top rated')
-      return filtered.sort((a, b) => Number(b.rating) - Number(a.rating))
-    if (sort === 'Most popular')
-      return filtered.sort(
-        (a, b) => reviewCount(b.reviews) - reviewCount(a.reviews),
-      )
-    return filtered
-  }, [query, selected, sort, showSaved, saved, hostedAgents])
+    if (sort === 'Price: low to high')
+      return filtered.sort((a, b) => a.priceValue - b.priceValue || a.title.localeCompare(b.title))
+    if (sort === 'Price: high to low')
+      return filtered.sort((a, b) => b.priceValue - a.priceValue || a.title.localeCompare(b.title))
+    return filtered.sort((a, b) => a.title.localeCompare(b.title))
+  }, [agents, query, selectedCategories, selectedPrices, sort, showSaved, saved])
 
   useLayoutEffect(() => {
     if (!viewSliding) return
@@ -683,20 +405,21 @@ export default function Marketplace() {
     setDesktopListView(nextListView)
   }
 
-  const toggleSave = (title: string) =>
-    setSaved((current) => toggleValue(current, title))
+  const toggleSave = (id: string) =>
+    setSaved((current) => toggleValue(current, id))
   const clearAll = () => {
     setQuery('')
-    setSelected([])
+    setSelectedCategories([])
+    setSelectedPrices([])
     setShowSaved(false)
-    setSort('Relevance')
+    setSort('Name A–Z')
   }
   async function hire(agent: Agent) {
-    if (!agent.agentId || hiring) return
+    if (!agent.id || hiring) return
     setHiring(true)
     setHireFeedback('Opening Pi checkout...')
     try {
-      await hireAgent(agent.agentId, setHireFeedback)
+      await hireAgent(agent.id, setHireFeedback)
       setHireFeedback('Access confirmed. Your hire is recorded.')
     } catch (error) {
       setHireFeedback(error instanceof Error ? error.message : 'The hire did not finish.')
@@ -708,14 +431,14 @@ export default function Marketplace() {
   const renderAgentCards = (inListView: boolean) =>
     visibleAgents.map((agent) => (
       <AgentCard
-        key={agent.title}
+        key={agent.id}
         agent={agent}
-        saved={saved.includes(agent.title)}
+        saved={saved.includes(agent.id)}
         listView={inListView}
-        onSave={() => toggleSave(agent.title)}
+        onSave={() => toggleSave(agent.id)}
         onOpen={() => {
           setHireFeedback('')
-          setOpenedAgent(agent)
+          setOpenedAgentId(agent.id)
         }}
       />
     ))
@@ -773,109 +496,23 @@ export default function Marketplace() {
                 filters.close()
               }}
             >
-              <Heart size={15} aria-hidden="true" /> Saved agents
-            </button>
-            <button
-              type="button"
-              aria-pressed={sort === 'Top rated'}
-              onClick={() => {
-                setSort('Top rated')
-                filters.close()
-              }}
-            >
-              <Star size={15} aria-hidden="true" /> Top rated
+              <Bookmark size={15} aria-hidden="true" /> Saved agents
             </button>
           </div>
           <CheckGroup
             title="Category"
             options={categories}
-            selected={selected}
-            onToggle={toggle}
+            selected={selectedCategories}
+            onToggle={toggleCategory}
             defaultOpen
           />
-          <div className="compact-filters">
-            {sections.slice(0, 3).map((section) => (
-              <CheckGroup
-                key={section}
-                title={section}
-                options={
-                  section === 'Agent Type'
-                    ? [
-                        ['Autonomous', '842'],
-                        ['Assistant', '786'],
-                        ['Workflow', '531'],
-                      ]
-                    : section === 'Integrations'
-                      ? [
-                          ['HubSpot', '124'],
-                          ['Slack', '98'],
-                          ['Notion', '76'],
-                        ]
-                      : [
-                          ['Individual', '1,094'],
-                          ['Team', '884'],
-                          ['Enterprise', '471'],
-                        ]
-                }
-                selected={selected}
-                onToggle={toggle}
-                disabled
-              />
-            ))}
-          </div>
           <CheckGroup
-            title="Pricing"
-            options={[
-              [
-                'Free',
-                String(
-                  agents.filter((agent) => agent.pricing === 'Free').length,
-                ),
-              ],
-              [
-                'Paid',
-                String(
-                  agents.filter((agent) => agent.pricing === 'Paid').length,
-                ),
-              ],
-              [
-                'Premium',
-                String(
-                  agents.filter((agent) => agent.pricing === 'Premium').length,
-                ),
-              ],
-            ]}
-            selected={selected}
-            onToggle={toggle}
+            title="Price"
+            options={priceOptions}
+            selected={selectedPrices}
+            onToggle={togglePrice}
             defaultOpen
           />
-          <div className="compact-filters">
-            {sections.slice(3).map((section) => (
-              <CheckGroup
-                key={section}
-                title={section}
-                options={
-                  section === 'Rating'
-                    ? [
-                        ['4+ stars', '1,028'],
-                        ['3+ stars', '1,604'],
-                      ]
-                    : section === 'Publish Date'
-                      ? [
-                          ['This week', '84'],
-                          ['This month', '305'],
-                        ]
-                      : [
-                          ['Featured authors', '226'],
-                          ['Verified builders', '814'],
-                        ]
-                }
-                selected={selected}
-                onToggle={toggle}
-                disabled
-              />
-            ))}
-          </div>
           <button className="clear-button" onClick={clearAll}>
             Clear All Filters
           </button>
@@ -885,7 +522,7 @@ export default function Marketplace() {
             <div className="results-toolbar">
               <div className="results-count">
                 <strong>{visibleAgents.length}</strong>
-                <span>Agents</span>
+                <span>Bots</span>
                 {showSaved && (
                   <button
                     className="clear-saved"
@@ -923,7 +560,19 @@ export default function Marketplace() {
                 </div>
               </div>
             </div>
-            {visibleAgents.length ? (
+            {!hydrated ? (
+              <div className="empty-state">
+                <Search size={28} />
+                <strong>Hosted bot catalogue</strong>
+                <span>Open this page in a JavaScript-enabled browser to load the current bots and Pi prices.</span>
+              </div>
+            ) : catalogueLoading ? (
+              <div className="empty-state" role="status" aria-live="polite">
+                <Search size={28} />
+                <strong>Loading hosted bots</strong>
+                <span>Fetching the live Handoff catalogue.</span>
+              </div>
+            ) : visibleAgents.length ? (
               <div
                 className="agent-view-viewport"
                 data-sliding={viewSliding || undefined}
@@ -952,6 +601,12 @@ export default function Marketplace() {
                   })}
                 </div>
               </div>
+            ) : agents.length === 0 ? (
+              <div className="empty-state">
+                <Search size={28} />
+                <strong>No hosted bots available</strong>
+                <span>The catalogue did not return any active hosted bots.</span>
+              </div>
             ) : (
               <div className="empty-state">
                 <Search size={28} />
@@ -966,17 +621,9 @@ export default function Marketplace() {
       {openedAgent && (
         <AgentDetails
           agent={openedAgent}
-          saved={saved.includes(openedAgent.title)}
-          liked={liked.includes(openedAgent.title)}
-          starred={starred.includes(openedAgent.title)}
-          onSave={() => toggleSave(openedAgent.title)}
-          onLike={() =>
-            setLiked((current) => toggleValue(current, openedAgent.title))
-          }
-          onStar={() =>
-            setStarred((current) => toggleValue(current, openedAgent.title))
-          }
-          onClose={() => setOpenedAgent(null)}
+          saved={saved.includes(openedAgent.id)}
+          onSave={() => toggleSave(openedAgent.id)}
+          onClose={() => setOpenedAgentId(null)}
           hiring={hiring}
           hireFeedback={hireFeedback}
           onHire={() => void hire(openedAgent)}

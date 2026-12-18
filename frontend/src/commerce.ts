@@ -2,6 +2,7 @@ import {
   fetchCommerceConfig,
   initializePi,
   readCsrfToken,
+  readSessionToken,
   signInWithPi,
 } from './pi-auth.ts'
 
@@ -14,7 +15,52 @@ export type CatalogueAgent = {
   price: string
 }
 
+export type Entitlement = {
+  id: string
+  agent: string
+  network: string
+  starts_at: number
+  expires_at: number
+  amount_stroops?: string
+  memo?: string
+  txid?: string | null
+  completed_at?: number | null
+}
+
+export type PendingIntent = {
+  id: string
+  payment_id: string | null
+  state: string
+  agent: string
+  network?: string
+  amount_stroops: string
+  memo?: string
+  created_at: number
+  expires_at?: number
+}
+
+export type Purchases = {
+  entitlements: Entitlement[]
+  pending: PendingIntent[]
+}
+
+export type Device = {
+  id: string
+  name: string
+  agent?: string
+  created_at: number
+  last_seen_at: number
+  revoked_at: number | null
+}
+
 export type HireResult = { entitlement: { id: string; agent: string } }
+
+export const PURCHASES_EVENT = 'handoff:purchases'
+
+/** Tells account views to reload purchases after a confirmed change. */
+export function refreshPurchases() {
+  globalThis.dispatchEvent?.(new Event(PURCHASES_EVENT))
+}
 
 const text = (value: unknown): value is string =>
   typeof value === 'string' && value !== ''
@@ -27,7 +73,6 @@ const isCatalogueAgent = (value: unknown): value is CatalogueAgent => {
   ).every(key => text(agent[key]))
 }
 
-// The public marketplace still renders its samples when the account service is absent.
 export async function fetchCatalogue(signal?: AbortSignal): Promise<CatalogueAgent[]> {
   try {
     const response = await fetch('/api/commerce/agents', {
@@ -43,16 +88,28 @@ export async function fetchCatalogue(signal?: AbortSignal): Promise<CatalogueAge
   }
 }
 
+function commerceError(message: string, code?: string, status?: number) {
+  return Object.assign(new Error(message), { code, status })
+}
+
 async function commerceRequest(
   path: string,
-  { method = 'GET', body, csrf }: { method?: string; body?: unknown; csrf?: string } = {},
+  { method = 'GET', body, csrf, signal }: {
+    method?: string
+    body?: unknown
+    csrf?: string
+    signal?: AbortSignal
+  } = {},
 ) {
+  const token = readSessionToken()
   const response = await fetch(`/api/commerce${path}`, {
     method,
+    signal,
     credentials: 'same-origin',
     cache: 'no-store',
     headers: {
       Accept: 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(csrf ? { 'X-Handoff-CSRF': csrf } : {}),
     },
@@ -60,16 +117,110 @@ async function commerceRequest(
   })
   const payload = await response.json().catch(() => null)
   if (!response.ok) {
-    throw Object.assign(
-      new Error(
-        typeof payload?.error === 'string'
-          ? payload.error
-          : 'Handoff could not complete this request.',
-      ),
-      { code: typeof payload?.code === 'string' ? payload.code : undefined },
+    throw commerceError(
+      typeof payload?.error === 'string'
+        ? payload.error
+        : 'Handoff could not complete this request.',
+      typeof payload?.code === 'string' ? payload.code : undefined,
+      response.status,
     )
   }
   return payload
+}
+
+const numberValue = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+
+function readEntitlement(value: unknown): Entitlement | null {
+  if (!value || typeof value !== 'object') return null
+  const item = value as Record<string, unknown>
+  if (!text(item.id) || !text(item.agent) || !text(item.network)) return null
+  if (!numberValue(item.starts_at) || !numberValue(item.expires_at)) return null
+  const readOptionalNumber = (input: unknown) =>
+    numberValue(input) ? input : input === null || input === undefined ? null : undefined
+  const completedAt = readOptionalNumber(item.completed_at)
+  if (completedAt === undefined) return null
+  return {
+    id: item.id,
+    agent: item.agent,
+    network: item.network,
+    starts_at: item.starts_at,
+    expires_at: item.expires_at,
+    ...(text(item.amount_stroops) ? { amount_stroops: item.amount_stroops } : {}),
+    ...(text(item.memo) ? { memo: item.memo } : {}),
+    ...(text(item.txid) ? { txid: item.txid } : { txid: null }),
+    completed_at: completedAt,
+  }
+}
+
+function readPendingIntent(value: unknown): PendingIntent | null {
+  if (!value || typeof value !== 'object') return null
+  const item = value as Record<string, unknown>
+  if (!text(item.id) || !text(item.state) || !text(item.agent)) return null
+  if (!text(item.amount_stroops) || !numberValue(item.created_at)) return null
+  if (item.payment_id !== null && !text(item.payment_id)) return null
+  return {
+    id: item.id,
+    payment_id: item.payment_id,
+    state: item.state,
+    agent: item.agent,
+    ...(text(item.network) ? { network: item.network } : {}),
+    amount_stroops: item.amount_stroops,
+    ...(text(item.memo) ? { memo: item.memo } : {}),
+    created_at: item.created_at,
+    ...(numberValue(item.expires_at) ? { expires_at: item.expires_at } : {}),
+  }
+}
+
+/** Returns null when the visitor has no hosted account session. */
+export async function fetchPurchases(signal?: AbortSignal): Promise<Purchases | null> {
+  try {
+    const body = await commerceRequest('/purchases', { signal })
+    const entitlements = Array.isArray(body?.entitlements)
+      ? body.entitlements
+        .map((item: unknown) => readEntitlement(item))
+        .filter((item: Entitlement | null): item is Entitlement => item !== null)
+      : []
+    const pending = Array.isArray(body?.pending)
+      ? body.pending
+        .map((item: unknown) => readPendingIntent(item))
+        .filter((item: PendingIntent | null): item is PendingIntent => item !== null)
+      : []
+    return { entitlements, pending }
+  } catch (error) {
+    const failure = error as { status?: number; code?: string }
+    if (failure.status === 401 || failure.status === 404 || failure.code === 'SESSION_REQUIRED') {
+      return null
+    }
+    throw error
+  }
+}
+
+export async function fetchDevices(signal?: AbortSignal): Promise<Device[] | null> {
+  try {
+    const body = await commerceRequest('/devices', { signal })
+    if (!Array.isArray(body?.devices)) return []
+    return body.devices.flatMap((value: unknown) => {
+      if (!value || typeof value !== 'object') return []
+      const item = value as Record<string, unknown>
+      if (!text(item.id) || !text(item.name)) return []
+      if (!numberValue(item.created_at) || !numberValue(item.last_seen_at)) return []
+      return [{
+        id: item.id,
+        name: item.name,
+        ...(text(item.agent) ? { agent: item.agent } : {}),
+        created_at: item.created_at,
+        last_seen_at: item.last_seen_at,
+        revoked_at: numberValue(item.revoked_at) ? item.revoked_at : null,
+      }]
+    })
+  } catch (error) {
+    const failure = error as { status?: number; code?: string }
+    if (failure.status === 401 || failure.status === 404 || failure.code === 'SESSION_REQUIRED') {
+      return null
+    }
+    throw error
+  }
 }
 
 export async function hireAgent(
@@ -102,6 +253,7 @@ export async function hireAgent(
     const finish = (value: HireResult) => {
       if (settled) return
       settled = true
+      refreshPurchases()
       resolve(value)
     }
     try {

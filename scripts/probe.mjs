@@ -56,7 +56,7 @@ async function checkLanding(url, label) {
     await page.setViewport({width:390,height:844});
     await page.setJavaScriptEnabled(false);
     await page.goto(url,{waitUntil:'networkidle0'});
-    verify(await page.title() === 'Handoff — AI Agents Marketplace' &&
+    verify(await page.title() === 'Handoff - AI Agents Marketplace' &&
       await page.$eval('.landing-hero h1', node => node.innerText.replace(/\s+/g, ' ').trim() === 'Hand off busywork to the right AI agent') &&
       (await page.$$('.agent-card')).length === 0,
     `${label}: the root URL renders the landing page without JavaScript`);
@@ -69,6 +69,11 @@ async function checkLanding(url, label) {
         document.getElementById('how-it-works') !== null &&
         otherLinks.every(link => link.getAttribute('href') === '#')),
     `${label}: the landing page links to How it works, the agent catalogue and sign-in`);
+    verify(await page.$eval('.landing', node =>
+      !/\bsample\b|\bpreview-only\b/i.test(node.textContent) &&
+      node.textContent.includes('hosted bots') &&
+      node.textContent.includes('Live hire and payment records')),
+    `${label}: the landing copy describes the live hosted bot catalogue and hire records`);
     await page.$eval('.landing-video-frame', frame => frame.scrollIntoView());
     verify(await page.waitForFrame(frame => frame.url() === videoUrl),
       `${label}: the How Handoff Works video loads in its frame with the frontend security policy`);
@@ -76,8 +81,10 @@ async function checkLanding(url, label) {
       page.waitForNavigation({waitUntil:'networkidle0'}),
       page.click('.landing-hero .landing-cta'),
     ]);
-    verify(new URL(page.url()).pathname === '/agents/' && (await page.$$('.agent-card')).length === 12,
-      `${label}: Browse agents opens the marketplace at /agents/`);
+    verify(new URL(page.url()).pathname === '/agents/' &&
+      (await page.$$('.agent-card')).length === 0 &&
+      await page.$eval('.empty-state strong', node => node.textContent === 'Hosted bot catalogue'),
+    `${label}: Browse agents opens the hosted catalogue shell without hardcoded listings`);
 
     await page.setJavaScriptEnabled(true);
     await page.click('.topbar a[aria-label="Handoff home"]');
@@ -100,17 +107,35 @@ async function checkMarketplace(base, label) {
   try {
     await page.setViewport({width:1280,height:1000});
     await page.goto(url,{waitUntil:'networkidle0'});
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
     verify(await page.$eval('.brand-wordmark', node => node.textContent === 'Handoff'), `${label}: the header shows the Handoff text wordmark`);
     verify(await page.$eval('link[rel~="icon"]', link => new URL(link.href).pathname === '/favicon.jpg'),
       `${label}: the page uses the shared Handoff favicon`);
-    verify((await page.$$('.agent-card')).length === 12, `${label}: sample marketplace renders`);
-    verify(await page.$eval('.results-count strong', node => node.textContent === '12'), `${label}: count reflects the displayed listings`);
+    verify(requests.some(value => new URL(value).pathname === '/api/commerce/agents'),
+      `${label}: the marketplace loads the hosted bot catalogue from the commerce API`);
+    assert.deepEqual(
+      await page.$$eval('.agent-card h2', nodes => nodes.map(node => node.textContent)),
+      ['Follow-up Desk', 'Prospect Brief Desk', 'Recap Desk', 'Support Reply Desk'],
+    );
+    verify((await page.$$('.agent-card')).length === 4 && await page.$eval('.results-count strong', node => node.textContent === '4'),
+      `${label}: the live catalogue renders four hosted bots and its real count`);
+    assert.deepEqual(
+      await page.$$eval('.pricing-badge', nodes => nodes.map(node => node.textContent)),
+      ['1.25 Pi', '1.5 Pi', '0.75 Pi', '1 Pi'],
+    );
+    assert.deepEqual(
+      await page.$$eval('.agent-card .agent-category', nodes => nodes.map(node => node.textContent)),
+      ['Productivity', 'Sales', 'Writing & Content', 'Customer Service'],
+    );
     verify(await page.$('.profile') === null &&
       await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
       `${label}: guests see the header sign-in control instead of a profile menu`);
     const authorAvatars = await page.$$eval('.agent-card .author img', images => images.map(image => image.currentSrc));
-    verify(authorAvatars.length === 12 && authorAvatars.every(src => src.startsWith('data:image/svg+xml')) &&
-      new Set(authorAvatars).size === authorAvatars.length, `${label}: sample authors have distinct locally generated avatars`);
+    verify(authorAvatars.length === 4 && authorAvatars.every(src => src.startsWith('data:image/svg+xml')),
+      `${label}: hosted bot authors use the locally generated Handoff avatar`);
+    const emblems = await page.$$eval('.agent-emblem', images => images.map(image => image.currentSrc));
+    verify(emblems.length === 4 && emblems.every(src => src.startsWith('data:image/svg+xml')) && new Set(emblems).size === 4,
+      `${label}: each hosted bot has a distinct locally generated avatar`);
 
     const searchInput = 'input[aria-label="Search agents"]';
     verify(await page.$eval(searchInput, node => node.closest('.search-box').nextElementSibling.matches('.filter-toggle')), `${label}: search and Filters sit together above the results`);
@@ -119,30 +144,49 @@ async function checkMarketplace(base, label) {
     await page.keyboard.up('Control');
     await page.waitForSelector(`${searchInput}[aria-expanded="true"]`);
     verify(await page.$eval(searchInput, node => node === document.activeElement), `${label}: the keyboard shortcut opens and focuses search`);
-    await page.type(searchInput, 'Domain');
+    await page.type(searchInput, 'Recap');
     await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 1);
-    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Domain Idea Generator'), `${label}: the search field updates the agent grid as you type`);
-    verify(await page.$eval('.search-suggestion-list [role="option"] strong', node => node.textContent === 'Domain Idea Generator'), `${label}: live agent suggestions appear below the search field`);
+    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Recap Desk'), `${label}: the search field updates the agent grid as you type`);
+    verify(await page.$eval('.search-suggestion-list [role="option"] strong', node => node.textContent === 'Recap Desk'), `${label}: live agent suggestions appear below the search field`);
     await page.type(searchInput, ' no-such-agent');
     await page.waitForSelector('.empty-state');
     verify(await page.$eval('.empty-state', node => node.textContent.includes('No agents found')), `${label}: empty search results are handled`);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.search-suggestions', {hidden:true});
     await page.click('.empty-state button');
-    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 12);
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
 
     await page.click('[aria-label="Show filters"]');
     await page.waitForSelector('.filters-popover:not([hidden])', {visible:true});
-    await page.click('.filter-option input[aria-label="Marketing"]');
+    assert.deepEqual(
+      await page.$$eval('.filter-section', sections => sections.map(section => ({
+        title: section.querySelector('.filter-heading')?.textContent.trim(),
+        options: [...section.querySelectorAll('.filter-option')].map(label => [
+          label.querySelector('input')?.getAttribute('aria-label'),
+          label.querySelector('.filter-count')?.textContent,
+        ]),
+      }))),
+      [
+        { title: 'Category', options: [['Customer Service', '1'], ['Productivity', '1'], ['Sales', '1'], ['Writing & Content', '1']] },
+        { title: 'Price', options: [['0.75 Pi', '1'], ['1 Pi', '1'], ['1.25 Pi', '1'], ['1.5 Pi', '1']] },
+      ],
+    );
+    verify(true, `${label}: filters list the live categories and Pi prices with counts`);
+    await page.click('.filter-option input[aria-label="Sales"]');
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 1);
+    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Prospect Brief Desk'), `${label}: category filters update the grid`);
+    await page.click('.filter-option input[aria-label="Sales"]');
     await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
-    await page.click('.filter-option input[aria-label="Premium"]');
-    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 2);
-    verify(await page.$$eval('.pricing-badge', nodes => nodes.every(node => node.textContent === 'Premium')), `${label}: category and pricing filters combine`);
+    await page.click('.filter-option input[aria-label="1.25 Pi"]');
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 1);
+    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Follow-up Desk'), `${label}: price filters update the grid`);
+    await page.click('.filter-option input[aria-label="1.25 Pi"]');
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
     await page.click('.clear-button');
-    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 12);
-    await page.click('.filter-actions button:nth-child(2)');
+    await page.waitForFunction(() => document.querySelectorAll('.filter-option input:checked').length === 0);
+    await page.click('[aria-label="Close filters"]');
     await page.waitForSelector('.filters-popover', {hidden:true});
-    verify(await page.$eval('.sort-value span', node => node.textContent === 'Top rated'), `${label}: Filters offers the Top rated shortcut`);
+    verify(await page.$eval('.filters-popover', node => node.hidden), `${label}: filters clear and close`);
 
     async function selectSort(value) {
       await page.click('.sort-value');
@@ -150,47 +194,55 @@ async function checkMarketplace(base, label) {
       await option.click();
       await page.waitForSelector('.sort-menu', {hidden:true});
     }
-    for (const sort of ['Top rated', 'Most popular']) {
+    for (const [sort, first] of [
+      ['Price: low to high', 'Recap Desk'],
+      ['Price: high to low', 'Prospect Brief Desk'],
+      ['Name A–Z', 'Follow-up Desk'],
+    ]) {
       await selectSort(sort);
-      await page.waitForFunction(() => document.querySelector('.agent-card h2').textContent === 'Domain Idea Generator');
-      verify(await page.$eval('.agent-card h2', node => node.textContent === 'Domain Idea Generator'), `${label}: ${sort} sorting works`);
+      await page.waitForFunction(title => document.querySelector('.agent-card h2')?.textContent === title, {}, first);
+      verify(await page.$eval('.agent-card h2', (node, expected) => node.textContent === expected, first), `${label}: ${sort} sorting works`);
     }
-    await selectSort('Relevance');
-    await page.waitForFunction(() => document.querySelector('.agent-card h2').textContent === 'Buyer Persona Builder');
-    await page.click('.save-button');
-    await page.waitForSelector('.save-button[aria-pressed="true"]');
+
+    await page.click('.agent-card .save-button');
+    await page.waitForSelector('.agent-card .save-button[aria-pressed="true"]');
     await page.click('[aria-label="Show filters"]');
     await page.waitForSelector('.filters-popover:not([hidden])', {visible:true});
     await page.click('.filter-actions button');
     await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 1);
-    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Buyer Persona Builder'), `${label}: saved view shows only saved agents`);
-    await page.click('.save-button');
+    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Follow-up Desk'), `${label}: saved view shows only saved agents`);
+    await page.click('.agent-card .save-button');
     await page.waitForSelector('.empty-state');
+    verify(await page.$eval('.fill-state, .empty-state', node => node.textContent.includes('No agents found')), `${label}: removing the last saved agent shows the saved-view empty state`);
     await page.click('.clear-saved');
-    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 12);
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
 
     await page.click('[aria-label="List view"]');
     await page.waitForSelector('.agent-view-viewport:not([data-sliding]) .agent-grid.list-view');
     verify(await page.$eval('[aria-label="List view"]', node => node.getAttribute('aria-pressed') === 'true'), `${label}: list view is interactive`);
     verify(await page.$$eval('.agent-card .author img', (images, avatars) =>
-      images.length === avatars.length && images.every((image, index) => image.src === avatars[index]), authorAvatars), `${label}: authors keep their avatars across Grid and List`);
+      images.length === avatars.length && images.every((image, index) => image.currentSrc === avatars[index]), authorAvatars),
+    `${label}: authors keep their avatars across Grid and List`);
     await page.click('[aria-label="Grid view"]');
     await page.waitForSelector('.agent-view-viewport:not([data-sliding]) .agent-grid:not(.list-view)');
 
     await page.click('.agent-card .go-button');
     await page.waitForSelector('.agent-dialog[open]');
-    for (const action of ['Like agent', 'Star agent']) {
-      const button = `.dialog-actions button[aria-label="${action}"]`;
-      const readCount = () => page.$eval(`${button} .dialog-action-count`, node =>
-        Number(node.firstChild.textContent.replaceAll(',', '')));
-      const initialCount = await readCount();
-      await page.click(button);
-      await page.waitForSelector(`${button}[aria-pressed="true"]`);
-      verify(await readCount() === initialCount + 1, `${label}: ${action} increases its count`);
-      await page.click(button);
-      await page.waitForSelector(`${button}[aria-pressed="false"]`);
-      verify(await readCount() === initialCount, `${label}: toggling ${action} off restores its count`);
-    }
+    verify(await page.$eval('#dialog-title', node => node.textContent === 'Follow-up Desk') &&
+      await page.$eval('.dialog-meta', node => node.textContent.includes('Handoff') && node.textContent.includes('Productivity')) &&
+      await page.$eval('.dialog-checkout-note', node => node.textContent.includes('Hosted by Handoff. 1.25 Pi for 30 days of access.')) &&
+      (await page.$$('.rating, .dialog-actions [aria-label="Like agent"], .dialog-actions [aria-label="Star agent"]')).length === 0,
+    `${label}: the details dialog shows the real hosted bot, author, category and Pi price`);
+    verify(await page.$eval('.dialog-launch', node => !node.disabled &&
+      node.getAttribute('aria-label') === 'Hire Follow-up Desk' && node.textContent.includes('Hire')),
+    `${label}: the details dialog offers the server-priced Hire action`);
+    const dialogSave = '.dialog-actions .save-button';
+    verify(await page.$eval(dialogSave, node => node.getAttribute('aria-pressed') === 'false'), `${label}: the dialog bookmark starts unsaved`);
+    await page.click(dialogSave);
+    await page.waitForSelector(`${dialogSave}[aria-pressed="true"]`);
+    await page.click(dialogSave);
+    await page.waitForSelector(`${dialogSave}[aria-pressed="false"]`);
+    verify(true, `${label}: the dialog bookmark toggles saved state`);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.agent-dialog', {hidden:true});
 
@@ -206,15 +258,16 @@ async function checkMarketplace(base, label) {
       await page.click('.agent-card .go-button');
       await page.waitForSelector('.agent-dialog[open]');
       verify(await page.$eval('.agent-dialog', node => node.scrollWidth <= node.clientWidth), `${label}: details fit at ${width}px`);
-      verify(await page.$eval('.dialog-launch', node => !node.disabled), `${label}: launch placeholder is clickable`);
-      await page.click('.dialog-launch');
-      verify(await page.$('.agent-dialog[open]') !== null, `${label}: clicking the launch placeholder keeps the preview open`);
+      verify(await page.$eval('.dialog-launch', node => !node.disabled &&
+        node.getAttribute('aria-label') === 'Hire Follow-up Desk'),
+      `${label}: the real Hire action is available at ${width}px`);
       await page.keyboard.press('Escape');
       await page.waitForSelector('.agent-dialog', {hidden:true});
     }
 
     await page.setViewport({width:390,height:844});
     await page.goto(url, {waitUntil:'networkidle0'});
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
     verify(await page.$eval('.main-nav', node => {
       const style = getComputedStyle(node);
       const bounds = node.getBoundingClientRect();
@@ -241,8 +294,9 @@ async function checkMarketplace(base, label) {
 
     await page.click('[aria-label="Show filters"]');
     await page.waitForSelector('.filters-popover:not([hidden])', {visible:true});
-    await page.click('.filter-option input[aria-label="Marketing"]');
-    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 4);
+    await page.click('.filter-option input[aria-label="Sales"]');
+    await page.waitForFunction(() => document.querySelectorAll('.agent-card').length === 1);
+    verify(await page.$eval('.agent-card h2', node => node.textContent === 'Prospect Brief Desk'), `${label}: mobile filters update the live grid`);
     await page.click('[aria-label="Close filters"]');
     verify(await page.$eval('.filters-popover', node => node.hidden), `${label}: mobile filters open and close`);
 
@@ -252,14 +306,20 @@ async function checkMarketplace(base, label) {
     const guestAvatar = await page.$eval('.guest-profile img', image => image.currentSrc);
     verify(guestAvatar.startsWith('data:image/svg+xml'), `${label}: the profile page shows a locally generated guest avatar`);
     await page.goto(profileUrl, {waitUntil:'networkidle0'});
-    verify(await page.$eval('.guest-profile img', (image, avatar) => image.src === avatar, guestAvatar), `${label}: the guest avatar persists across page loads`);
+    verify(await page.$eval('.guest-profile img', (image, avatar) => image.currentSrc === avatar, guestAvatar), `${label}: the guest avatar persists across page loads`);
 
     await page.goto(new URL('/privacy/#contact', base).href, {waitUntil:'networkidle0'});
     await page.waitForSelector('.privacy-page');
-    verify(await page.$eval('main', node => node.textContent.includes('not encrypted')), `${label}: Help & Support opens the privacy page`);
+    verify(await page.$eval('main', node => node.textContent.includes('not encrypted') &&
+      node.textContent.includes('hosted bots') &&
+      !/\bsample\b|\bpreview-only\b|\bpreview\b/i.test(node.textContent)),
+    `${label}: Help & Support opens the updated privacy page`);
     const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);
-    verify(!requests.some(value => new URL(value).pathname.startsWith('/api/') && !optionalApis.includes(value)),
-      `${label}: the optional account lookups are the only preview API requests`);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: the optional account lookups are the only API requests`);
     // Embedded data: SVGs are assets, not third-party network requests.
     const externalRequests = requests.filter(value => {
       const request = new URL(value);
@@ -273,38 +333,52 @@ async function checkHires(base, label) {
   const context = await browser.createBrowserContext();
   try {
     const page = await context.newPage();
-    const url = new URL('/agents/', base).href;
-    trackErrors(page, url);
+    const hiresUrl = new URL('/hires/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, hiresUrl);
     await page.setViewport({width:1280,height:950});
-    await page.goto(url, {waitUntil:'networkidle0'});
-    await page.click('.main-nav a[aria-label="My Hires"]');
-    await page.waitForSelector('.hire-live-card');
+    await page.goto(hiresUrl, {waitUntil:'networkidle0'});
     verify(new URL(page.url()).pathname === '/hires/' &&
-      await page.title() === 'My Hires — Handoff' &&
-      (await page.$$('.hires-panel h1, .hires-panel header')).length === 0 &&
-      (await page.$$('.hire-live-card')).length === 5,
-    `${label}: My Hires opens with active sample jobs`);
-    await page.$$eval('.hire-filters button', buttons => buttons.find(button => button.textContent === 'Active').click());
-    await page.waitForFunction(() => document.querySelectorAll('.hire-table tbody tr').length === 1);
-    verify(await page.$('.hire-table [data-status="running"]') &&
-      await page.$eval('.hire-summary-card > strong', node => node.textContent === '10'),
-    `${label}: Active filters to Running without changing totals`);
-    await page.type('[aria-label="Search hires"]', 'no matching hire');
-    await page.waitForSelector('.hire-empty');
-    await page.$$eval('.hire-ask > .hire-prompts button', buttons =>
-      buttons.find(button => button.textContent === 'Show failed hires').click());
-    await page.waitForSelector('.hire-table [data-status="failed"]');
-    verify(await page.$eval('[aria-label="Search hires"]', input => input.value === ''),
-      `${label}: Ask Handoff status shortcuts clear the search`);
-    await page.setViewport({width:390,height:844});
-    await page.waitForSelector('.hire-mobile-card', {visible:true});
-    await Promise.all([
-      page.waitForNavigation({waitUntil:'networkidle0'}),
-      page.click('.hire-mobile-card'),
-    ]);
-    verify(new URL(page.url()).pathname === '/hires/outreach-review/' &&
-      await page.$eval('.hire-detail-heading h1', node => node.textContent === 'Review the outbound email sequence'),
-    `${label}: the mobile hire card opens its pre-rendered detail page`);
+      await page.title() === 'My Hires - Handoff' &&
+      (await page.$$('.hire-live-card')).length === 0 &&
+      (await page.$$('.hire-table, .hire-summary-card')).length === 0,
+    `${label}: My Hires opens without sample jobs or hardcoded totals`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to view your hires')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
+      await page.$eval('.main-nav a[aria-label="My Hires"]', link => link.getAttribute('aria-current') === 'page'),
+    `${label}: signed-out My Hires asks the visitor to sign in with Pi`);
+    verify(await page.$('.notification-badge') === null, `${label}: signed-out visitors have no fake unread notification badge`);
+    await page.click('.notification');
+    await page.waitForSelector('.notification-panel');
+    verify((await page.$$('.notification-item')).length === 0 &&
+      await page.$eval('.notification-empty', node => node.textContent.includes('Sign in with Pi to see your bot access')),
+    `${label}: the notifications panel has an honest signed-out state`);
+    await page.click('.notification-panel .popover-close');
+
+    const detailId = '6b0e83c5-6607-4f53-9a12-2d9c0d1e0001';
+    await page.goto(new URL(`/hires/${detailId}/`, base).href, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === `/hires/${detailId}/` &&
+      await page.title() === 'Hire Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this hire') &&
+      await page.$eval('.hire-back', link => link.getAttribute('href') === '/hires/') &&
+      await page.$('.hire-detail-heading') === null,
+    `${label}: a dynamic hire detail URL is served by the account shell with an honest signed-out state`);
+    await page.goto(new URL('/hires/detail/', base).href, {waitUntil:'networkidle0'});
+    verify(await page.title() === 'Hire Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this hire'),
+    `${label}: the pre-rendered hire detail shell is also available directly`);
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, hiresUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: signing out only triggers the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(hiresUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: hire pages make no third-party requests`);
   } finally { await context.close(); }
 }
 
@@ -318,7 +392,7 @@ async function checkAuth(url, label) {
     page.on('request', request => requests.push(request.url()));
     await page.setViewport({width:1280,height:950});
     await page.goto(authUrl.href,{waitUntil:'networkidle0'});
-    verify(await page.title() === 'Sign In — Handoff' &&
+    verify(await page.title() === 'Sign In - Handoff' &&
       await page.$$eval('#auth-title', nodes => nodes.length === 1 &&
         nodes[0].textContent === 'Sign In to Continue') &&
       await page.$$eval('.auth-access-panel h2', nodes => nodes.length === 0),
@@ -338,11 +412,13 @@ async function checkAuth(url, label) {
       return style.borderRadius === '50%' && style.overflow === 'hidden';
     }) && await page.$eval('.auth-button-icon img', image => new URL(image.src).pathname === '/auth/pi.png'),
     `${label}: the Pi logo sits in a circular container`);
-    verify(await page.$$eval('.auth-avatar-marquee .auth-avatar-track', tracks =>
-      tracks.length === 2 &&
-      getComputedStyle(tracks[0]).animationDirection === 'reverse' &&
-      getComputedStyle(tracks[1]).animationDirection === 'normal'),
-    `${label}: the avatar strips scroll in opposite directions`);
+    verify(await page.$$eval('.auth-avatar-marquee', strips => strips.length === 2 &&
+      strips.every(strip => strip.getAttribute('aria-label') === 'Hosted bot avatars')) &&
+      await page.$$eval('.auth-avatar-marquee .auth-avatar-track', tracks =>
+        tracks.length === 2 &&
+        getComputedStyle(tracks[0]).animationDirection === 'reverse' &&
+        getComputedStyle(tracks[1]).animationDirection === 'normal'),
+    `${label}: the hosted bot avatar strips scroll in opposite directions`);
     verify(await page.$$eval('.auth-avatar-marquee img', avatars =>
       avatars.length >= 24 && avatars.every(image => image.complete && image.naturalWidth > 0 &&
         image.src.startsWith('data:image/'))) &&
@@ -351,7 +427,7 @@ async function checkAuth(url, label) {
         return style.animationName === 'auth-avatar-scroll' &&
           style.animationIterationCount === 'infinite';
       }),
-    `${label}: the avatar strips show self-scrolling agent avatars`);
+    `${label}: the avatar strips show self-scrolling hosted bot avatars`);
     verify(await page.$eval('.auth-button', button => !button.disabled) &&
       (await page.$$('.auth-soon')).length === 0,
     `${label}: only the Pi sign-in option is offered and it can be chosen`);
@@ -381,6 +457,7 @@ async function checkAuth(url, label) {
       return Math.abs(panel.top + panel.height / 2 - innerHeight / 2) <= 1;
     }), `${label}: the sign-in content is centred on the page vertically`);
     verify(await page.$eval('.auth-agreement', node => node.textContent.startsWith('By connecting your Pi profile, you agree to our')) &&
+      await page.$eval('.auth-agreement a[href="/privacy/#hosted-bots"]', link => link.textContent === 'Terms of Service') &&
       await page.$eval('.auth-agreement a[href="/privacy/"]', link => link.textContent === 'Privacy Policy') &&
       (await page.$$('.auth-exit')).length === 0,
     `${label}: the agreement names the Pi profile and the Exit control is gone`);
@@ -431,7 +508,29 @@ try {
 
   const staticApp = express();
   const staticRoot = resolve('.vercel/output/static');
+  const filesystemRoute = deployment.routes.findIndex(route => route.handle === 'filesystem');
+  const rewriteRoutes = deployment.routes
+    .slice(1, filesystemRoute === -1 ? undefined : filesystemRoute)
+    .filter(route => typeof route.dest === 'string' && route.src?.startsWith('^') && !route.dest.startsWith('/api/'));
+  verify(deployment.routes.some(route =>
+    route.src === '^/hires/[A-Za-z0-9_-]+/?$' && route.dest === '/hires/detail/index.html'),
+  'the deployment config rewrites dynamic hire detail URLs to the account shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
+  // The standalone static probe host mounts the same read-only catalogue the local backend serves.
+  staticApp.get('/api/commerce/agents', async (_req, res, next) => {
+    try {
+      const response = await fetch(new URL('/api/commerce/agents', base));
+      res.status(response.status).type('application/json').send(await response.text());
+    } catch (error) { next(error); }
+  });
+  staticApp.use((req, res, next) => {
+    if (!['GET', 'HEAD'].includes(req.method)) return next();
+    const route = rewriteRoutes.find(candidate => new RegExp(candidate.src).test(req.path));
+    if (!route) return next();
+    res.sendFile(route.dest.slice(1), { root: staticRoot }, error => {
+      if (error && !res.headersSent) next(error.code === 'ENOENT' ? undefined : error);
+    });
+  });
   staticApp.use(express.static(staticRoot));
   staticApp.use((_req, res) => res.status(404).sendFile('404.html', { root: staticRoot }));
   const staticServer = await new Promise(resolve => { const server = staticApp.listen(0,'127.0.0.1',() => resolve(server)); });

@@ -4,21 +4,21 @@ export default function PrivacyPage() {
       <a className="privacy-back" href="/agents/">
         ← Back to the marketplace
       </a>
-      <p className="privacy-kicker">Development build</p>
+      <p className="privacy-kicker">Privacy &amp; data</p>
       <h1>Privacy &amp; limits</h1>
 
-      <section id="marketplace-preview">
-        <h2>Marketplace preview</h2>
+      <section id="hosted-bots">
+        <h2>Marketplace and hosted bots</h2>
         <p>
-          The marketplace displays sample agent listings in your browser. It
-          does not include analytics or document uploads. Likes, stars, saved
-          agents, and filters are kept in memory for this visit only. When you
-          connect a wallet at <code>/auth</code>, your wallet shares your selected
-          account address with the browser. The preview does not store the
-          address or send it to Handoff&apos;s server. Pi payments and the hosted account
-          service stay disabled until explicitly configured. Your hosting
-          provider may retain ordinary access logs such as IP addresses and
-          request times.
+          The marketplace lists the hosted bots Handoff operates and loads their
+          current Pi prices from Handoff&apos;s server. Search, filters, and saved
+          agents stay in memory for this visit only. Accounts are optional: you
+          can browse without signing in. When you connect a Pi account, Pi shares
+          your Pi profile with Handoff, and Handoff stores your account session,
+          hire records, and paired devices in its commerce database. Payments
+          are processed on Pi Network. Handoff does not store your Pi wallet
+          passphrase. Your hosting provider may retain ordinary access logs such
+          as IP addresses and request times.
         </p>
       </section>
 
@@ -39,9 +39,11 @@ export default function PrivacyPage() {
         <p>
           Local-model drafting is used only when an operator explicitly
           configures a local model. Handoff does not send reminders or verify
-          invoice payment status. Pi purchases, wallet verification, and signed
-          entitlements are not available in this build. The marketplace preview
-          does not launch any of the displayed agents.
+          invoice payment status on Pi Network. Pi purchases unlock 30-day access
+          to the hosted bot you hired, and payment approval and completion are
+          confirmed with Pi Network before access is granted. Hire details and
+          exports reflect the records on your account. The local backend and
+          hosted commerce service keep separate data stores.
         </p>
       </section>
 

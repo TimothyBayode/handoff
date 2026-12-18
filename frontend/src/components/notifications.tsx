@@ -1,60 +1,88 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bell, X } from 'lucide-react'
+import { formatDate, formatDateAndTime, relativeStart } from '../hires/data'
+import { useAccountData } from '../purchases'
 import { usePopover } from './use-popover'
 
-const sampleNotifications = [
-  {
-    title: 'New in Discover',
-    message: 'Meeting Notes Assistant has joined the catalogue.',
-    time: 'Just now',
-  },
-  {
-    title: 'Marketing picks',
-    message: 'Browse agents for your next campaign.',
-    time: '15 min ago',
-  },
-  {
-    title: 'Productivity picks',
-    message: 'Explore agents that help with everyday tasks.',
-    time: '1 hour ago',
-  },
-  {
-    title: 'Find your saved agents',
-    message: 'Open Filters in Discover and choose Saved agents.',
-    time: '2 hours ago',
-  },
-  {
-    title: 'Popular this week',
-    message: 'See which agents have the most reviews.',
-    time: '4 hours ago',
-  },
-  {
-    title: 'Compare agent listings',
-    message: 'Switch to list view to browse descriptions in a single column.',
-    time: 'Yesterday',
-  },
-  {
-    title: 'Explore free agents',
-    message: 'Use the pricing filters to narrow your search.',
-    time: 'Yesterday',
-  },
-  {
-    title: 'Get to know an agent',
-    message: 'Open a listing to see what it does and who built it.',
-    time: '2 days ago',
-  },
-  {
-    title: 'Welcome to Handoff',
-    message: 'Discover agents for writing, sales, and more.',
-    time: '2 days ago',
-  },
-]
+type AccountNotification = {
+  id: string
+  title: string
+  message: string
+  time: string
+  dateTime: string
+}
+
+function buildNotifications(
+  hires: ReturnType<typeof useAccountData>['hires'],
+  devices: ReturnType<typeof useAccountData>['devices'],
+): AccountNotification[] {
+  const agentTitles = new Map(hires.map((hire) => [hire.agentId, hire.agent]))
+  const updates: AccountNotification[] = []
+
+  for (const hire of hires) {
+    if (hire.kind === 'access') {
+      updates.push({
+        id: `access-${hire.id}`,
+        title: 'Access active',
+        message: `${hire.agent} access is active until ${hire.expiresAt ? formatDate(hire.expiresAt) : 'its expiry date'}.`,
+        time: relativeStart(hire.startedAt),
+        dateTime: hire.startedAt,
+      })
+    } else {
+      updates.push({
+        id: `checkout-${hire.id}`,
+        title: hire.status === 'Payment Pending' ? 'Payment pending' : 'Checkout awaiting payment',
+        message: `${hire.agent} checkout is ${hire.status.toLowerCase()}. Complete the Pi payment to unlock 30-day access.`,
+        time: relativeStart(hire.startedAt),
+        dateTime: hire.startedAt,
+      })
+    }
+  }
+
+  for (const device of devices) {
+    const agent = device.agent ? agentTitles.get(device.agent) ?? device.agent : 'a hosted bot'
+    if (device.revoked_at) {
+      updates.push({
+        id: `device-revoked-${device.id}`,
+        title: 'Device access revoked',
+        message: `${device.name} can no longer use ${agent}.`,
+        time: relativeStart(new Date(device.revoked_at).toISOString()),
+        dateTime: new Date(device.revoked_at).toISOString(),
+      })
+    } else {
+      updates.push({
+        id: `device-active-${device.id}`,
+        title: 'Device paired',
+        message: `${device.name} is paired with ${agent}. Last seen ${formatDateAndTime(device.last_seen_at)}.`,
+        time: relativeStart(new Date(device.last_seen_at).toISOString()),
+        dateTime: new Date(device.last_seen_at).toISOString(),
+      })
+    }
+  }
+
+  return updates.sort((left, right) => Date.parse(right.dateTime) - Date.parse(left.dateTime))
+}
 
 export default function Notifications() {
   const { id, trigger, panel, open, style, toggle, close } = usePopover({ animate: true })
-  const [allRead, setAllRead] = useState(false)
-  const unreadCount = allRead ? 0 : sampleNotifications.length
+  const { account, hires, devices, loading, signedOut, error } = useAccountData()
+  const [readAll, setReadAll] = useState(false)
+  const notifications = useMemo(
+    () => (account ? buildNotifications(hires, devices) : []),
+    [account, hires, devices],
+  )
+  const unreadCount = readAll ? 0 : notifications.length
+  const hasUpdates = notifications.length > 0
+  const status = loading
+    ? 'Checking account updates'
+    : !account || signedOut
+      ? 'Sign in to see account updates'
+      : error
+        ? 'Account updates unavailable'
+        : hasUpdates
+          ? `${notifications.length} ${notifications.length === 1 ? 'update' : 'updates'} · ${readAll ? 'All read' : `${unreadCount} unread`}`
+          : 'No account updates yet'
 
   return (
     <>
@@ -91,19 +119,16 @@ export default function Notifications() {
             <div className="notification-panel-heading">
               <div>
                 <h2 id={`${id}-title`}>Notifications</h2>
-                <p aria-live="polite">
-                  Sample updates ·{' '}
-                  {allRead ? 'All read' : `${unreadCount} unread`}
-                </p>
+                <p aria-live="polite">{status}</p>
               </div>
               <div className="notification-actions">
                 <button
                   type="button"
                   className="notification-read"
-                  disabled={allRead}
+                  disabled={!hasUpdates || readAll}
                   onClick={() => {
                     panel.current?.focus({ preventScroll: true })
-                    setAllRead(true)
+                    setReadAll(true)
                   }}
                 >
                   Mark all as read
@@ -118,28 +143,35 @@ export default function Notifications() {
                 </button>
               </div>
             </div>
-            <ul
-              className="notification-list"
-              role="list"
-              tabIndex={0}
-              aria-label="Sample notifications"
-            >
-              {sampleNotifications.map(({ title, message, time }) => (
-                <li
-                  key={title}
-                  className={`notification-item${allRead ? '' : ' unread'}`}
-                >
-                  <h3>
-                    {title}
-                    {!allRead && (
-                      <span className="notification-dot" aria-hidden="true" />
-                    )}
-                  </h3>
-                  <p>{message}</p>
-                  <span className="notification-time">{time}</span>
-                </li>
-              ))}
-            </ul>
+            {hasUpdates ? (
+              <ul className="notification-list" role="list" tabIndex={0} aria-label="Account updates">
+                {notifications.map((notification) => (
+                  <li
+                    key={notification.id}
+                    className={`notification-item${readAll ? '' : ' unread'}`}
+                  >
+                    <h3>
+                      {notification.title}
+                      {!readAll && <span className="notification-dot" aria-hidden="true" />}
+                    </h3>
+                    <p>{notification.message}</p>
+                    <span className="notification-time">
+                      <time dateTime={notification.dateTime}>{notification.time}</time>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="notification-empty" role="status">
+                {loading
+                  ? 'Checking your Pi account for purchase and device updates.'
+                  : !account || signedOut
+                    ? 'Sign in with Pi to see your bot access, pending checkouts, and paired devices here.'
+                    : error
+                      ? error
+                      : 'No account updates yet. Hire a hosted bot or pair a device to see updates here.'}
+              </p>
+            )}
           </section>,
           document.body,
         )}

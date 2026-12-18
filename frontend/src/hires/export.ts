@@ -1,18 +1,20 @@
-import { formatDate, type Hire } from './data'
+import { formatDate, formatStroops, type Hire } from './data'
 
 export type HireExportFormat = 'csv' | 'xlsx' | 'pdf'
 
 function exportRows(hires: Hire[]) {
   return [
-    ['Agent', 'Task', 'Category', 'Status', 'Cost (USD)', 'Date', 'Transaction hash'],
+    ['Bot', 'Record', 'Category', 'Status', 'Cost (Pi)', 'Network', 'Date', 'Expires', 'Transaction hash'],
     ...hires.map((hire) => [
       hire.agent,
       hire.task,
       hire.category,
       hire.status,
-      (hire.costCents / 100).toFixed(2),
+      formatStroops(hire.amountStroops),
+      hire.network,
       formatDate(hire.startedAt),
-      hire.payment?.hash ?? '',
+      hire.expiresAt ? formatDate(hire.expiresAt) : '',
+      hire.txid ?? '',
     ]),
   ]
 }
@@ -31,7 +33,7 @@ async function hireWorkbook(rows: string[][]) {
   const sheetRows = rows.map((row, index) => {
     const cells = row.map((value, column) => {
       const address = `${String.fromCharCode(65 + column)}${index + 1}`
-      return index > 0 && column === 4
+      return index > 0 && column === 4 && /^\d+(?:\.\d+)?$/.test(value)
         ? `<c r="${address}"><v>${value}</v></c>`
         : `<c r="${address}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value)}</t></is></c>`
     })
@@ -71,12 +73,12 @@ function printRows(rows: string[][]) {
   if (!popup) throw new Error('Allow pop-ups for Handoff to open the print view.')
   popup.opener = null
   const doc = popup.document
-  doc.title = 'My Hires — Handoff preview'
+  doc.title = 'My Hires — Handoff'
   doc.body.className = 'hire-print-page'
   const title = doc.createElement('h1')
   title.textContent = 'My Hires'
   const note = doc.createElement('p')
-  note.textContent = 'Handoff preview · Sample records · Costs in USD'
+  note.textContent = `Handoff account records · ${new Date().toISOString().slice(0, 10)} · Costs in Pi`
   const table = doc.createElement('table')
   const head = table.createTHead()
   const body = table.createTBody()

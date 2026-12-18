@@ -1,169 +1,174 @@
-export type HireStatus =
-  | 'Running' | 'Queued' | 'Pending' | 'Awaiting Payment' | 'Payment Confirmed'
-  | 'Completed' | 'Failed' | 'Cancelled' | 'Expired'
+import type { CatalogueAgent, PendingIntent, Purchases } from '../commerce'
 
-export const hireFilters = ['All', 'Active', 'Completed', 'Pending', 'Failed', 'Cancelled'] as const
+export type HireStatus = 'Active' | 'Awaiting Payment' | 'Payment Pending'
+export type HireKind = 'access' | 'payment'
+
+export const hireFilters = ['All', 'Active', 'Pending'] as const
 export type HireFilter = (typeof hireFilters)[number]
-
-const profiles = {
-  'Buyer Persona Builder': { successRate: 98, responseSeconds: 28, reputation: 4.39 },
-  'Campaign Copy Studio': { successRate: 95, responseSeconds: 36, reputation: 4.36 },
-  'Meeting Notes Assistant': { successRate: 97, responseSeconds: 24, reputation: 4.31 },
-  'Customer Success Companion': { successRate: 96, responseSeconds: 32, reputation: 4.28 },
-  'Video Script Generator': { successRate: 94, responseSeconds: 52, reputation: 4.39 },
-  'Prospect Research by Sell': { successRate: 96, responseSeconds: 46, reputation: 4.30 },
-  'Domain Idea Generator': { successRate: 99, responseSeconds: 18, reputation: 4.40 },
-  'Sales Email Coach': { successRate: 93, responseSeconds: 40, reputation: 4.26 },
-  'Build Your Brand DNA': { successRate: 97, responseSeconds: 31, reputation: 4.39 },
-}
 
 export type Hire = {
   id: string
-  agent: keyof typeof profiles
-  task: string
+  kind: HireKind
+  agentId: string
+  agent: string
   category: string
+  description: string
+  task: string
   status: HireStatus
-  costCents: number
+  amountStroops: string
+  network: string
   startedAt: string
   completedAt?: string
-  step?: string
-  progress?: number
-  result?: string
-  output?: string
-  payment?: { hash: string; status: 'Confirmed' | 'Pending' }
+  expiresAt?: string
+  txid?: string
+  memo?: string
+  state?: string
 }
 
-export const previewTime = '2026-11-30T14:00:00Z'
-export const previewNetwork = 'BNB Smart Chain Testnet'
+const STROOPS = 10_000_000n
 
-function examplePayment(id: number, status: 'Confirmed' | 'Pending' = 'Confirmed') {
-  return { hash: `0x${id.toString(16).padStart(64, '0')}`, status }
+function parsePi(price: string): string | null {
+  const match = price.match(/^(0|[1-9]\d{0,8})(?:\.(\d{1,7}))?$/)
+  if (!match) return null
+  const whole = BigInt(match[1]) * STROOPS
+  const fraction = BigInt((match[2] ?? '').padEnd(7, '0'))
+  const value = whole + fraction
+  return value > 0n ? value.toString() : null
 }
 
-const previewRecords: Hire[] = [
-  {
-    id: 'winter-audience', agent: 'Buyer Persona Builder', category: 'Marketing',
-    task: 'Build audience profiles for the winter campaign', status: 'Running', costCents: 1850,
-    startedAt: '2026-11-30T13:54:00Z', step: 'Validating the audience segments', progress: 68,
-    payment: examplePayment(1),
-  },
-  {
-    id: 'launch-copy', agent: 'Campaign Copy Studio', category: 'Marketing',
-    task: 'Draft landing page copy for the product launch', status: 'Queued', costCents: 1200,
-    startedAt: '2026-11-30T13:48:00Z', step: 'Waiting for an execution slot',
-    payment: examplePayment(2),
-  },
-  {
-    id: 'meeting-recap', agent: 'Meeting Notes Assistant', category: 'Productivity',
-    task: 'Extract decisions and action items from the kickoff', status: 'Payment Confirmed', costCents: 575,
-    startedAt: '2026-11-30T13:41:00Z', step: 'Preparing the meeting transcript',
-    payment: examplePayment(3),
-  },
-  {
-    id: 'onboarding-review', agent: 'Customer Success Companion', category: 'Customer Service',
-    task: 'Review onboarding feedback and suggest follow-ups', status: 'Pending', costCents: 900,
-    startedAt: '2026-11-30T13:24:00Z', step: 'Waiting for the feedback file',
-  },
-  {
-    id: 'demo-script', agent: 'Video Script Generator', category: 'Writing & Content',
-    task: 'Write a two-minute script for the product demo', status: 'Awaiting Payment', costCents: 1450,
-    startedAt: '2026-11-30T13:10:00Z', step: 'Waiting for payment confirmation',
-    payment: examplePayment(5, 'Pending'),
-  },
-  {
-    id: 'yieldmax-brief', agent: 'Prospect Research by Sell', category: 'Sales',
-    task: 'Summarize the YieldMax research brief', status: 'Completed', costCents: 2240,
-    startedAt: '2026-11-29T16:30:00Z', completedAt: '2026-11-29T16:34:12Z',
-    result: 'The sample report is ready. It summarizes the brief, highlights unanswered questions, and lists follow-up items.',
-    output: '1. Confirm the source dates in the supplied brief.\n2. Review open questions with the research team.\n3. Share the one-page summary at the next check-in.',
-    payment: examplePayment(6),
-  },
-  {
-    id: 'domain-shortlist', agent: 'Domain Idea Generator', category: 'Productivity',
-    task: 'Shortlist domain names for the new workspace', status: 'Completed', costCents: 700,
-    startedAt: '2026-11-28T10:15:00Z', completedAt: '2026-11-28T10:16:45Z',
-    result: 'The sample shortlist contains five names grouped by tone and memorability.',
-    output: 'The sample report groups ideas into descriptive, playful, and short names. Availability is an example only.',
-    payment: examplePayment(7),
-  },
-  {
-    id: 'outreach-review', agent: 'Sales Email Coach', category: 'Sales',
-    task: 'Review the outbound email sequence', status: 'Failed', costCents: 625,
-    startedAt: '2026-11-27T14:18:00Z', completedAt: '2026-11-27T14:19:08Z',
-    result: 'The sample job failed because its source attachment could not be read.',
-  },
-  {
-    id: 'brand-guidelines', agent: 'Build Your Brand DNA', category: 'Marketing',
-    task: 'Generate a draft brand voice guide', status: 'Cancelled', costCents: 1350,
-    startedAt: '2026-11-26T11:05:00Z',
-  },
-  {
-    id: 'campaign-follow-up', agent: 'Campaign Copy Studio', category: 'Marketing',
-    task: 'Draft the follow-up campaign email', status: 'Expired', costCents: 800,
-    startedAt: '2026-11-25T09:30:00Z',
-  },
-]
+export function formatStroops(stroops: string | number | undefined): string {
+  if (stroops === undefined || stroops === null || stroops === '') return '—'
+  try {
+    const value = BigInt(stroops)
+    if (value < 0n) return '—'
+    const whole = value / STROOPS
+    const fraction = (value % STROOPS).toString().padStart(7, '0').replace(/0+$/, '')
+    return fraction ? `${whole}.${fraction}` : `${whole}`
+  } catch {
+    return '—'
+  }
+}
 
-export const previewHires = previewRecords.sort((left, right) =>
-  Date.parse(right.startedAt) - Date.parse(left.startedAt),
-)
+export const formatPi = (stroops: string | number | undefined) => {
+  const amount = formatStroops(stroops)
+  return amount === '—' ? amount : `${amount} Pi`
+}
 
-const liveStatuses = new Set<HireStatus>([
-  'Running', 'Queued', 'Pending', 'Awaiting Payment', 'Payment Confirmed',
-])
-const terminalStatuses = new Set<HireStatus>(['Completed', 'Failed', 'Cancelled'])
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const agentMeta = (agentId: string, catalogue: Map<string, CatalogueAgent>) =>
+  catalogue.get(agentId) ?? null
+
+function pendingStatus(intent: PendingIntent): HireStatus {
+  return intent.state === 'approved' ? 'Payment Pending' : 'Awaiting Payment'
+}
+
+export function buildHires(purchases: Purchases, catalogueAgents: CatalogueAgent[]): Hire[] {
+  const catalogue = new Map(catalogueAgents.map(agent => [agent.id, agent]))
+  const access = purchases.entitlements.map((item): Hire => {
+    const agent = agentMeta(item.agent, catalogue)
+    const title = agent?.title ?? item.agent
+    const amountStroops = item.amount_stroops ??
+      (agent ? parsePi(agent.price) : null) ?? ''
+    return {
+      id: item.id,
+      kind: 'access',
+      agentId: item.agent,
+      agent: title,
+      category: agent?.category ?? 'Hosted bot',
+      description: agent?.description ?? 'Hosted bot access record.',
+      task: `${title} access`,
+      status: 'Active',
+      amountStroops,
+      network: item.network,
+      startedAt: new Date(item.starts_at).toISOString(),
+      ...(item.completed_at ? { completedAt: new Date(item.completed_at).toISOString() } : {}),
+      expiresAt: new Date(item.expires_at).toISOString(),
+      ...(item.txid ? { txid: item.txid } : {}),
+      ...(item.memo ? { memo: item.memo } : {}),
+    }
+  })
+  const pending = purchases.pending.map((item): Hire => {
+    const agent = agentMeta(item.agent, catalogue)
+    const title = agent?.title ?? item.agent
+    return {
+      id: item.id,
+      kind: 'payment',
+      agentId: item.agent,
+      agent: title,
+      category: agent?.category ?? 'Hosted bot',
+      description: agent?.description ?? 'Hosted bot checkout.',
+      task: `${title} checkout`,
+      status: pendingStatus(item),
+      amountStroops: item.amount_stroops,
+      network: item.network ?? 'Pi Network',
+      startedAt: new Date(item.created_at).toISOString(),
+      ...(item.expires_at ? { expiresAt: new Date(item.expires_at).toISOString() } : {}),
+      ...(item.memo ? { memo: item.memo } : {}),
+      state: item.state,
+    }
+  })
+  return [...access, ...pending].sort((left, right) =>
+    Date.parse(right.startedAt) - Date.parse(left.startedAt))
+}
+
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 const dateAndTime = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
 })
 const relativeTime = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' })
 
-export const hireHref = (id: string) => `/hires/${id}/`
+export const hireHref = (id: string) => `/hires/${encodeURIComponent(id)}/`
 export const agentHref = (agent: string) => `/agents/?agent=${encodeURIComponent(agent)}`
-export const transactionHref = (hash: string) => `https://testnet.bscscan.com/tx/${hash}`
-export const formatCost = (cents: number) => usd.format(cents / 100)
-export const formatDate = (value: string) => date.format(new Date(value))
-export const formatDateAndTime = (value: string) => `${dateAndTime.format(new Date(value))} UTC`
-export const isLiveHire = (hire: Hire) => liveStatuses.has(hire.status)
-export const agentPerformance = (agent: Hire['agent']) => profiles[agent]
+export const formatDate = (value: string | number) => date.format(new Date(value))
+export const formatDateAndTime = (value: string | number) =>
+  `${dateAndTime.format(new Date(value))} UTC`
 
-export function findHireForPath(pathname: string) {
-  const id = pathname.match(/^\/hires\/([a-z0-9-]+)(?:\/(?:index\.html)?)?$/)?.[1]
-  return previewHires.find((hire) => hire.id === id)
+export function hireIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/hires\/([A-Za-z0-9_-]+)(?:\/(?:index\.html)?)?$/)
+  if (!match) return null
+  const id = decodeURIComponent(match[1])
+  return id === 'index.html' || id === 'detail' ? null : id
 }
+
+export const isHireDetailPath = (pathname: string) =>
+  pathname === '/hires/detail/' || hireIdFromPath(pathname) !== null
+
+export const isLiveHire = (hire: Hire) =>
+  hire.kind === 'access' && hire.status === 'Active'
 
 export function filterHires(hires: Hire[], filter: HireFilter, query: string) {
   const term = query.trim().toLowerCase()
   return hires.filter((hire) => {
-    let matchesStatus = filter === 'All' || hire.status === filter
-    if (filter === 'Active') matchesStatus = hire.status === 'Running'
-    if (filter === 'Pending') {
-      matchesStatus = hire.status !== 'Running' && !terminalStatuses.has(hire.status)
-    }
-    return matchesStatus && [hire.agent, hire.task, hire.category, hire.status]
-      .some((value) => value.toLowerCase().includes(term))
+    const matchesStatus =
+      filter === 'All' ||
+      (filter === 'Active' && hire.status === 'Active') ||
+      (filter === 'Pending' && hire.status !== 'Active')
+    if (!matchesStatus) return false
+    const fields = [
+      hire.agent, hire.task, hire.category, hire.status, hire.agentId,
+      hire.txid ?? '', hire.network,
+    ]
+    return fields.some(value => value.toLowerCase().includes(term))
   })
 }
 
 export function summarizeHires(hires: Hire[]) {
+  let spentStroops = 0n
+  for (const hire of hires) {
+    if (hire.kind !== 'access') continue
+    try { spentStroops += BigInt(hire.amountStroops || '0') } catch { /* Ignore malformed records. */ }
+  }
   return {
     total: hires.length,
-    live: hires.filter(isLiveHire).length,
-    completed: hires.filter((hire) => hire.status === 'Completed').length,
-    spentCents: hires.reduce((sum, hire) =>
-      sum + (hire.payment?.status === 'Confirmed' ? hire.costCents : 0), 0),
+    active: hires.filter(hire => hire.status === 'Active').length,
+    pending: hires.filter(hire => hire.status !== 'Active').length,
+    spentStroops: spentStroops.toString(),
   }
 }
 
 export function relativeStart(value: string) {
-  const minutes = Math.round((Date.parse(value) - Date.parse(previewTime)) / 60_000)
-  return relativeTime.format(minutes, 'minute')
-}
-
-export function executionTime(hire: Hire) {
-  const end = hire.completedAt ?? (hire.status === 'Running' ? previewTime : undefined)
-  if (!end) return '—'
-  const seconds = Math.round((Date.parse(end) - Date.parse(hire.startedAt)) / 1000)
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  const minutes = Math.round((Date.parse(value) - Date.now()) / 60_000)
+  if (Math.abs(minutes) < 60) return relativeTime.format(minutes, 'minute')
+  const hours = Math.round(minutes / 60)
+  if (Math.abs(hours) < 24) return relativeTime.format(hours, 'hour')
+  return relativeTime.format(Math.round(hours / 24), 'day')
 }

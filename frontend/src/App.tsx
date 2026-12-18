@@ -7,14 +7,14 @@ import PrivacyPage from './pages/privacy'
 import AuthPage from './pages/auth/index'
 import LandingPage from './pages/landing'
 import NotFound from './pages/not-found'
-import { findHireForPath } from './hires/data'
+import { hireIdFromPath, isHireDetailPath } from './hires/data'
 
 export function pageForPath(pathname: string) {
   if (['/', '/index.html'].includes(pathname)) return 'landing'
   if (['/agents', '/agents/', '/agents/index.html'].includes(pathname))
     return 'marketplace'
   if (['/hires', '/hires/', '/hires/index.html'].includes(pathname)) return 'hires'
-  if (findHireForPath(pathname)) return 'hire-detail'
+  if (isHireDetailPath(pathname)) return 'hire-detail'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'
   if (['/auth', '/auth/', '/auth/index.html'].includes(pathname)) return 'auth'
@@ -26,10 +26,10 @@ export function pageForPath(pathname: string) {
 }
 
 export function pageTitle(page: ReturnType<typeof pageForPath>) {
-  if (page === 'auth') return 'Sign In — Handoff'
-  if (page === 'hires') return 'My Hires — Handoff'
-  if (page === 'hire-detail') return 'Hire Details — Handoff'
-  return 'Handoff — AI Agents Marketplace'
+  if (page === 'auth') return 'Sign In - Handoff'
+  if (page === 'hires') return 'My Hires - Handoff'
+  if (page === 'hire-detail') return 'Hire Details - Handoff'
+  return 'Handoff - AI Agents Marketplace'
 }
 
 export default function App({ pathname }: { pathname: string }) {
@@ -47,10 +47,8 @@ export default function App({ pathname }: { pathname: string }) {
       return <MarketplacePage />
     case 'hires':
       return <MyHiresPage />
-    case 'hire-detail': {
-      const hire = findHireForPath(pathname)
-      return hire ? <HireDetailPage hire={hire} /> : <NotFound />
-    }
+    case 'hire-detail':
+      return <HireDetailPage hireId={hireIdFromPath(pathname)} />
     case 'privacy':
       return <PrivacyPage />
     case 'auth':

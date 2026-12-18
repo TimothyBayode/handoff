@@ -4,11 +4,11 @@ Handoff is a marketplace for personal AI agents. Hosted bots are listed by the
 server with fixed Pi prices, and their work runs locally on the user's machine
 through the workspace API.
 
-The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It displays
-labelled sample listings alongside hosted bots from `GET /api/commerce/agents`,
-with search, category/pricing filters, sorting, saved views, details, Pi
-sign-in, and a server-priced hire flow. The static sample listings remain
-preview-only.
+The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It renders
+the hosted bots from `GET /api/commerce/agents`, with search, category/pricing
+filters, sorting, saved views, details, Pi sign-in, and a server-priced hire
+flow. My Hires and hire detail pages read the signed-in account's entitlements,
+pending checkouts, and paired devices.
 
 Four hosted agents are built in: Follow-up Desk (1.25 Pi), Recap Desk (0.75 Pi),
 Support Reply Desk (1 Pi), and Prospect Brief Desk (1.5 Pi). Each turns a local
@@ -80,10 +80,10 @@ npm start
 `npm start` builds first, then opens the loopback-only Express server at
 `http://127.0.0.1:4310`. `npm run dev:server` watches backend changes and serves the
 last frontend build; run `npm run build` first if no export exists. That server
-exposes the local workspace API for all four workflows and hosts the static
-marketplace preview. It does not mount `/api/commerce`, so the marketplace there
-stays a sample preview; use the storefront or Vercel for hosted bot listings,
-checkout, and activation.
+exposes the local workspace API for all four workflows, serves the built-in bot
+catalogue read-only at `/api/commerce/agents`, and hosts the static marketplace.
+It does not mount hosted accounts, checkout, or activation; use the storefront
+or Vercel for Pi sign-in, purchases, and device pairing.
 
 `npm run storefront` serves the commerce API and marketplace at
 `http://127.0.0.1:4311`. A frontend build is only needed if you want to open the
@@ -97,7 +97,7 @@ default and leave external database URLs unset to use the separate PGlite store.
 The storefront does not expose workspace routes.
 
 With Docker and Compose, `docker compose up --build` serves the local workspace
-API and sample marketplace at `http://127.0.0.1:18431`. Its named data volume
+API and marketplace at `http://127.0.0.1:18431`. Its named data volume
 survives `docker compose down`. On Docker Desktop with Model Runner enabled, use
 `docker compose -f compose.yaml -f compose.model.yaml up --build` to include
 SmolLM2. The first launch downloads the model and uses the same data volume.

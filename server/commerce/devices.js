@@ -78,8 +78,10 @@ export function createDevices(database,config) {
       });
     },
     async list(accountId) {
-      const rows=await database.query('SELECT * FROM relay_devices WHERE account_id=$1 ORDER BY created_at DESC',[accountId]);
-      return rows.rows.map(publicDevice);
+      const rows=await database.query(`SELECT d.*,e.agent FROM relay_devices d
+        JOIN relay_entitlements e ON e.id=d.entitlement_id
+        WHERE d.account_id=$1 ORDER BY d.created_at DESC`,[accountId]);
+      return rows.rows.map(row=>({...publicDevice(row),agent:row.agent}));
     },
     async revoke(accountId,id) {
       const result=await database.query('UPDATE relay_devices SET revoked_at=COALESCE(revoked_at,$1) WHERE id=$2 AND account_id=$3 RETURNING id',
