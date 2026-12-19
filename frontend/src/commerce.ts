@@ -223,6 +223,28 @@ export async function fetchDevices(signal?: AbortSignal): Promise<Device[] | nul
   }
 }
 
+export type PairingCode = { code: string; expiresAt: number }
+
+export async function createDevicePairing(agentId: string): Promise<PairingCode> {
+  const csrf = readCsrfToken()
+  if (!csrf) throw new Error('Reload and sign in again before pairing a device.')
+  const body = await commerceRequest('/devices/pairing', {
+    method: 'POST', body: { agent: agentId }, csrf,
+  })
+  if (!text(body?.code) || !numberValue(body?.expiresAt)) {
+    throw new Error('Handoff could not create a pairing code. Try again.')
+  }
+  return { code: body.code, expiresAt: body.expiresAt }
+}
+
+export async function revokeDevice(deviceId: string): Promise<void> {
+  const csrf = readCsrfToken()
+  if (!csrf) throw new Error('Reload and sign in again before changing devices.')
+  await commerceRequest(`/devices/${encodeURIComponent(deviceId)}/revoke`, {
+    method: 'POST', body: {}, csrf,
+  })
+}
+
 export async function hireAgent(
   agentId: string,
   onStatus?: (status: string) => void,

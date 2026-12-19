@@ -425,6 +425,63 @@
   .hire-detail-card dl > div { grid-template-columns: minmax(0, 1fr); }
 }
 
+.device-pairing { padding-top: 18px; border-top: 1px solid var(--border); }
+.device-pairing-heading { align-items: flex-start; flex-wrap: wrap; }
+.device-pairing-heading p { margin-top: 3px; max-width: 70ch; }
+.device-pairing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
+.device-pairing-card { align-items: flex-start; }
+.device-pairing-code-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--muted);
+}
+.device-pairing-code-copy { display: grid; justify-items: start; gap: 10px; }
+.device-pairing-code {
+  display: inline-block;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  font-size: clamp(17px, 3vw, 22px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.device-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.device-list-heading h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.device-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.device-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--card);
+}
+.device-item-copy { min-width: 0; }
+.device-item-copy strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.device-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.device-error { margin: 0; color: var(--hire-failed); font-size: 14px; }
+
 .hire-print-page {
   margin: 18px;
   background: #fff;

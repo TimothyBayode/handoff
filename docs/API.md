@@ -109,7 +109,8 @@ integers and avoid fractional Pi for comparisons.
 ### Device activation
 
 Use this only when `activationReady` is true and `/purchases` shows an active
-entitlement for the bot you want to use.
+entitlement for the bot you want to use. My Hires exposes pairing-code
+creation, paired-device status, and revocation in the marketplace UI.
 
 - `POST /devices/pairing` with `{ agent }` returns `201 { code, expiresAt }`.
   `agent` defaults to `follow-up-desk`; the account needs a current entitlement
@@ -149,7 +150,7 @@ This also applies to marketplace requests.
 | `POST /api/exports` | `{ grantId, draftIds }`. Returns `201 { id, url }` for explicitly approved, unchanged drafts under that grant. |
 | `GET` the returned export `url` | Downloads an approved text export. The grant must still be active. |
 | `GET /api/activation` | Checks current device status. An active, unexpired signed record can work offline. |
-| `POST /api/activation/claim` | `{ code, name }`. Returns `201` with public activation status. The runtime makes and retains the local key. |
+| `POST /api/activation/claim` | `{ code, name }`. Returns `201` with public activation status. The runtime makes and retains the local key. `npm run claim:activation` wraps this endpoint for the local shell. |
 
 ### Workflows, tools, and exports
 

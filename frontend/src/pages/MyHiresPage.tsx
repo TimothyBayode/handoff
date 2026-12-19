@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import AskHandoff from '../components/hires/ask-handoff'
+import DevicePairing from '../components/hires/device-pairing'
 import ExportDialog from '../components/hires/export-dialog'
 import { ActiveHires, HireList, HireSummary } from '../components/hires/hire-list'
 import HiresShell from '../components/hires/hires-shell'
@@ -15,7 +16,7 @@ export default function MyHiresPage() {
   const searchInput = useRef<HTMLInputElement>(null)
   const exporter = usePopover({ dismissOnScroll: false })
   const helper = useRef<HTMLDialogElement>(null)
-  const { hires, loading, signedOut, error, hydrated, reload } = useAccountData()
+  const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
   const filtered = filterHires(hires, filter, query)
 
   function applyShortcut(status: HireFilter) {
@@ -93,6 +94,7 @@ export default function MyHiresPage() {
                 ? 'No hires match your filters.'
                 : 'You have not hired a hosted bot yet. Browse the marketplace to get 30-day access.'}
             />
+            <DevicePairing hires={hires} devices={devices} catalogue={catalogue} onChanged={reload} />
             <AskHandoff dialog={helper} onFilter={applyShortcut} hires={hires} />
           </>
         )}
