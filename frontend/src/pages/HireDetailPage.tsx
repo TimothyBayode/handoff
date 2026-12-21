@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import AppShell from '../components/app-shell'
 import { HireAgent, HireStatusBadge } from '../components/hires/hire-list'
-import HiresShell from '../components/hires/hires-shell'
 import {
   agentHref, agentPerformance, executionTime, formatCost, formatDateAndTime, previewNetwork, transactionHref,
   type Hire,
@@ -9,7 +9,7 @@ import {
 export default function HireDetailPage({ hire }: { hire: Hire }) {
   const performance = agentPerformance(hire.agent)
   return (
-    <HiresShell>
+    <AppShell page="hires">
       <a className="hire-back" href="/hires/"><ArrowLeft size={17} aria-hidden="true" /> My Hires</a>
       <div className="hire-page-heading hire-detail-heading">
         <div>
@@ -66,6 +66,6 @@ export default function HireDetailPage({ hire }: { hire: Hire }) {
           </dl>
         </section>
       </div>
-    </HiresShell>
+    </AppShell>
   )
 }

@@ -291,11 +291,13 @@ async function checkHires(base, label) {
     `${label}: Active filters to Running without changing totals`);
     await page.type('[aria-label="Search hires"]', 'no matching hire');
     await page.waitForSelector('.hire-empty');
-    await page.$$eval('.hire-ask > .hire-prompts button', buttons =>
-      buttons.find(button => button.textContent === 'Show failed hires').click());
+    await page.click('[aria-label="Search hires"]', {clickCount: 3});
+    await page.keyboard.press('Backspace');
+    await page.$$eval('.hire-filters button', buttons =>
+      buttons.find(button => button.textContent === 'Failed').click());
     await page.waitForSelector('.hire-table [data-status="failed"]');
     verify(await page.$eval('[aria-label="Search hires"]', input => input.value === ''),
-      `${label}: Ask Handoff status shortcuts clear the search`);
+      `${label}: clearing the search restores filtered hires`);
     await page.setViewport({width:390,height:844});
     await page.waitForSelector('.hire-mobile-card', {visible:true});
     await Promise.all([
