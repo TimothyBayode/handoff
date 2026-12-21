@@ -543,7 +543,7 @@ export default function Marketplace() {
             <div className="results-toolbar">
               <div className="results-count">
                 <strong>{visibleAgents.length}</strong>
-                <span>Bots</span>
+                <span>Agents</span>
                 {showSaved && (
                   <button
                     className="clear-saved"
