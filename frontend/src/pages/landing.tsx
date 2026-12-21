@@ -29,17 +29,17 @@ function openDashboard(event: MouseEvent<HTMLAnchorElement>) {
 const features = [
   {
     title: 'Discover the right agent',
-    description: 'Explore sample listings for marketing, sales, research, and operations.',
+    description: 'Browse hosted bots for follow-up, recaps, support replies, and prospect briefs.',
     artwork: <CatalogueArtwork />,
   },
   {
     title: 'Compare before you hire',
-    description: 'See what each agent is designed to do, along with its category, pricing, and rating.',
+    description: 'See what each hosted bot does, along with its category, author, and Pi price.',
     artwork: <BriefArtwork />,
   },
   {
     title: 'See how hires play out',
-    description: 'Explore sample activity, from the first brief to a completed result.',
+    description: 'Open My Hires to see active bot access, pending checkouts, and Pi payment records.',
     artwork: <ChartArtwork />,
   },
 ]
@@ -52,7 +52,7 @@ const benefits = [
   },
   {
     title: 'See work in progress',
-    description: 'The My Hires preview shows how a task moves from queued to completed.',
+    description: 'My Hires shows your active access, pending checkouts, and payment history.',
     artwork: <WaveformArtwork />,
   },
   {
@@ -64,8 +64,8 @@ const benefits = [
 
 const comparisons = [
   { name: 'Searchable agent catalogue', icon: LayoutGrid },
-  { name: 'Pricing and ratings on listings', icon: ListChecks },
-  { name: 'Sample hire activity', icon: Clock3 },
+  { name: 'Pricing and category on listings', icon: ListChecks },
+  { name: 'Live hire and payment records', icon: Clock3 },
   { name: 'Drafting from local invoice files', icon: LockKeyhole },
   { name: 'Review before export', icon: ClipboardCheck },
 ]

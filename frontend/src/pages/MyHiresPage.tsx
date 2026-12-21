@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import AppShell from '../components/app-shell'
+import DevicePairing from '../components/hires/device-pairing'
 import ExportDialog from '../components/hires/export-dialog'
 import { ActiveHires, HireList, HireSummary } from '../components/hires/hire-list'
 import SearchBar from '../components/search-bar'
 import { usePopover } from '../components/use-popover'
-import { filterHires, hireFilters, isLiveHire, previewHires, type HireFilter } from '../hires/data'
+import { filterHires, hireFilters, isLiveHire, type HireFilter } from '../hires/data'
+import { useAccountData } from '../purchases'
 
 export default function MyHiresPage() {
   const [query, setQuery] = useState('')
@@ -14,8 +16,10 @@ export default function MyHiresPage() {
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
   const exporter = usePopover({ dismissOnScroll: false })
-  const filtered = filterHires(previewHires, filter, query)
+  const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
+  const filtered = filterHires(hires, filter, query)
   const liveHires = filtered.filter(isLiveHire)
+  const ready = hydrated && !signedOut && !loading && !error
 
   // Slide the active pill under the selected status instead of snapping it.
   useLayoutEffect(() => {
@@ -46,7 +50,7 @@ export default function MyHiresPage() {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [filter])
+  }, [filter, ready])
 
   return (
     <AppShell
@@ -61,7 +65,7 @@ export default function MyHiresPage() {
           }))}
           label="Search hires"
           entityLabel="Hire"
-          placeholder="Search agents, capabilities, protocols"
+          placeholder="Search your bots, records, or status"
           type="search"
           action={(
             <button
@@ -81,26 +85,59 @@ export default function MyHiresPage() {
         />
       )}
     >
-      <HireSummary hires={previewHires} />
-      <div className="hires-panel">
-        <ActiveHires hires={liveHires} />
-      </div>
-      <div className="hires-panel hires-list-panel">
-        <div
-          ref={filterBar}
-          className={`hire-filters${indicatorReady ? ' has-indicator' : ''}`}
-          role="group"
-          aria-label="Hire status filters"
-        >
-          <span ref={filterIndicator} className="hire-filter-indicator" aria-hidden="true" />
-          {hireFilters.map((status) => (
-            <button type="button" key={status} aria-pressed={status === filter} onClick={() => setFilter(status)}>
-              {status}
-            </button>
-          ))}
-        </div>
-        <HireList hires={filtered} />
-      </div>
+      {!hydrated || signedOut ? (
+        <section className="hire-state" aria-labelledby="hires-signin-title">
+          <h2 id="hires-signin-title">Sign in to view your hires</h2>
+          <p className="hire-muted">
+            Your active bot access, pending checkout records, and Pi transaction details appear here after you sign in with Pi.
+          </p>
+          <a className="hire-button hire-primary" href="/auth/">Sign in with Pi</a>
+        </section>
+      ) : loading ? (
+        <section className="hire-state" role="status" aria-live="polite">
+          <h2>Loading your hires…</h2>
+          <p className="hire-muted">Checking your Pi account and hosted bot records.</p>
+        </section>
+      ) : error ? (
+        <section className="hire-state" role="alert">
+          <h2>Hire records could not load</h2>
+          <p className="hire-muted">{error}</p>
+          <button className="hire-button" type="button" onClick={reload}>Try again</button>
+        </section>
+      ) : (
+        <>
+          <HireSummary hires={hires} />
+          {liveHires.length > 0 && (
+            <div className="hires-panel">
+              <ActiveHires hires={liveHires} />
+            </div>
+          )}
+          <div className="hires-panel hires-list-panel">
+            <div
+              ref={filterBar}
+              className={`hire-filters${indicatorReady ? ' has-indicator' : ''}`}
+              role="group"
+              aria-label="Hire status filters"
+            >
+              <span ref={filterIndicator} className="hire-filter-indicator" aria-hidden="true" />
+              {hireFilters.map((status) => (
+                <button type="button" key={status} aria-pressed={status === filter} onClick={() => setFilter(status)}>
+                  {status}
+                </button>
+              ))}
+            </div>
+            <HireList
+              hires={filtered}
+              emptyMessage={hires.length
+                ? 'No hires match your filters.'
+                : 'You have not hired a hosted bot yet. Browse the marketplace to get 30-day access.'}
+            />
+          </div>
+          <div className="hires-panel hires-devices-panel">
+            <DevicePairing hires={hires} devices={devices} catalogue={catalogue} onChanged={reload} />
+          </div>
+        </>
+      )}
       <ExportDialog popover={exporter} hires={filtered} />
     </AppShell>
   )

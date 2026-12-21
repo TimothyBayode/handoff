@@ -3,9 +3,10 @@
 Handoff has two separate surfaces. The marketplace uses hosted account, purchase,
 and device APIs. The local workspace uses a loopback server for imports,
 permissions, drafts, and exports for its four workflows. The hosted service
-never sees those files or outputs. The React marketplace merges labelled sample
-listings with hosted bots from `/api/commerce/agents` and uses the commerce API
-for Pi sign-in and checkout.
+never sees those files or outputs. The React marketplace renders the hosted bots
+from `/api/commerce/agents` and uses the commerce API for Pi sign-in, checkout,
+and account records. The local workspace server also exposes that built-in
+catalogue read-only at `/api/commerce/agents`.
 
 | Surface | Development origin | Path |
 | --- | --- | --- |
@@ -98,16 +99,18 @@ with SDK sandbox mode, or Pi Network in live mode.
 New checkouts use the Handoff memo. An older purchase keeps its original memo
 so it can still be recovered.
 
-An entitlement in `GET /purchases` has `id`, `agent`, `network`, `starts_at`,
-and `expires_at`; each hire records the bot it paid for in `agent`. A pending
-intent has `id`, `payment_id` (or `null`), `state`, `amount_stroops`, and
-`created_at`. Treat stroop values as integers and avoid fractional Pi for
-comparisons.
+An entitlement in `GET /purchases` has `id`, `agent`, `network`,
+`starts_at`, `expires_at`, `amount_stroops`, `memo`, `txid`, and
+`completed_at`; each hire records the bot it paid for in `agent`. A pending
+intent has `id`, `payment_id` (or `null`), `state`, `agent`, `network`,
+`amount_stroops`, `memo`, `created_at`, and `expires_at`. Treat stroop values as
+integers and avoid fractional Pi for comparisons.
 
 ### Device activation
 
 Use this only when `activationReady` is true and `/purchases` shows an active
-entitlement for the bot you want to use.
+entitlement for the bot you want to use. My Hires exposes pairing-code
+creation, paired-device status, and revocation in the marketplace UI.
 
 - `POST /devices/pairing` with `{ agent }` returns `201 { code, expiresAt }`.
   `agent` defaults to `follow-up-desk`; the account needs a current entitlement
@@ -115,7 +118,8 @@ entitlement for the bot you want to use.
   code is single-use and expires in ten minutes. The user enters it in the local
   workspace. Do not log it or put it in a URL.
 - `GET /devices` returns `{ devices }` with `id`, `name`, `created_at`,
-  `last_seen_at`, and `revoked_at`. `POST /devices/:id/revoke` with `{}` revokes
+  `last_seen_at`, `revoked_at`, and the bot `agent` it was paired for.
+  `POST /devices/:id/revoke` with `{}` revokes
   that device, leaving earlier local drafts intact.
 - The local runtime calls hosted `/devices/claim` and `/devices/status` itself.
   The browser only calls the local `/api/activation` routes below. Private
@@ -146,7 +150,7 @@ This also applies to marketplace requests.
 | `POST /api/exports` | `{ grantId, draftIds }`. Returns `201 { id, url }` for explicitly approved, unchanged drafts under that grant. |
 | `GET` the returned export `url` | Downloads an approved text export. The grant must still be active. |
 | `GET /api/activation` | Checks current device status. An active, unexpired signed record can work offline. |
-| `POST /api/activation/claim` | `{ code, name }`. Returns `201` with public activation status. The runtime makes and retains the local key. |
+| `POST /api/activation/claim` | `{ code, name }`. Returns `201` with public activation status. The runtime makes and retains the local key. `npm run claim:activation` wraps this endpoint for the local shell. |
 
 ### Workflows, tools, and exports
 

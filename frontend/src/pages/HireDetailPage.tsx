@@ -1,71 +1,86 @@
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import AppShell from '../components/app-shell'
 import { HireAgent, HireStatusBadge } from '../components/hires/hire-list'
-import {
-  agentHref, agentPerformance, executionTime, formatCost, formatDateAndTime, previewNetwork, transactionHref,
-  type Hire,
-} from '../hires/data'
+import { agentHref, formatDateAndTime, formatPi } from '../hires/data'
+import { useAccountData } from '../purchases'
 
-export default function HireDetailPage({ hire }: { hire: Hire }) {
-  const performance = agentPerformance(hire.agent)
+export default function HireDetailPage({ hireId }: { hireId: string | null }) {
+  const { hires, loading, signedOut, error, hydrated, reload } = useAccountData()
+  const hire = hireId ? hires.find(item => item.id === hireId) ?? null : null
+
   return (
     <AppShell page="hires">
       <a className="hire-back" href="/hires/"><ArrowLeft size={17} aria-hidden="true" /> My Hires</a>
-      <div className="hire-page-heading hire-detail-heading">
-        <div>
-          <span className="hire-preview-label">Preview · Sample job</span>
-          <h1>{hire.task}</h1>
-          <div className="hire-detail-agent"><HireAgent agent={hire.agent} /><HireStatusBadge status={hire.status} /></div>
-        </div>
-        <div className="hire-heading-actions">
-          <a className="hire-button" href={agentHref(hire.agent)}>View Agent <ArrowUpRight size={16} aria-hidden="true" /></a>
-          <a className="hire-button hire-primary" href={agentHref(hire.agent)}>Hire Again <ArrowUpRight size={16} aria-hidden="true" /></a>
-        </div>
-      </div>
-
-      <div className="hires-panel hire-detail-panel">
-        {(hire.result || hire.output) && (
-          <section className="hire-detail-card" aria-labelledby="hire-result-title">
-            <h2 id="hire-result-title">Results</h2>
-            {hire.result && <p>{hire.result}</p>}
-            {hire.output && <><h3>Agent output</h3><pre>{hire.output}</pre></>}
-          </section>
-        )}
-        <div className="hire-detail-grid">
-          <section className="hire-detail-card" aria-labelledby="hire-job-title">
-            <h2 id="hire-job-title">Job details</h2>
-            <dl>
-              <div><dt>Category</dt><dd>{hire.category}</dd></div>
-              <div><dt>Started</dt><dd><time dateTime={hire.startedAt}>{formatDateAndTime(hire.startedAt)}</time></dd></div>
-              <div><dt>Completed</dt><dd>{hire.completedAt ? <time dateTime={hire.completedAt}>{formatDateAndTime(hire.completedAt)}</time> : '—'}</dd></div>
-              <div><dt>Execution time</dt><dd>{executionTime(hire)}</dd></div>
-              <div><dt>Cost</dt><dd>{formatCost(hire.costCents)}</dd></div>
-              {hire.step && <div><dt>Current step</dt><dd>{hire.step}</dd></div>}
-            </dl>
-          </section>
-          <section className="hire-detail-card" aria-labelledby="hire-payment-title">
-            <h2 id="hire-payment-title">Transaction</h2>
-            <dl>
-              <div><dt>Status</dt><dd>{hire.payment?.status ?? 'No payment recorded'}</dd></div>
-              <div><dt>Network</dt><dd>{hire.payment ? previewNetwork : '—'}</dd></div>
-              <div><dt>Transaction hash</dt><dd>{hire.payment ? <code>{hire.payment.hash}</code> : '—'}</dd></div>
-            </dl>
-            {hire.payment && (
-              <a className="hire-text-link" href={transactionHref(hire.payment.hash)} target="_blank" rel="noopener noreferrer">
-                View on BscScan <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            )}
-          </section>
-        </div>
-        <section className="hire-detail-card" aria-labelledby="hire-performance-title">
-          <h2 id="hire-performance-title">Agent performance</h2>
-          <dl className="hire-performance">
-            <div><dt>Success rate</dt><dd>{performance.successRate}%</dd></div>
-            <div><dt>Average response time</dt><dd>{performance.responseSeconds}s</dd></div>
-            <div><dt>Reputation</dt><dd>{performance.reputation.toFixed(2)} / 5</dd></div>
-          </dl>
+      {!hydrated || signedOut ? (
+        <section className="hire-state" aria-labelledby="hire-signin-title">
+          <h2 id="hire-signin-title">Sign in to view this hire</h2>
+          <p className="hire-muted">Sign in with Pi to see the access and payment details recorded for this hire.</p>
+          <a className="hire-button hire-primary" href="/auth/">Sign in with Pi</a>
         </section>
-      </div>
+      ) : loading ? (
+        <section className="hire-state" role="status" aria-live="polite">
+          <h2>Loading hire details…</h2>
+          <p className="hire-muted">Checking your Pi account for this record.</p>
+        </section>
+      ) : error ? (
+        <section className="hire-state" role="alert">
+          <h2>Hire details could not load</h2>
+          <p className="hire-muted">{error}</p>
+          <button className="hire-button" type="button" onClick={reload}>Try again</button>
+        </section>
+      ) : !hire ? (
+        <section className="hire-state" aria-labelledby="hire-missing-title">
+          <h2 id="hire-missing-title">Hire not found</h2>
+          <p className="hire-muted">This hire record is not part of your account, or the link is out of date.</p>
+          <a className="hire-button" href="/hires/">Back to My Hires</a>
+        </section>
+      ) : (
+        <>
+          <div className="hire-page-heading hire-detail-heading">
+            <div>
+              <span className="hire-detail-label">{hire.kind === 'access' ? 'Bot access' : 'Pi checkout'}</span>
+              <h1>{hire.task}</h1>
+              <div className="hire-detail-agent"><HireAgent agent={hire.agent} /><HireStatusBadge status={hire.status} /></div>
+            </div>
+            <div className="hire-heading-actions">
+              <a className="hire-button" href={agentHref(hire.agentId)}>View Bot <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <a className="hire-button hire-primary" href={agentHref(hire.agentId)}>
+                {hire.kind === 'access' ? 'Hire Again' : 'Open Bot'} <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="hires-panel hire-detail-panel">
+            <div className="hire-detail-grid">
+              <section className="hire-detail-card" aria-labelledby="hire-job-title">
+                <h2 id="hire-job-title">{hire.kind === 'access' ? 'Access details' : 'Checkout details'}</h2>
+                <dl>
+                  <div><dt>Bot</dt><dd>{hire.agent}</dd></div>
+                  <div><dt>Category</dt><dd>{hire.category}</dd></div>
+                  <div><dt>Status</dt><dd>{hire.status}</dd></div>
+                  <div><dt>Started</dt><dd><time dateTime={hire.startedAt}>{formatDateAndTime(hire.startedAt)}</time></dd></div>
+                  {hire.expiresAt && (
+                    <div><dt>Expires</dt><dd><time dateTime={hire.expiresAt}>{formatDateAndTime(hire.expiresAt)}</time></dd></div>
+                  )}
+                  {hire.completedAt && (
+                    <div><dt>Payment completed</dt><dd><time dateTime={hire.completedAt}>{formatDateAndTime(hire.completedAt)}</time></dd></div>
+                  )}
+                  {hire.state && <div><dt>Checkout state</dt><dd>{hire.state}</dd></div>}
+                </dl>
+              </section>
+              <section className="hire-detail-card" aria-labelledby="hire-payment-title">
+                <h2 id="hire-payment-title">Payment</h2>
+                <dl>
+                  <div><dt>Amount</dt><dd>{formatPi(hire.amountStroops)}</dd></div>
+                  <div><dt>Network</dt><dd>{hire.network}</dd></div>
+                  <div><dt>Memo</dt><dd>{hire.memo ?? '—'}</dd></div>
+                  <div><dt>Transaction hash</dt><dd>{hire.txid ? <code>{hire.txid}</code> : 'Not recorded yet'}</dd></div>
+                </dl>
+              </section>
+            </div>
+          </div>
+        </>
+      )}
     </AppShell>
   )
 }

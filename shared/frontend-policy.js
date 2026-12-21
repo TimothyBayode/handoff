@@ -47,6 +47,8 @@ export function deploymentConfig(scriptHashes = [], previewPaths = [], options =
       { src: '/settings$', status: 308, headers: { Location: '/settings/' } },
       { src: '/settings/$', dest: '/settings/index.html' },
       ...previewPaths.map(path => ({ src: `^${path.slice(0, -1)}/?$`, dest: `${path}index.html` })),
+      // Dynamic hire records share one pre-rendered account shell.
+      { src: '^/hires/[A-Za-z0-9_-]+/?$', dest: '/hires/detail/index.html' },
       { handle: 'filesystem' },
       { src: '/.*', status: 404, dest: '/404.html' }
     ],

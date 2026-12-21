@@ -141,10 +141,12 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   });
   app.get('/purchases',async (req,res) => {
     const {db,payments} = await services();
-    const pending = await db.query(`SELECT id,payment_id,state,amount_stroops,created_at FROM relay_intents
-      WHERE account_id=$1 AND network=$2 AND state IN ('open','approved') ORDER BY created_at DESC LIMIT 20`,
-      [req.commerceSession.account.id,config.network]);
-    res.json({entitlements:await payments.active(req.commerceSession.account.id),pending:pending.rows});
+    const pending = await db.query(`SELECT id,payment_id,state,agent,network,amount_stroops,memo,created_at,expires_at
+      FROM relay_intents WHERE account_id=$1 AND network=$2 AND state IN ('open','approved')
+      ORDER BY created_at DESC LIMIT 20`,[req.commerceSession.account.id,config.network]);
+    res.json({entitlements:await payments.active(req.commerceSession.account.id),pending:pending.rows.map(row => ({
+      ...row,created_at:Number(row.created_at),expires_at:Number(row.expires_at)
+    }))});
   });
   app.post('/intents',async (req,res) => res.status(201).json(
     await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));

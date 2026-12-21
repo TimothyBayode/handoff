@@ -76,7 +76,7 @@ test('frontend source, assets and runtime versions match their recorded baseline
     piAuth: 'src/pi-auth.ts'
   };
   for (const [name, path] of Object.entries(files)) {
-    const content = await readFile(new URL(`../frontend/${path}`, import.meta.url));
+    const content = (await readFile(new URL(`../frontend/${path}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
     assert.equal(createHash('sha256').update(content).digest('hex'), reference.fingerprints[name], `${name} changed from the recorded frontend baseline`);
   }
   for (const [name, digest] of Object.entries(reference.assets)) {
@@ -89,7 +89,7 @@ test('frontend source, assets and runtime versions match their recorded baseline
 });
 
 test('Docker builds the frontend before copying only the export into the runtime image', async () => {
-  const docker = await readFile(new URL('../Dockerfile', import.meta.url), 'utf8');
+  const docker = (await readFile(new URL('../Dockerfile', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
   const [build, runtime] = docker.split('FROM node:24-bookworm-slim\n');
   assert.match(build, /COPY frontend \.\/frontend/);
   assert.match(build, /COPY scripts\/build\.mjs \.\/scripts\/build\.mjs/);

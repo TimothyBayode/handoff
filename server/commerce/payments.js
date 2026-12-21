@@ -33,9 +33,14 @@ export function createPayments(database, pi, config, catalogue) {
     demand(session.scopes.includes('payments'),'PAYMENT_PERMISSION_REQUIRED','Sign in with Pi payment permission before checkout.',403);
   }
   async function active(accountId) {
-    const result = await database.query(`SELECT id,agent,network,starts_at,expires_at FROM relay_entitlements
-      WHERE account_id=$1 AND network=$2 AND expires_at>$3 ORDER BY expires_at DESC`,[accountId,config.network,Date.now()]);
-    return result.rows.map(row => ({...row,starts_at:Number(row.starts_at),expires_at:Number(row.expires_at)}));
+    const result = await database.query(`SELECT e.id,e.agent,e.network,e.starts_at,e.expires_at,
+      i.amount_stroops,i.memo,p.txid,p.completed_at
+      FROM relay_entitlements e
+      JOIN relay_payments p ON p.id=e.payment_id
+      JOIN relay_intents i ON i.id=p.intent_id
+      WHERE e.account_id=$1 AND e.network=$2 AND e.expires_at>$3 ORDER BY e.expires_at DESC`,[accountId,config.network,Date.now()]);
+    return result.rows.map(row => ({...row,starts_at:Number(row.starts_at),expires_at:Number(row.expires_at),
+      completed_at:row.completed_at===null||row.completed_at===undefined?null:Number(row.completed_at)}));
   }
   async function bind(paymentId, session) {
     const payment = await pi.payment(paymentId);

@@ -1,19 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Activity, BriefcaseBusiness, ChevronLeft, ChevronRight, CircleCheck, Timer, Wallet } from 'lucide-react'
+import { Activity, BriefcaseBusiness, ChevronLeft, ChevronRight, Clock3, Timer, Wallet } from 'lucide-react'
 import { agentAvatarUrl } from '../../agent-avatar'
 import {
-  formatCost, formatDate, hireHref, previewHires, relativeStart, summarizeHires,
+  formatDate, formatPi, hireHref, relativeStart, summarizeHires,
   type Hire, type HireStatus,
 } from '../../hires/data'
-
-const thumbnails = new Map(
-  [...new Set(previewHires.map((hire) => hire.agent))].map((agent) => [agent, agentAvatarUrl(agent)]),
-)
 
 export function HireAgent({ agent }: { agent: Hire['agent'] }) {
   return (
     <span className="hire-agent">
-      <img src={thumbnails.get(agent)} alt="" width={38} height={38} />
+      <img src={agentAvatarUrl(agent)} alt="" width={38} height={38} />
       <strong>{agent}</strong>
     </span>
   )
@@ -30,10 +26,10 @@ export function HireStatusBadge({ status }: { status: HireStatus }) {
 export function HireSummary({ hires }: { hires: Hire[] }) {
   const summary = summarizeHires(hires)
   const cards = [
-    { name: 'Total Hires', value: summary.total, icon: BriefcaseBusiness, note: 'All preview records' },
-    { name: 'Active Jobs', value: summary.live, icon: Activity, note: 'Jobs still in progress' },
-    { name: 'Completed', value: summary.completed, icon: CircleCheck, note: 'Jobs with finished results' },
-    { name: 'Total Spent', value: formatCost(summary.spentCents), icon: Wallet, note: 'Confirmed sample payments' },
+    { name: 'Total Hires', value: summary.total, icon: BriefcaseBusiness, note: 'Access and checkout records' },
+    { name: 'Active Access', value: summary.active, icon: Activity, note: 'Current 30-day bot access' },
+    { name: 'Pending', value: summary.pending, icon: Clock3, note: 'Checkouts awaiting Pi confirmation' },
+    { name: 'Total Spent', value: formatPi(summary.spentStroops), icon: Wallet, note: 'Confirmed Pi access payments' },
   ]
   return (
     <section className="hire-summary" aria-label="Hire summary">
@@ -64,13 +60,7 @@ export function ActiveHires({ hires }: { hires: Hire[] }) {
               <HireAgent agent={hire.agent} />
             </div>
             <h3>{hire.task}</h3>
-            {hire.step && <p className="hire-current-step">{hire.step}</p>}
-            {hire.status === 'Running' && hire.progress !== undefined && (
-              <div className="hire-progress">
-                <progress value={hire.progress} max={100} aria-label="Job progress" />
-                <span>{hire.progress}%</span>
-              </div>
-            )}
+            <p className="hire-current-step">{hire.category}</p>
             <div className="hire-live-footer">
               <time dateTime={hire.startedAt}>
                 <Timer size={14} aria-hidden="true" />
@@ -89,7 +79,10 @@ export function ActiveHires({ hires }: { hires: Hire[] }) {
 
 const PAGE_SIZE = 10
 
-export function HireList({ hires }: { hires: Hire[] }) {
+export function HireList({ hires, emptyMessage = 'No hires match your filters.' }: {
+  hires: Hire[]
+  emptyMessage?: string
+}) {
   const [page, setPage] = useState(1)
   useEffect(() => setPage(1), [hires])
   const totalPages = Math.max(1, Math.ceil(hires.length / PAGE_SIZE))
@@ -103,14 +96,14 @@ export function HireList({ hires }: { hires: Hire[] }) {
         <h2 id="all-hires-title">All Hires</h2>
       </div>
       {hires.length === 0 ? (
-        <p className="hire-empty" role="status">No hires match your filters.</p>
+        <p className="hire-empty" role="status">{emptyMessage}</p>
       ) : (
         <>
           <div className="hire-table-wrap">
             <table className="hire-table">
               <thead>
                 <tr>
-                  {['Agent', 'Task', 'Category', 'Status', 'Cost', 'Date', 'View'].map((heading) => (
+                  {['Bot', 'Record', 'Category', 'Status', 'Cost', 'Date', 'View'].map((heading) => (
                     <th key={heading} scope="col">{heading}</th>
                   ))}
                 </tr>
@@ -122,7 +115,7 @@ export function HireList({ hires }: { hires: Hire[] }) {
                     <td>{hire.task}</td>
                     <td>{hire.category}</td>
                     <td><HireStatusBadge status={hire.status} /></td>
-                    <td>{formatCost(hire.costCents)}</td>
+                    <td>{formatPi(hire.amountStroops)}</td>
                     <td><time dateTime={hire.startedAt}>{formatDate(hire.startedAt)}</time></td>
                     <td><a className="hire-text-link" href={hireHref(hire.id)} aria-label={`View hire: ${hire.task}`}>View <ChevronRight size={14} aria-hidden="true" /></a></td>
                   </tr>
@@ -139,7 +132,7 @@ export function HireList({ hires }: { hires: Hire[] }) {
                     <ChevronRight size={18} aria-hidden="true" />
                   </div>
                   <h3 className="hire-mobile-task">{hire.task}</h3>
-                  <div className="hire-mobile-meta"><span>{hire.category}</span><strong>{formatCost(hire.costCents)}</strong></div>
+                  <div className="hire-mobile-meta"><span>{hire.category}</span><strong>{formatPi(hire.amountStroops)}</strong></div>
                   <div className="hire-mobile-meta">
                     <time dateTime={hire.startedAt}>{formatDate(hire.startedAt)}</time>
                   </div>

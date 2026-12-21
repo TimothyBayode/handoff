@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { usePopover } from './use-popover'
 
-const sortOptions = ['Relevance', 'Top rated', 'Most popular'] as const
+const sortOptions = ['Name A–Z', 'Price: low to high', 'Price: high to low'] as const
 export type AgentSort = (typeof sortOptions)[number]
 
 export default function SortMenu({

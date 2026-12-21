@@ -6,6 +6,8 @@ import { createModel } from './model.js';
 import { createActivation } from './activation.js';
 import { HandoffError, demand } from './errors.js';
 import { localFrontendPolicy } from './frontend-policy.js';
+import { BUILT_IN_AGENTS } from './commerce/agents.js';
+import { formatAmount } from '../shared/invoices.js';
 
 const defaultFrontendDir = fileURLToPath(new URL('../frontend/out/', import.meta.url));
 const sharedDir = fileURLToPath(new URL('../shared/', import.meta.url));
@@ -50,6 +52,11 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
     } catch (error) { next(error); }
   });
   app.get('/healthz', (_req, res) => res.json({ ok: true, mode: 'local' }));
+  // The local workspace serves the built-in hosted bot catalogue read-only.
+  app.get('/api/commerce/agents', (_req, res) => res.json({
+    agents: BUILT_IN_AGENTS.map(({ id, title, description, category, author, price }) =>
+      ({ id, title, description, category, author, price: formatAmount(price) }))
+  }));
   app.get('/api/bootstrap', (req, res) => {
     const now = Date.now();
     for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
@@ -104,6 +111,12 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
   app.use('/api', (_req, _res, next) => next(new HandoffError('NOT_FOUND', 'This endpoint was not found.', 404)));
   app.use('/shared', express.static(sharedDir));
   app.use(express.static(frontendDir, { extensions: ['html'] }));
+  // Dynamic hire detail URLs use the same pre-rendered account shell.
+  app.get(/^\/hires\/(?!detail\/?$)[A-Za-z0-9_-]+\/?$/, (_req, res, next) => {
+    res.sendFile('hires/detail/index.html', { root: frontendDir }, error => {
+      if (error && !res.headersSent) next(error.code === 'ENOENT' ? undefined : error);
+    });
+  });
   app.use((_req, _res, next) => next(new HandoffError('NOT_FOUND', 'This page was not found.', 404)));
   app.use((error, _req, res, _next) => {
     if (error instanceof HandoffError) return res.status(error.status).json({ code: error.code, error: error.message });

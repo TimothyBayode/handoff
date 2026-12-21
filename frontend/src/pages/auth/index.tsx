@@ -4,18 +4,18 @@ import { navigate } from '../../navigate'
 import { fetchCommerceConfig, fetchCommerceSession, signInMessage, signInWithPi } from '../../pi-auth'
 
 const scrollerSeeds = [
-  'Buyer Persona Builder',
-  'HubSpot App Marketplace Scout',
-  'Domain Idea Generator',
-  'Prospect Research by Sell',
-  'Video Script Generator',
-  'Recent LinkedIn Post',
-  'Build Your Brand DNA',
-  'Meme Maker',
-  'Customer Success Companion',
-  'Campaign Copy Studio',
-  'Meeting Notes Assistant',
-  'Sales Email Coach',
+  'Follow-up Desk',
+  'Recap Desk',
+  'Support Reply Desk',
+  'Prospect Brief Desk',
+  'Invoice follow-ups',
+  'Meeting recaps',
+  'Support replies',
+  'Prospect briefs',
+  'Source-linked drafts',
+  'Review queues',
+  'CSV exports',
+  'Pi checkout',
 ]
 
 const scrollerAvatars = scrollerSeeds.map(agentAvatarUrl)
@@ -66,7 +66,7 @@ export default function AuthPage() {
     <main className="auth-page">
       <div
         className="auth-avatar-marquee auth-avatar-marquee--reverse"
-        aria-label="Sample AI agent avatars"
+        aria-label="Hosted bot avatars"
       >
         <div className="auth-avatar-track">
           {[...scrollerAvatars, ...scrollerAvatars].reverse().map((src, index) => (
@@ -83,7 +83,7 @@ export default function AuthPage() {
         <h1 id="auth-title">Sign In to Continue</h1>
         <p className="auth-agreement">
           By connecting your Pi profile, you agree to our<br className="auth-agreement-break" />{' '}
-          <a href="/privacy/#marketplace-preview">Terms of Service</a> and our{' '}
+          <a href="/privacy/#hosted-bots">Terms of Service</a> and our{' '}
           <a href="/privacy/">Privacy Policy</a>
         </p>
 
@@ -105,7 +105,7 @@ export default function AuthPage() {
         <p className="auth-feedback" role="status">{feedback}</p>
       </section>
 
-      <div className="auth-avatar-marquee" aria-label="Sample AI agent avatars">
+      <div className="auth-avatar-marquee" aria-label="Hosted bot avatars">
         <div className="auth-avatar-track">
           {[...scrollerAvatars, ...scrollerAvatars].map((src, index) => (
             <img key={index} src={src} alt="" width={128} height={128} />

@@ -58,7 +58,7 @@ let sdkInitPromise: Promise<void> | null = null;
 
 // Pi Browser frames the app from a PiNet origin and iOS blocks third-party cookies there.
 // Keeping the confirmed session token lets `/session` work even when the cookie is withheld.
-function readSessionToken(): string | null {
+export function readSessionToken(): string | null {
   try {
     return globalThis.sessionStorage?.getItem(SESSION_TOKEN_KEY) ?? null;
   } catch {
@@ -282,6 +282,7 @@ export async function signInWithPi(
   if (!session || session.id !== account?.id) {
     throw commerceError('Handoff could not confirm your session.', 'SESSION_NOT_CONFIRMED');
   }
+  refreshCommerceSession();
   return session;
 }
 
