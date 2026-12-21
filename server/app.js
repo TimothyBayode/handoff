@@ -117,6 +117,12 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
       if (error && !res.headersSent) next(error.code === 'ENOENT' ? undefined : error);
     });
   });
+  // Dynamic activity detail URLs use the same pre-rendered account shell.
+  app.get(/^\/activity\/(?!detail\/?$)[A-Za-z0-9_-]+\/?$/, (_req, res, next) => {
+    res.sendFile('activity/detail/index.html', { root: frontendDir }, error => {
+      if (error && !res.headersSent) next(error.code === 'ENOENT' ? undefined : error);
+    });
+  });
   app.use((_req, _res, next) => next(new HandoffError('NOT_FOUND', 'This page was not found.', 404)));
   app.use((error, _req, res, _next) => {
     if (error instanceof HandoffError) return res.status(error.status).json({ code: error.code, error: error.message });

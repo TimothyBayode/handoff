@@ -19,7 +19,7 @@ import SignInButton from './sign-in-button'
 const navigationItems = [
   { label: 'Discover', icon: Compass, href: '/agents/' },
   { label: 'My Hires', icon: BriefcaseBusiness, href: '/hires/' },
-  { label: 'Activity', icon: Activity },
+  { label: 'Activity', icon: Activity, href: '/activity/' },
   { label: 'Transactions', icon: ReceiptText },
   { label: 'Ask Handoff', icon: BotMessageSquare },
 ]
@@ -28,17 +28,17 @@ export default function SiteHeader({
   page = 'discover',
   onAskHandoff,
 }: {
-  page?: 'discover' | 'hires'
+  page?: 'discover' | 'hires' | 'activity'
   onAskHandoff?: () => void
 }) {
-  const currentIndex = page === 'hires' ? 1 : 0
+  const currentIndex = page === 'activity' ? 2 : page === 'hires' ? 1 : 0
   const [activeIndex, setActiveIndex] = useState(currentIndex)
   const [navHidden, setNavHidden] = useState(false)
   const navigation = useRef<HTMLElement>(null)
   const dark = useTheme() === 'dark'
   const { account } = useCommerceAccountState()
-  // Discover swaps the account controls for one sign-in action until a Pi session exists.
-  const signedOut = page === 'discover' && !account
+  // Keep account controls hidden until a Pi session exists on every page.
+  const signedOut = !account
 
   // Keep signed-in visits in this document; a full load drops the Pi Browser session.
   function handleLink(event: MouseEvent<HTMLAnchorElement>) {
@@ -160,7 +160,7 @@ export default function SiteHeader({
               <span className="nav-label">{label}</span>
             </>
           )
-          if (href && (index !== 0 || page === 'hires')) {
+          if (href && (index !== 0 || page !== 'discover')) {
             return (
               <a
                 key={label}

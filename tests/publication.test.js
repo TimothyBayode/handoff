@@ -16,6 +16,9 @@ test('Vercel uses the static frontend export and generated deployment configurat
   assert.equal(output.routes[0].src, '/.*');
   assert.equal(output.routes[0].continue, true);
   const csp = output.routes[0].headers['Content-Security-Policy'];
+  assert.ok(output.routes.some(route => route.src === '^/hires/[A-Za-z0-9_-]+/?$' && route.dest === '/hires/detail/index.html'));
+  assert.ok(output.routes.some(route =>
+    route.src === '^/activity/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/activity/detail/index.html'));
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   assert.match(csp, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com\/embed\/;/);

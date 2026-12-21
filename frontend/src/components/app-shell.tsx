@@ -8,15 +8,16 @@ export default function AppShell({
   after,
   children,
 }: {
-  page?: 'discover' | 'hires'
+  page?: 'discover' | 'hires' | 'activity'
   onAskHandoff?: () => void
   search?: ReactNode
   after?: ReactNode
   children: ReactNode
 }) {
-  const workspace = search || page !== 'hires'
+  const workspace = Boolean(search) || page === 'discover'
+  const pageClass = page === 'discover' ? '' : ` ${page}-shell`
   return (
-    <div className={`app-shell${page === 'hires' ? ' hires-shell' : ''}`} id="top">
+    <div className={`app-shell${pageClass}`} id="top">
       <SiteHeader page={page} onAskHandoff={onAskHandoff} />
       <main className={workspace ? 'workspace' : 'hires-workspace'}>
         {search}

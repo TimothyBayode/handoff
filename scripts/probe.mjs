@@ -272,8 +272,8 @@ async function checkMarketplace(base, label) {
       const style = getComputedStyle(node);
       const bounds = node.getBoundingClientRect();
       return style.position === 'fixed' && bounds.bottom <= innerHeight && bounds.bottom > innerHeight - 100 &&
-        [...node.querySelectorAll('button')].every(button => button.hasAttribute('aria-label') &&
-          getComputedStyle(button.querySelector('.nav-label')).display === 'none');
+        [...node.querySelectorAll('.nav-item')].every(item => item.hasAttribute('aria-label') &&
+          getComputedStyle(item.querySelector('.nav-label')).display === 'none');
     }), `${label}: mobile navigation floats at the bottom and shows icons only`);
     await page.evaluate(async () => {
       scrollTo(0, 80);
@@ -281,8 +281,10 @@ async function checkMarketplace(base, label) {
     });
     verify(await page.$eval('.main-nav', node => scrollY > 0 && !node.hasAttribute('data-scroll-hidden') &&
       getComputedStyle(node).opacity === '1'), `${label}: mobile navigation stays visible if the page restores its scroll position`);
-    await page.click('.main-nav button[aria-label="Activity"]');
-    await page.waitForSelector('.main-nav button[aria-label="Activity"][aria-pressed="true"]');
+    await page.click('.main-nav button[aria-label="Transactions"]');
+    await page.waitForSelector('.main-nav button[aria-label="Transactions"][aria-pressed="true"]');
+    verify(await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/'),
+      `${label}: the Activity navigation item links to the activity page`);
     await page.mouse.move(195, 450);
     await page.mouse.wheel({deltaY:240});
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.main-nav')).visibility === 'hidden');
@@ -348,13 +350,9 @@ async function checkHires(base, label) {
       await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
       await page.$eval('.main-nav a[aria-label="My Hires"]', link => link.getAttribute('aria-current') === 'page'),
     `${label}: signed-out My Hires asks the visitor to sign in with Pi`);
-    verify(await page.$('.notification-badge') === null, `${label}: signed-out visitors have no fake unread notification badge`);
-    await page.click('.notification');
-    await page.waitForSelector('.notification-panel');
-    verify((await page.$$('.notification-item')).length === 0 &&
-      await page.$eval('.notification-empty', node => node.textContent.includes('Sign in with Pi to see your bot access')),
-    `${label}: the notifications panel has an honest signed-out state`);
-    await page.click('.notification-panel .popover-close');
+    verify(await page.$('.notification') === null && await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out My Hires shows the shared guest sign-in header`);
 
     const detailId = '6b0e83c5-6607-4f53-9a12-2d9c0d1e0001';
     await page.goto(new URL(`/hires/${detailId}/`, base).href, {waitUntil:'networkidle0'});
@@ -379,6 +377,57 @@ async function checkHires(base, label) {
       return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(hiresUrl).origin;
     });
     verify(externalRequests.length === 0, `${label}: hire pages make no third-party requests`);
+  } finally { await context.close(); }
+}
+
+async function checkActivity(base, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const activityUrl = new URL('/activity/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, activityUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(activityUrl, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === '/activity/' &&
+      await page.title() === 'Activity - Handoff' &&
+      await page.$$eval('.activity-event, .activity-panel, .activity-counts', nodes => nodes.length === 0),
+    `${label}: Activity opens without seeded sample events or hardcoded counts`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to view your activity')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
+      await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('aria-current') === 'page'),
+    `${label}: signed-out Activity asks the visitor to sign in with Pi`);
+    verify(await page.$('.notification') === null && await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out Activity shows the shared guest sign-in header`);
+
+    const detailId = 'activity-example';
+    await page.goto(new URL(`/activity/${detailId}/`, base).href, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === `/activity/${detailId}/` &&
+      await page.title() === 'Activity Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this activity') &&
+      await page.$eval('.hire-back', link => link.getAttribute('href') === '/activity/') &&
+      await page.$('.activity-detail-heading') === null,
+    `${label}: a dynamic activity detail URL is served by the account shell with an honest signed-out state`);
+    await page.goto(new URL('/activity/detail/', base).href, {waitUntil:'networkidle0'});
+    verify(await page.title() === 'Activity Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this activity'),
+    `${label}: the pre-rendered activity detail shell is also available directly`);
+    await page.goto(activityUrl, {waitUntil:'networkidle0'});
+    verify(await page.$eval('.main-nav a[aria-label="Discover"]', link => link.getAttribute('href') === '/agents/'),
+      `${label}: signed-out Activity can navigate back to Discover`);
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, activityUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: activity pages only trigger the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(activityUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: activity pages make no third-party requests`);
   } finally { await context.close(); }
 }
 
@@ -503,6 +552,7 @@ try {
   await checkLanding(base, 'local');
   await checkMarketplace(base, 'local');
   await checkHires(base, 'local');
+  await checkActivity(base, 'local');
   await checkAuth(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
 
@@ -515,6 +565,9 @@ try {
   verify(deployment.routes.some(route =>
     route.src === '^/hires/[A-Za-z0-9_-]+/?$' && route.dest === '/hires/detail/index.html'),
   'the deployment config rewrites dynamic hire detail URLs to the account shell');
+  verify(deployment.routes.some(route =>
+    route.src === '^/activity/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/activity/detail/index.html'),
+  'the deployment config rewrites dynamic activity detail URLs to the account shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
   // The standalone static probe host mounts the same read-only catalogue the local backend serves.
   staticApp.get('/api/commerce/agents', async (_req, res, next) => {
@@ -540,6 +593,7 @@ try {
     await checkLanding(previewBase, 'catalogue');
     await checkMarketplace(previewBase, 'catalogue');
     await checkHires(previewBase, 'catalogue');
+    await checkActivity(previewBase, 'catalogue');
     await checkAuth(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);
