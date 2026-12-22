@@ -23,7 +23,7 @@ function eventLink(event: ActivityEvent) {
   if (event.hireId) {
     return (
       <a className="activity-link" href={hireHref(event.hireId)}>
-        View Hire <ArrowUpRight size={14} aria-hidden="true" />
+        View Hire
       </a>
     )
   }

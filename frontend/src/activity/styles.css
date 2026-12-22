@@ -168,7 +168,7 @@
 }
 .activity-event-title {
   margin: 4px 0 0;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: var(--catalogue-control-size);
   line-height: 1.5;
   overflow-wrap: anywhere;
