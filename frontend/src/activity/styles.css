@@ -224,14 +224,6 @@
   font-size: var(--catalogue-control-size);
 }
 
-.activity-ask .activity-ask-answer {
-  margin: 12px 0 0;
-}
-.activity-ask {
-  border-radius: 20px;
-  background: var(--background);
-}
-
 .activity-detail {
   width: min(100%, 900px);
   margin-inline: auto;

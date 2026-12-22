@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import AppShell from '../components/app-shell'
-import ActivityAskHandoff from '../components/activity/ask-handoff'
 import ActivityTimeline from '../components/activity/activity-timeline'
 import ExportDialog from '../components/activity/export-dialog'
 import SearchBar from '../components/search-bar'
@@ -158,13 +157,6 @@ export default function ActivityPage() {
             </div>
 
             <ActivityTimeline events={filtered} />
-
-            <ActivityAskHandoff
-              hires={hires}
-              devices={devices}
-              events={filtered}
-              onFilter={setFilter}
-            />
           </div>
         </>
       )}
