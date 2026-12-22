@@ -630,9 +630,9 @@
   .hire-detail-card dl > div { grid-template-columns: minmax(0, 1fr); }
 }
 
-.device-pairing { padding-top: 18px; border-top: 1px solid var(--border); }
-.hires-panel > .device-pairing { padding-top: 0; border-top: 0; }
-.device-pairing-heading { align-items: flex-start; flex-wrap: wrap; }
+.device-pairing-panel,
+.device-list-panel { gap: 16px; }
+.device-pairing-heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 0; }
 .device-pairing-heading p { margin-top: 3px; max-width: 70ch; }
 .device-pairing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
 .device-pairing-card { align-items: flex-start; }
@@ -640,7 +640,6 @@
   display: grid;
   justify-items: start;
   gap: 10px;
-  margin-top: 12px;
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -660,8 +659,8 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
-.device-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
-.device-list-heading h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.device-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.device-list-heading h2 { margin: 0; font-size: var(--catalogue-section-size); font-weight: 600; line-height: 1.25; }
 .device-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .device-item {
   display: flex;

@@ -133,9 +133,7 @@ export default function MyHiresPage() {
                 : 'You have not hired a hosted bot yet. Browse the marketplace to get 30-day access.'}
             />
           </div>
-          <div className="hires-panel hires-devices-panel">
-            <DevicePairing hires={hires} devices={devices} catalogue={catalogue} onChanged={reload} />
-          </div>
+          <DevicePairing hires={hires} devices={devices} catalogue={catalogue} onChanged={reload} />
         </>
       )}
       <ExportDialog popover={exporter} hires={filtered} />
