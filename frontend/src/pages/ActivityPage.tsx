@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Clock3, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import AppShell from '../components/app-shell'
 import ActivityAskHandoff from '../components/activity/ask-handoff'
 import ActivityTimeline from '../components/activity/activity-timeline'
@@ -12,14 +12,12 @@ import {
   buildActivityEvents,
   filterActivityEvents,
   type ActivityFilter,
-  type ActivityPeriod,
 } from '../activity/data'
 import { useAccountData } from '../purchases'
 
 export default function ActivityPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ActivityFilter>('All')
-  const [period, setPeriod] = useState<ActivityPeriod>('Today')
   const filterBar = useRef<HTMLDivElement>(null)
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
@@ -30,8 +28,8 @@ export default function ActivityPage() {
     [hires, devices, catalogue],
   )
   const filtered = useMemo(
-    () => filterActivityEvents(events, filter, period, query),
-    [events, filter, period, query],
+    () => filterActivityEvents(events, filter, 'All time', query),
+    [events, filter, query],
   )
   const counts = activityCounts(filtered)
   const ready = hydrated && !signedOut && !loading && !error
@@ -76,7 +74,7 @@ export default function ActivityPage() {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [filter, ready, period])
+  }, [filter, ready])
 
   return (
     <AppShell
@@ -90,6 +88,21 @@ export default function ActivityPage() {
           entityLabel="Event"
           placeholder="Search activity…"
           type="search"
+          action={(
+            <button
+              ref={exporter.trigger}
+              className="icon-button export-toggle"
+              type="button"
+              aria-label="Export activity"
+              aria-haspopup="dialog"
+              aria-controls={exporter.id}
+              aria-expanded={exporter.open}
+              title="Export activity"
+              onClick={exporter.toggle}
+            >
+              <Download size={20} aria-hidden="true" />
+            </button>
+          )}
         />
       )}
     >
@@ -114,34 +127,10 @@ export default function ActivityPage() {
         </section>
       ) : (
         <>
-          <div className="hire-page-heading activity-page-heading">
-            <div>
+          <div className="hires-panel activity-panel">
+            <div className="activity-panel-heading">
               <h1>Activity</h1>
             </div>
-            <div className="hire-heading-actions">
-              <button
-                ref={exporter.trigger}
-                className="hire-button"
-                type="button"
-                aria-haspopup="dialog"
-                aria-controls={exporter.id}
-                aria-expanded={exporter.open}
-                onClick={exporter.toggle}
-              >
-                <Download size={16} aria-hidden="true" /> Export
-              </button>
-              <button
-                className="hire-button"
-                type="button"
-                aria-label={`Time period: ${period}. Switch to ${period === 'Today' ? 'All time' : 'Today'}`}
-                onClick={() => setPeriod(period === 'Today' ? 'All time' : 'Today')}
-              >
-                <Clock3 size={16} aria-hidden="true" /> {period}
-              </button>
-            </div>
-          </div>
-
-          <div className="hires-panel activity-panel">
             <div className="activity-counts" aria-label="Activity summary">
               <span><strong>{counts.activities}</strong> Activities</span>
               <span><strong>{counts.hires}</strong> Hires</span>
