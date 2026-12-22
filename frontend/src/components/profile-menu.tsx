@@ -65,7 +65,7 @@ export default function ProfileMenu() {
             )}
             <nav aria-label="Account navigation">
               {account && (
-                <a href="/ask-grid/">
+                <a href="/ask/">
                   <BotMessageSquare size={16} aria-hidden="true" />
                   Ask Grid
                 </a>

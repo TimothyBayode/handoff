@@ -1,44 +1,17 @@
-import { PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
+import { SquarePen } from 'lucide-react'
 import { conversationDateLabel, type AskConversation } from '../../ask-grid/data'
 
 export default function ConversationHistory({
   conversations,
   activeId,
-  collapsed,
-  onToggle,
   onSelect,
   onNew,
 }: {
   conversations: AskConversation[]
   activeId: string | null
-  collapsed: boolean
-  onToggle: () => void
   onSelect: (id: string) => void
   onNew: () => void
 }) {
-  if (collapsed) {
-    return (
-      <aside className="hires-panel ask-history-panel is-collapsed" aria-label="Conversations">
-        <button
-          type="button"
-          className="ask-history-icon"
-          aria-label="Show conversations"
-          onClick={onToggle}
-        >
-          <PanelLeftOpen size={18} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="ask-history-icon"
-          aria-label="New conversation"
-          onClick={onNew}
-        >
-          <SquarePen size={17} aria-hidden="true" />
-        </button>
-      </aside>
-    )
-  }
-
   return (
     <aside className="hires-panel ask-history-panel" aria-label="Conversations">
       <div className="ask-history-head">
@@ -52,15 +25,6 @@ export default function ConversationHistory({
             onClick={onNew}
           >
             <SquarePen size={17} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="ask-history-icon"
-            aria-label="Collapse conversations"
-            title="Collapse conversations"
-            onClick={onToggle}
-          >
-            <PanelLeftClose size={18} aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -22,9 +22,6 @@
   width: min(100%, 978px);
   margin-inline: auto;
 }
-.ask-grid-layout.is-collapsed {
-  grid-template-columns: 56px minmax(0, 720px);
-}
 .ask-history-panel {
   position: sticky;
   top: calc(var(--header-height) + 24px);
@@ -35,12 +32,6 @@
   padding: 14px;
   overflow-y: auto;
   border-radius: 22px;
-}
-.ask-history-panel.is-collapsed {
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  overflow: visible;
 }
 .ask-history-head {
   display: flex;
@@ -651,8 +642,7 @@
 }
 
 @media (max-width: 1024px) {
-  .ask-grid-layout,
-  .ask-grid-layout.is-collapsed {
+  .ask-grid-layout {
     grid-template-columns: minmax(0, 720px);
   }
   .ask-history-panel {

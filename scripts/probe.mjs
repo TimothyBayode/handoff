@@ -281,7 +281,7 @@ async function checkMarketplace(base, label) {
     });
     verify(await page.$eval('.main-nav', node => scrollY > 0 && !node.hasAttribute('data-scroll-hidden') &&
       getComputedStyle(node).opacity === '1'), `${label}: mobile navigation stays visible if the page restores its scroll position`);
-    verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link => link.getAttribute('href') === '/ask-grid/') &&
+    verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link => link.getAttribute('href') === '/ask/') &&
       await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/') &&
       await page.$eval('.main-nav a[aria-label="Transactions"]', link => link.getAttribute('href') === '/transactions/'),
     `${label}: the Ask Handoff, Activity, and Transactions navigation items link to their pages`);
@@ -484,13 +484,13 @@ async function checkAskGrid(base, label) {
   const context = await browser.createBrowserContext();
   try {
     const page = await context.newPage();
-    const askUrl = new URL('/ask-grid/', base).href;
+    const askUrl = new URL('/ask/', base).href;
     const requests = [];
     page.on('request', request => requests.push(request.url()));
     trackErrors(page, askUrl);
     await page.setViewport({width:1280,height:950});
     await page.goto(askUrl, {waitUntil:'networkidle0'});
-    verify(new URL(page.url()).pathname === '/ask-grid/' &&
+    verify(new URL(page.url()).pathname === '/ask/' &&
       await page.title() === 'Ask Grid - Handoff' &&
       await page.$$eval('.ask-history-panel, .ask-agent-card, .ask-compare-panel, .ask-suggestion', nodes => nodes.length === 0),
     `${label}: Ask Grid opens without saved conversations, sample recommendations, or prompts`);
@@ -502,7 +502,7 @@ async function checkAskGrid(base, label) {
       await page.$('.ask-nav') === null,
     `${label}: Ask Grid keeps the standard header with no separate navigation sidebar`);
     verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link =>
-      link.getAttribute('href') === '/ask-grid/' &&
+      link.getAttribute('href') === '/ask/' &&
       link.getAttribute('aria-current') === 'page' &&
       link.classList.contains('active')) &&
       await page.$eval('.main-nav a[aria-label="Discover"]', link => link.getAttribute('href') === '/agents/') &&
@@ -667,7 +667,7 @@ try {
     route.src === '^/transactions/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/transactions/detail/index.html'),
   'the deployment config rewrites dynamic transaction detail URLs to the account shell');
   verify(deployment.routes.some(route =>
-    route.src === '^/ask-grid/?$' && route.dest === '/ask-grid/index.html'),
+    route.src === '^/ask/?$' && route.dest === '/ask/index.html'),
   'the deployment config serves the pre-rendered Ask Grid shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
   // The standalone static probe host mounts the same read-only catalogue the local backend serves.

@@ -28,7 +28,7 @@ export function pageForPath(pathname: string) {
   if (['/transactions', '/transactions/', '/transactions/index.html'].includes(pathname))
     return 'transactions'
   if (isTransactionDetailPath(pathname)) return 'transaction-detail'
-  if (['/ask-grid', '/ask-grid/', '/ask-grid/index.html'].includes(pathname))
+  if (['/ask', '/ask/', '/ask/index.html'].includes(pathname))
     return 'ask-grid'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'

@@ -1,7 +1,7 @@
 const NAVIGATION_EVENT = 'handoff:navigate'
 const LAST_PATH_KEY = 'handoff.last-path'
 
-const restoreTargets = ['/agents/', '/hires/', '/activity/', '/transactions/', '/ask-grid/']
+const restoreTargets = ['/agents/', '/hires/', '/activity/', '/transactions/', '/ask/']
 
 function storage(): Storage | null {
   try {
@@ -17,7 +17,7 @@ function normalizePathname(pathname: string) {
   if (pathname === '/activity' || pathname === '/activity/index.html') return '/activity/'
   if (pathname === '/transactions' || pathname === '/transactions/index.html')
     return '/transactions/'
-  if (pathname === '/ask-grid' || pathname === '/ask-grid/index.html') return '/ask-grid/'
+  if (pathname === '/ask' || pathname === '/ask/index.html') return '/ask/'
   return pathname
 }
 

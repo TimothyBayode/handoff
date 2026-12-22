@@ -21,7 +21,7 @@ const navigationItems = [
   { label: 'My Hires', icon: BriefcaseBusiness, href: '/hires/' },
   { label: 'Activity', icon: Activity, href: '/activity/' },
   { label: 'Transactions', icon: ReceiptText, href: '/transactions/' },
-  { label: 'Ask Handoff', icon: BotMessageSquare, href: '/ask-grid/' },
+  { label: 'Ask Handoff', icon: BotMessageSquare, href: '/ask/' },
 ]
 
 export default function SiteHeader({

@@ -95,7 +95,6 @@ export default function AskGridPage() {
   const { account, catalogue, catalogueLoading, loading, signedOut, error, hydrated, reload } = useAccountData()
   const [conversations, setConversations] = useState<AskConversation[]>([])
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
-  const [historyCollapsed, setHistoryCollapsed] = useState(false)
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [historyOwner, setHistoryOwner] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -324,12 +323,10 @@ export default function AskGridPage() {
           <button className="hire-button" type="button" onClick={reload}>Try again</button>
         </section>
       ) : (
-        <div className={`ask-grid-layout${historyCollapsed ? ' is-collapsed' : ''}`}>
+        <div className="ask-grid-layout">
           <ConversationHistory
             conversations={conversations}
             activeId={activeConversationId}
-            collapsed={historyCollapsed}
-            onToggle={() => setHistoryCollapsed(current => !current)}
             onSelect={selectConversation}
             onNew={startNewConversation}
           />
