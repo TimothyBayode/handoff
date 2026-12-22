@@ -179,24 +179,13 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.activity-event-description {
-  margin: 10px 0 0;
-  color: var(--foreground);
-  font-size: var(--catalogue-body-size);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
 .activity-event-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
-}
-.activity-event-category {
-  color: var(--muted-foreground);
-  font-size: 12px;
 }
 .activity-link {
   display: inline-flex;

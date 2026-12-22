@@ -76,9 +76,7 @@ export default function ActivityTimeline({ events }: { events: ActivityEvent[] }
                     </div>
                     <time dateTime={event.timestamp}>{event.time}</time>
                   </div>
-                  <p className="activity-event-description">{event.description}</p>
                   <div className="activity-event-foot">
-                    <span className="activity-event-category">{event.category}</span>
                     {eventLink(event)}
                   </div>
                 </div>
