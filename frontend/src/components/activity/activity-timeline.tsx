@@ -4,7 +4,7 @@ import {
   explorerTxHref,
   type ActivityEvent,
 } from '../../activity/data'
-import { hireHref } from '../../hires/data'
+import { hireHref, relativeStart } from '../../hires/data'
 import ActivityIcon from './activity-icon'
 
 function eventLink(event: ActivityEvent) {
@@ -74,9 +74,9 @@ export default function ActivityTimeline({ events }: { events: ActivityEvent[] }
                       <p className="activity-event-type">{event.type}</p>
                       <p className="activity-event-title">{event.title}</p>
                     </div>
-                    <time dateTime={event.timestamp}>{event.time}</time>
                   </div>
                   <div className="activity-event-foot">
+                    <time dateTime={event.timestamp}>{relativeStart(event.timestamp)}</time>
                     {eventLink(event)}
                   </div>
                 </div>

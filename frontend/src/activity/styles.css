@@ -173,19 +173,19 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.activity-event-head time {
-  flex: none;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  white-space: nowrap;
-}
 .activity-event-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 12px;
   margin-top: 12px;
+}
+.activity-event-foot time {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
 }
 .activity-link {
   display: inline-flex;
@@ -195,10 +195,6 @@
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
-}
-.activity-link:hover {
-  color: var(--foreground);
-  text-decoration: underline;
 }
 .activity-link svg {
   flex: none;
