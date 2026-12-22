@@ -636,6 +636,12 @@
 .device-pairing-heading p { margin-top: 3px; max-width: 70ch; }
 .device-pairing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
 .device-pairing-card { align-items: flex-start; }
+.device-pairing-card .hire-button {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
 .device-pairing-code-panel {
   display: grid;
   justify-items: start;
