@@ -44,6 +44,14 @@ shell or ignored `.env`. The command checks the network and feature flags, then
 queries Postgres over verified TLS to check connectivity and schema permissions.
 It does not create tables, change configuration, or contact Pi.
 
+Handoff enables Row Level Security on all of its tables in the database schema.
+The server connects directly as the table owner, while Supabase's public
+`anon` and `authenticated` API roles are denied access; do not add permissive
+policies for those roles. Deploying this version applies the RLS migration on
+startup. To resolve a Supabase advisor warning immediately without waiting for a
+deployment, run the migration statements from
+`server/commerce/database.js` (migration 5) in the Supabase SQL editor.
+
 ## Verify the result
 
 1. After the authorized deployment, `GET /api/commerce/config` should report

@@ -110,7 +110,17 @@ async function machine(path,body) {
 }
 
 test('commerce schema records its applied migration',async()=>{
-  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4}]);
+  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4},{version:5}]);
+});
+test('commerce tables enable row level security against public API access',async()=>{
+  const rows=(await db.query(`SELECT c.relname AS name, c.relrowsecurity AS enabled
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind='r' ORDER BY c.relname`)).rows;
+  assert.deepEqual(rows.map(row=>row.name),[
+    'relay_accounts','relay_agents','relay_auth_limits','relay_devices','relay_entitlements',
+    'relay_intents','relay_pairings','relay_payments','relay_schema_migrations','relay_sessions'
+  ]);
+  assert.ok(rows.every(row=>row.enabled),'every public commerce table must enable RLS');
 });
 test('sign-in uses verified app UID, not payload UID or username',async()=>{
   const a=await login();const b=await login(TOKEN_B);
