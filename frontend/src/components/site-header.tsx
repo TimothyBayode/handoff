@@ -21,15 +21,13 @@ const navigationItems = [
   { label: 'My Hires', icon: BriefcaseBusiness, href: '/hires/' },
   { label: 'Activity', icon: Activity, href: '/activity/' },
   { label: 'Transactions', icon: ReceiptText, href: '/transactions/' },
-  { label: 'Ask Handoff', icon: BotMessageSquare },
+  { label: 'Ask Handoff', icon: BotMessageSquare, href: '/ask-grid/' },
 ]
 
 export default function SiteHeader({
   page = 'discover',
-  onAskHandoff,
 }: {
   page?: 'discover' | 'hires' | 'activity' | 'transactions'
-  onAskHandoff?: () => void
 }) {
   const currentIndex = page === 'transactions' ? 3 : page === 'activity' ? 2 : page === 'hires' ? 1 : 0
   const [activeIndex, setActiveIndex] = useState(currentIndex)
@@ -174,16 +172,14 @@ export default function SiteHeader({
               </a>
             )
           }
-          const openHelper = label === 'Ask Handoff' ? onAskHandoff : undefined
           return (
             <button
               key={label}
               type="button"
               className={className}
               aria-label={label}
-              aria-haspopup={openHelper ? 'dialog' : undefined}
-              aria-pressed={openHelper ? undefined : activeIndex === index}
-              onClick={openHelper ?? (() => setActiveIndex(index))}
+              aria-pressed={activeIndex === index}
+              onClick={() => setActiveIndex(index)}
             >
               {content}
             </button>

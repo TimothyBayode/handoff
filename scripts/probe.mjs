@@ -281,11 +281,10 @@ async function checkMarketplace(base, label) {
     });
     verify(await page.$eval('.main-nav', node => scrollY > 0 && !node.hasAttribute('data-scroll-hidden') &&
       getComputedStyle(node).opacity === '1'), `${label}: mobile navigation stays visible if the page restores its scroll position`);
-    await page.click('.main-nav button[aria-label="Ask Handoff"]');
-    await page.waitForSelector('.main-nav button[aria-label="Ask Handoff"][aria-pressed="true"]');
-    verify(await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/') &&
+    verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link => link.getAttribute('href') === '/ask-grid/') &&
+      await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/') &&
       await page.$eval('.main-nav a[aria-label="Transactions"]', link => link.getAttribute('href') === '/transactions/'),
-    `${label}: the Activity and Transactions navigation items link to their pages`);
+    `${label}: the Ask Handoff, Activity, and Transactions navigation items link to their pages`);
     await page.mouse.move(195, 450);
     await page.mouse.wheel({deltaY:240});
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.main-nav')).visibility === 'hidden');
