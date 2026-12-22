@@ -76,6 +76,10 @@
 .transaction-select select:hover {
   background: var(--muted);
 }
+.transaction-select select:focus,
+.transaction-select select:focus-visible {
+  outline: none;
+}
 .transaction-select-chevron {
   position: absolute;
   right: 11px;
