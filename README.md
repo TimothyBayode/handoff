@@ -111,6 +111,21 @@ in `.env`. For live Pi Network checkout, set `HANDOFF_PI_NETWORK=Pi Network` and
 default and leave external database URLs unset to use the separate PGlite store.
 The storefront does not expose workspace routes.
 
+To preview signed-in pages locally without Pi Browser, stop the normal
+storefront and run:
+
+```sh
+npm run storefront:preview
+```
+
+Keep `npm run dev` running, then open `http://localhost:3000/hires/` or
+`http://localhost:3000/activity/`. The preview storefront automatically signs
+local requests into a seeded `Preview Pioneer` account with three active hires,
+one pending checkout, and paired devices. It only runs on the loopback
+development storefront, never on Vercel, and refreshes the preview data when
+started. Use `npm run storefront` when testing the real Pi Sandbox or Pi Browser
+sign-in flow.
+
 With Docker and Compose, `docker compose up --build` serves the local workspace
 API and marketplace at `http://127.0.0.1:18431`. Its named data volume
 survives `docker compose down`. On Docker Desktop with Model Runner enabled, use

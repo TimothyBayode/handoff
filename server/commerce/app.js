@@ -12,7 +12,7 @@ import { demand, HandoffError } from '../errors.js';
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
   createHash('sha256').update(a).digest(),createHash('sha256').update(b).digest());
 
-export function createCommerceApp({config = commerceConfig(), database, pi = createPiClient({apiKey:config.apiKey})} = {}) {
+export function createCommerceApp({config = commerceConfig(), database, pi = createPiClient({apiKey:config.apiKey}), previewSession = null} = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('case sensitive routing',true);
@@ -49,8 +49,11 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     return value;
   }
   function tokenFrom(req) {
-    if (req.get('authorization')) return req.get('authorization').match(/^Bearer ([a-f0-9]{64})$/)?.[1] || null;
-    return req.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookieName+'='))?.slice(cookieName.length+1) || null;
+    const bearer = req.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1] || null;
+    const fromCookie = req.get('cookie')?.split(';').map(value=>value.trim())
+      .find(value=>value.startsWith(cookieName+'='))?.slice(cookieName.length+1) || null;
+    if (previewSession) return fromCookie || bearer;
+    return req.get('authorization') ? bearer : fromCookie;
   }
   function cookie(token,seconds = 3600) {
     // Pi Browser can frame the app from a PiNet origin, which makes this cookie cross-site.
@@ -93,10 +96,19 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     res.json({agents:await (await services()).catalogue.list()});
   });
   app.get('/session',async (req,res) => {
-    if (!config.authEnabled || !tokenFrom(req)) return res.json({account:null});
-    const {accounts} = await services();
-    const session = await accounts.session(tokenFrom(req));
-    res.json(session ? {account:session.account,csrf:session.csrf,expires:session.expires} : {account:null});
+    const token = tokenFrom(req);
+    if ((config.authEnabled || previewSession) && token) {
+      const {accounts} = await services();
+      const session = await accounts.session(token);
+      if (session) return res.json({account:session.account,csrf:session.csrf,expires:session.expires});
+    }
+    // Development storefront only: mint a local preview session when no real session is present.
+    if (previewSession) {
+      const preview = await previewSession();
+      res.set('Set-Cookie',cookie(preview.token,Math.max(1,Math.floor((preview.expires-Date.now())/1000))));
+      return res.json({account:preview.account,csrf:preview.csrf,expires:preview.expires});
+    }
+    res.json({account:null});
   });
   app.post('/auth/pi',async (req,res) => {
     demand(config.authEnabled,'AUTH_DISABLED','Pi sign-in is not configured.',503);

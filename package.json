@@ -8,6 +8,7 @@
     "prestart": "npm run build",
     "start": "node --env-file-if-exists=.env server/index.js",
     "storefront": "node --env-file-if-exists=.env server/storefront.js",
+    "storefront:preview": "HANDOFF_DEV_PREVIEW=1 node --env-file-if-exists=.env server/storefront.js",
     "dev": "vite --config frontend/vite.config.ts",
     "dev:server": "node --env-file-if-exists=.env --watch server/index.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
