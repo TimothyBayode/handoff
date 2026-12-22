@@ -633,7 +633,7 @@
 .device-pairing-panel,
 .device-list-panel { gap: 16px; }
 .device-pairing-heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 0; }
-.device-pairing-heading p { margin-top: 3px; max-width: 70ch; }
+.device-pairing-heading p { margin-top: 3px; }
 .device-pairing-heading .hire-button { font-weight: 500; }
 .device-pairing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
 .device-pairing-card { align-items: flex-start; gap: 8px; }
