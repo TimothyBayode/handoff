@@ -7,8 +7,8 @@ through the workspace API.
 The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It renders
 the hosted bots from `GET /api/commerce/agents`, with search, category/pricing
 filters, sorting, saved views, details, Pi sign-in, and a server-priced hire
-flow. My Hires and hire detail pages read the signed-in account's entitlements,
-pending checkouts, and paired devices.
+flow. Activity, Transactions, and the signed-in Ask Grid assistant read the
+account's live hires, checkouts, devices, and hosted bot catalogue.
 
 Four hosted agents are built in: Follow-up Desk (1.25 Pi), Recap Desk (0.75 Pi),
 Support Reply Desk (1 Pi), and Prospect Brief Desk (1.5 Pi). Each turns a local
@@ -43,6 +43,8 @@ Dependencies and scripts are managed by the root `package.json` and
 - Optional local-model drafting through a loopback or Docker Model Runner API.
 - Draft approval, dismissal, approved text exports, and local activity history.
 - Persistence across restarts without replaying interrupted runs.
+- Authenticated Ask Grid assistant that ranks the live hosted-bot catalogue by
+  keyword, Pi budget, or a named two-agent comparison.
 - Hosted Pi sign-in, server-priced bot checkout, and signed per-bot device
   activation, disabled until configured. The hosted service uses Postgres.
 
@@ -119,7 +121,8 @@ npm run storefront:preview
 ```
 
 Keep `npm run dev` running, then open `http://localhost:3000/hires/`,
-`http://localhost:3000/activity/`, or `http://localhost:3000/transactions/`.
+`http://localhost:3000/activity/`, `http://localhost:3000/transactions/`, or
+`http://localhost:3000/ask-grid/`.
 The preview storefront automatically signs
 local requests into a seeded `Preview Pioneer` account with three active hires,
 one pending checkout, and paired devices. It only runs on the loopback

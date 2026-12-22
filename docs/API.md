@@ -88,6 +88,7 @@ listing; existing access records are not changed.
 | `POST /payments/:id/approve` with `{}` | `{ paymentId, state }`. Approval allows the SDK flow to proceed. It does not grant access. |
 | `POST /payments/:id/complete` with `{ txid }` | `{ entitlement }` only after the server confirms a completed and verified payment with Pi. |
 | `POST /payments/:id/recover` with `{}` | Reconciles an incomplete SDK payment. Returns the existing or newly verified entitlement. |
+| `POST /ask` with `{ message, previousMessages? }` | Ask Grid answer from the live catalogue: `{ id, answer, recommendations, suggestedAction? }`. Requires the account session and CSRF header. Returns up to four matching bots and `suggestedAction: "view"` when recommendations exist. Messages must be 1–2,000 characters. |
 
 In payment routes, `:id` is the Pi payment identifier, not the purchase intent ID.
 Callbacks can be retried. A verified purchase grants one 30-day access record

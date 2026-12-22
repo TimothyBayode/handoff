@@ -7,6 +7,7 @@ import ActivityPage from './pages/ActivityPage'
 import ActivityDetailPage from './pages/ActivityDetailPage'
 import TransactionsPage from './pages/TransactionsPage'
 import TransactionDetailPage from './pages/TransactionDetailPage'
+import AskGridPage from './pages/AskGridPage'
 import PrivacyPage from './pages/privacy'
 import AuthPage from './pages/auth/index'
 import LandingPage from './pages/landing'
@@ -27,6 +28,8 @@ export function pageForPath(pathname: string) {
   if (['/transactions', '/transactions/', '/transactions/index.html'].includes(pathname))
     return 'transactions'
   if (isTransactionDetailPath(pathname)) return 'transaction-detail'
+  if (['/ask-grid', '/ask-grid/', '/ask-grid/index.html'].includes(pathname))
+    return 'ask-grid'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'
   if (['/auth', '/auth/', '/auth/index.html'].includes(pathname)) return 'auth'
@@ -45,6 +48,7 @@ export function pageTitle(page: ReturnType<typeof pageForPath>) {
   if (page === 'activity-detail') return 'Activity Details - Handoff'
   if (page === 'transactions') return 'Transactions - Handoff'
   if (page === 'transaction-detail') return 'Transaction Details - Handoff'
+  if (page === 'ask-grid') return 'Ask Grid - Handoff'
   return 'Handoff - AI Agents Marketplace'
 }
 
@@ -73,6 +77,8 @@ export default function App({ pathname }: { pathname: string }) {
       return <TransactionsPage />
     case 'transaction-detail':
       return <TransactionDetailPage transactionId={transactionIdFromPath(pathname)} />
+    case 'ask-grid':
+      return <AskGridPage />
     case 'privacy':
       return <PrivacyPage />
     case 'auth':

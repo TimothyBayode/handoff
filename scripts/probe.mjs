@@ -29,7 +29,7 @@ function verify(value,message) { assert.ok(value,message); checks++; console.log
 const errors = [];
 
 function trackErrors(page, url) {
-  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);
+  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents', '/api/commerce/config'].map(path => new URL(path, url).href);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() !== 'error') return;
@@ -481,6 +481,47 @@ async function checkTransactions(base, label) {
   } finally { await context.close(); }
 }
 
+async function checkAskGrid(base, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const askUrl = new URL('/ask-grid/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, askUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(askUrl, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === '/ask-grid/' &&
+      await page.title() === 'Ask Grid - Handoff' &&
+      await page.$$eval('.ask-history-panel, .ask-agent-card, .ask-compare-panel, .ask-suggestion', nodes => nodes.length === 0),
+    `${label}: Ask Grid opens without saved conversations, sample recommendations, or prompts`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to ask Grid')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')),
+    `${label}: signed-out Ask Grid asks the visitor to sign in with Pi`);
+    verify(await page.$('.main-nav') === null &&
+      await page.$('.ask-grid-topbar input[type="search"], .ask-grid-topbar .search-box') === null &&
+      await page.$eval('.ask-nav-toggle', node => node.getAttribute('aria-label') === 'Toggle navigation'),
+    `${label}: Ask Grid has its own sidebar shell and a sticky top bar without a search box`);
+    verify(await page.$eval('.ask-nav-item.is-active', link => link.getAttribute('href') === '/ask-grid/' && link.textContent.trim() === 'Ask Grid') &&
+      await page.$eval('.ask-nav a[href="/agents/"]', link => link.textContent.trim() === 'Discover') &&
+      await page.$eval('.ask-nav a[href="/hires/"]', link => link.textContent.trim() === 'My Hires'),
+    `${label}: Ask Grid navigation exposes Tools → Ask Grid and the primary Handoff links`);
+    verify(await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out Ask Grid shows the shared guest sign-in header`);
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, askUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: Ask Grid only triggers the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(askUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: Ask Grid makes no third-party requests`);
+  } finally { await context.close(); }
+}
+
 async function checkAuth(url, label) {
   const context = await browser.createBrowserContext();
   try {
@@ -604,6 +645,7 @@ try {
   await checkHires(base, 'local');
   await checkActivity(base, 'local');
   await checkTransactions(base, 'local');
+  await checkAskGrid(base, 'local');
   await checkAuth(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
 
@@ -622,6 +664,9 @@ try {
   verify(deployment.routes.some(route =>
     route.src === '^/transactions/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/transactions/detail/index.html'),
   'the deployment config rewrites dynamic transaction detail URLs to the account shell');
+  verify(deployment.routes.some(route =>
+    route.src === '^/ask-grid/?$' && route.dest === '/ask-grid/index.html'),
+  'the deployment config serves the pre-rendered Ask Grid shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
   // The standalone static probe host mounts the same read-only catalogue the local backend serves.
   staticApp.get('/api/commerce/agents', async (_req, res, next) => {
@@ -649,6 +694,7 @@ try {
     await checkHires(previewBase, 'catalogue');
     await checkActivity(previewBase, 'catalogue');
     await checkTransactions(previewBase, 'catalogue');
+    await checkAskGrid(previewBase, 'catalogue');
     await checkAuth(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);

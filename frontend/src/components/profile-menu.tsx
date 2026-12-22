@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, LifeBuoy, LogIn, LogOut, Settings } from 'lucide-react'
+import { BotMessageSquare, ChevronDown, LifeBuoy, LogIn, LogOut, Settings } from 'lucide-react'
 import { navigate } from '../navigate'
 import { guestAvatarUrl, personAvatarUrl } from '../person-avatar'
 import { logoutCommerce, refreshCommerceSession, useCommerceAccount } from '../pi-auth'
@@ -64,6 +64,12 @@ export default function ProfileMenu() {
               <p className="profile-menu-account">Signed in as <strong>{account.username || 'Pi account'}</strong></p>
             )}
             <nav aria-label="Account navigation">
+              {account && (
+                <a href="/ask-grid/">
+                  <BotMessageSquare size={16} aria-hidden="true" />
+                  Ask Grid
+                </a>
+              )}
               {!account && (
                 <a href="/auth/">
                   <LogIn size={16} aria-hidden="true" />

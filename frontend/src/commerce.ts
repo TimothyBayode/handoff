@@ -255,6 +255,40 @@ export async function revokeDevice(deviceId: string): Promise<void> {
   })
 }
 
+export type AskGridResult = {
+  id: string
+  answer: string
+  recommendations: CatalogueAgent[]
+  suggestedAction?: string
+}
+
+export async function askGrid(
+  message: string,
+  previousMessages: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+  signal?: AbortSignal,
+): Promise<AskGridResult> {
+  const csrf = readCsrfToken()
+  if (!csrf) throw new Error('Reload and sign in again before asking Grid.')
+  const body = await commerceRequest('/ask', {
+    method: 'POST',
+    body: { message, previousMessages },
+    csrf,
+    signal,
+  })
+  if (!text(body?.answer)) {
+    throw new Error('Grid did not return an answer. Try again.')
+  }
+  const recommendations = Array.isArray(body.recommendations)
+    ? body.recommendations.filter(isCatalogueAgent)
+    : []
+  return {
+    id: text(body.id) ? body.id : '',
+    answer: body.answer,
+    recommendations,
+    ...(text(body.suggestedAction) ? { suggestedAction: body.suggestedAction } : {}),
+  }
+}
+
 export async function hireAgent(
   agentId: string,
   onStatus?: (status: string) => void,

@@ -7,6 +7,7 @@ import { createAccounts } from './accounts.js';
 import { createPayments } from './payments.js';
 import { createDevices } from './devices.js';
 import { createCatalogue } from './agents.js';
+import { buildAskResponse } from './ask.js';
 import { demand, HandoffError } from '../errors.js';
 
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
@@ -126,7 +127,7 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     res.json(await devices.status(req.body.token));
   });
   app.use((req,_res,next)=>{
-    const known=['/logout','/purchases','/intents','/devices','/devices/pairing'].includes(req.path) ||
+    const known=['/logout','/purchases','/intents','/devices','/devices/pairing','/ask'].includes(req.path) ||
       /^\/devices\/[A-Za-z0-9_-]{1,120}\/revoke$/.test(req.path)||
       /^\/payments\/[A-Za-z0-9_-]{1,120}\/(approve|complete|recover)$/.test(req.path);
     if(!known)return next(new HandoffError('NOT_FOUND','This account endpoint was not found.',404));
@@ -163,6 +164,10 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   app.post('/intents',async (req,res) => res.status(201).json(
     await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));
   app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.commerceSession.account.id)}));
+  app.post('/ask',async (req,res)=>{
+    const {catalogue}=await services();
+    res.json(buildAskResponse({message:req.body?.message,catalogue:await catalogue.list()}));
+  });
   app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession,req.body?.agent??'follow-up-desk')));
   app.post('/devices/:id/revoke',async (req,res)=>{
     await (await services()).devices.revoke(req.commerceSession.account.id,req.params.id);res.json({ok:true});

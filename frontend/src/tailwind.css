@@ -5,6 +5,7 @@
 @import './hires/styles.css';
 @import './activity/styles.css';
 @import './transactions/styles.css';
+@import './ask-grid/styles.css';
 @import './pages/auth/styles.css';
 @import './pages/landing/styles.css';
 

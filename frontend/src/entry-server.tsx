@@ -11,6 +11,7 @@ export const previewPagePaths = [
   '/activity/detail/',
   '/transactions/',
   '/transactions/detail/',
+  '/ask-grid/',
 ]
 
 export function render(pathname: string) {
