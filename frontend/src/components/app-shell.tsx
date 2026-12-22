@@ -8,7 +8,7 @@ export default function AppShell({
   after,
   children,
 }: {
-  page?: 'discover' | 'hires' | 'activity'
+  page?: 'discover' | 'hires' | 'activity' | 'transactions'
   onAskHandoff?: () => void
   search?: ReactNode
   after?: ReactNode

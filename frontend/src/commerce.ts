@@ -65,6 +65,14 @@ export function refreshPurchases() {
 const text = (value: unknown): value is string =>
   typeof value === 'string' && value !== ''
 
+const integerText = (value: unknown): string | null => {
+  if (text(value)) return value
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
+    return String(value)
+  }
+  return null
+}
+
 const isCatalogueAgent = (value: unknown): value is CatalogueAgent => {
   if (!value || typeof value !== 'object') return false
   const agent = value as Partial<CatalogueAgent>
@@ -140,13 +148,14 @@ function readEntitlement(value: unknown): Entitlement | null {
     numberValue(input) ? input : input === null || input === undefined ? null : undefined
   const completedAt = readOptionalNumber(item.completed_at)
   if (completedAt === undefined) return null
+  const amountStroops = integerText(item.amount_stroops)
   return {
     id: item.id,
     agent: item.agent,
     network: item.network,
     starts_at: item.starts_at,
     expires_at: item.expires_at,
-    ...(text(item.amount_stroops) ? { amount_stroops: item.amount_stroops } : {}),
+    ...(amountStroops ? { amount_stroops: amountStroops } : {}),
     ...(text(item.memo) ? { memo: item.memo } : {}),
     ...(text(item.txid) ? { txid: item.txid } : { txid: null }),
     completed_at: completedAt,
@@ -157,7 +166,8 @@ function readPendingIntent(value: unknown): PendingIntent | null {
   if (!value || typeof value !== 'object') return null
   const item = value as Record<string, unknown>
   if (!text(item.id) || !text(item.state) || !text(item.agent)) return null
-  if (!text(item.amount_stroops) || !numberValue(item.created_at)) return null
+  const amountStroops = integerText(item.amount_stroops)
+  if (!amountStroops || !numberValue(item.created_at)) return null
   if (item.payment_id !== null && !text(item.payment_id)) return null
   return {
     id: item.id,
@@ -165,7 +175,7 @@ function readPendingIntent(value: unknown): PendingIntent | null {
     state: item.state,
     agent: item.agent,
     ...(text(item.network) ? { network: item.network } : {}),
-    amount_stroops: item.amount_stroops,
+    amount_stroops: amountStroops,
     ...(text(item.memo) ? { memo: item.memo } : {}),
     created_at: item.created_at,
     ...(numberValue(item.expires_at) ? { expires_at: item.expires_at } : {}),

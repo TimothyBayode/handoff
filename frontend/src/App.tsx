@@ -5,12 +5,15 @@ import MyHiresPage from './pages/MyHiresPage'
 import HireDetailPage from './pages/HireDetailPage'
 import ActivityPage from './pages/ActivityPage'
 import ActivityDetailPage from './pages/ActivityDetailPage'
+import TransactionsPage from './pages/TransactionsPage'
+import TransactionDetailPage from './pages/TransactionDetailPage'
 import PrivacyPage from './pages/privacy'
 import AuthPage from './pages/auth/index'
 import LandingPage from './pages/landing'
 import NotFound from './pages/not-found'
 import { hireIdFromPath, isHireDetailPath } from './hires/data'
 import { activityIdFromPath, isActivityDetailPath } from './activity/data'
+import { isTransactionDetailPath, transactionIdFromPath } from './transactions/data'
 
 export function pageForPath(pathname: string) {
   if (['/', '/index.html'].includes(pathname)) return 'landing'
@@ -21,6 +24,9 @@ export function pageForPath(pathname: string) {
   if (['/activity', '/activity/', '/activity/index.html'].includes(pathname))
     return 'activity'
   if (isActivityDetailPath(pathname)) return 'activity-detail'
+  if (['/transactions', '/transactions/', '/transactions/index.html'].includes(pathname))
+    return 'transactions'
+  if (isTransactionDetailPath(pathname)) return 'transaction-detail'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'
   if (['/auth', '/auth/', '/auth/index.html'].includes(pathname)) return 'auth'
@@ -37,6 +43,8 @@ export function pageTitle(page: ReturnType<typeof pageForPath>) {
   if (page === 'hire-detail') return 'Hire Details - Handoff'
   if (page === 'activity') return 'Activity - Handoff'
   if (page === 'activity-detail') return 'Activity Details - Handoff'
+  if (page === 'transactions') return 'Transactions - Handoff'
+  if (page === 'transaction-detail') return 'Transaction Details - Handoff'
   return 'Handoff - AI Agents Marketplace'
 }
 
@@ -61,6 +69,10 @@ export default function App({ pathname }: { pathname: string }) {
       return <ActivityPage />
     case 'activity-detail':
       return <ActivityDetailPage activityId={activityIdFromPath(pathname)} />
+    case 'transactions':
+      return <TransactionsPage />
+    case 'transaction-detail':
+      return <TransactionDetailPage transactionId={transactionIdFromPath(pathname)} />
     case 'privacy':
       return <PrivacyPage />
     case 'auth':

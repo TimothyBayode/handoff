@@ -9,6 +9,8 @@ export const previewPagePaths = [
   '/hires/detail/',
   '/activity/',
   '/activity/detail/',
+  '/transactions/',
+  '/transactions/detail/',
 ]
 
 export function render(pathname: string) {

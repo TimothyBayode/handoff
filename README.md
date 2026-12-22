@@ -118,8 +118,9 @@ storefront and run:
 npm run storefront:preview
 ```
 
-Keep `npm run dev` running, then open `http://localhost:3000/hires/` or
-`http://localhost:3000/activity/`. The preview storefront automatically signs
+Keep `npm run dev` running, then open `http://localhost:3000/hires/`,
+`http://localhost:3000/activity/`, or `http://localhost:3000/transactions/`.
+The preview storefront automatically signs
 local requests into a seeded `Preview Pioneer` account with three active hires,
 one pending checkout, and paired devices. It only runs on the loopback
 development storefront, never on Vercel, and refreshes the preview data when

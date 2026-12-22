@@ -281,10 +281,11 @@ async function checkMarketplace(base, label) {
     });
     verify(await page.$eval('.main-nav', node => scrollY > 0 && !node.hasAttribute('data-scroll-hidden') &&
       getComputedStyle(node).opacity === '1'), `${label}: mobile navigation stays visible if the page restores its scroll position`);
-    await page.click('.main-nav button[aria-label="Transactions"]');
-    await page.waitForSelector('.main-nav button[aria-label="Transactions"][aria-pressed="true"]');
-    verify(await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/'),
-      `${label}: the Activity navigation item links to the activity page`);
+    await page.click('.main-nav button[aria-label="Ask Handoff"]');
+    await page.waitForSelector('.main-nav button[aria-label="Ask Handoff"][aria-pressed="true"]');
+    verify(await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/') &&
+      await page.$eval('.main-nav a[aria-label="Transactions"]', link => link.getAttribute('href') === '/transactions/'),
+    `${label}: the Activity and Transactions navigation items link to their pages`);
     await page.mouse.move(195, 450);
     await page.mouse.wheel({deltaY:240});
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.main-nav')).visibility === 'hidden');
@@ -431,6 +432,55 @@ async function checkActivity(base, label) {
   } finally { await context.close(); }
 }
 
+async function checkTransactions(base, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const transactionsUrl = new URL('/transactions/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, transactionsUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(transactionsUrl, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === '/transactions/' &&
+      await page.title() === 'Transactions - Handoff' &&
+      await page.$$eval('.transaction-table, .transaction-summary-card, .transaction-controls', nodes => nodes.length === 0),
+    `${label}: Transactions opens without seeded sample records or hardcoded totals`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to view your transactions')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
+      await page.$eval('.main-nav a[aria-label="Transactions"]', link => link.getAttribute('aria-current') === 'page'),
+    `${label}: signed-out Transactions asks the visitor to sign in with Pi`);
+    verify(await page.$('.notification') === null && await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out Transactions shows the shared guest sign-in header`);
+
+    const detailId = 'transaction-example';
+    await page.goto(new URL(`/transactions/${detailId}/`, base).href, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === `/transactions/${detailId}/` &&
+      await page.title() === 'Transaction Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this transaction') &&
+      await page.$eval('.hire-back', link => link.getAttribute('href') === '/transactions/') &&
+      await page.$('.transaction-detail-heading') === null,
+    `${label}: a dynamic transaction detail URL is served by the account shell with an honest signed-out state`);
+    await page.goto(new URL('/transactions/detail/', base).href, {waitUntil:'networkidle0'});
+    verify(await page.title() === 'Transaction Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this transaction'),
+    `${label}: the pre-rendered transaction detail shell is also available directly`);
+    await page.goto(transactionsUrl, {waitUntil:'networkidle0'});
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, transactionsUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: transaction pages only trigger the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(transactionsUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: transaction pages make no third-party requests`);
+  } finally { await context.close(); }
+}
+
 async function checkAuth(url, label) {
   const context = await browser.createBrowserContext();
   try {
@@ -553,6 +603,7 @@ try {
   await checkMarketplace(base, 'local');
   await checkHires(base, 'local');
   await checkActivity(base, 'local');
+  await checkTransactions(base, 'local');
   await checkAuth(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
 
@@ -568,6 +619,9 @@ try {
   verify(deployment.routes.some(route =>
     route.src === '^/activity/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/activity/detail/index.html'),
   'the deployment config rewrites dynamic activity detail URLs to the account shell');
+  verify(deployment.routes.some(route =>
+    route.src === '^/transactions/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/transactions/detail/index.html'),
+  'the deployment config rewrites dynamic transaction detail URLs to the account shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
   // The standalone static probe host mounts the same read-only catalogue the local backend serves.
   staticApp.get('/api/commerce/agents', async (_req, res, next) => {
@@ -594,6 +648,7 @@ try {
     await checkMarketplace(previewBase, 'catalogue');
     await checkHires(previewBase, 'catalogue');
     await checkActivity(previewBase, 'catalogue');
+    await checkTransactions(previewBase, 'catalogue');
     await checkAuth(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);

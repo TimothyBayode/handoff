@@ -1,0 +1,390 @@
+.transactions-shell {
+  --transaction-credit: #137445;
+  --transaction-confirmed: #137445;
+  --transaction-confirmed-soft: #e4f3ea;
+  --transaction-pending: #9a6100;
+  --transaction-pending-soft: #fbf0dc;
+  --transaction-failed: #b32f42;
+  --transaction-failed-soft: #fbe7e9;
+}
+:root[data-theme='dark'] .transactions-shell {
+  --transaction-credit: #75dca1;
+  --transaction-confirmed: #75dca1;
+  --transaction-confirmed-soft: #16301f;
+  --transaction-pending: #f8c56b;
+  --transaction-pending-soft: #3a2c14;
+  --transaction-failed: #ffa0a8;
+  --transaction-failed-soft: #3b1b20;
+}
+
+.transaction-panel {
+  gap: 20px;
+}
+.transaction-panel-heading h1 {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 20px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.transaction-panel-heading p {
+  margin: 4px 0 0;
+}
+.transaction-summary.hire-summary {
+  margin-bottom: 0;
+}
+.transaction-summary-card > strong {
+  overflow-wrap: anywhere;
+}
+.transaction-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+.transaction-control {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.transaction-control > span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.transaction-control select {
+  min-width: 150px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: var(--catalogue-control-size);
+  cursor: pointer;
+}
+.transaction-control select:hover {
+  background: var(--muted);
+}
+.transaction-range-edit {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.transaction-range-edit:hover {
+  background: var(--muted);
+}
+
+.transaction-table {
+  min-width: 940px;
+}
+.transaction-table tbody tr {
+  cursor: pointer;
+}
+.transaction-table td:nth-child(2) {
+  white-space: nowrap;
+}
+.transaction-table td:nth-child(4),
+.transaction-description {
+  min-width: 210px;
+  overflow-wrap: anywhere;
+}
+.transaction-table td:nth-child(5) {
+  font-variant-numeric: tabular-nums;
+}
+.transaction-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.transaction-amount--credit {
+  color: var(--transaction-credit);
+}
+.transaction-amount--zero {
+  color: var(--muted-foreground);
+}
+.transaction-asset {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.transaction-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.transaction-status > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.transaction-status[data-status='confirmed'] {
+  background: var(--transaction-confirmed-soft);
+  color: var(--transaction-confirmed);
+}
+.transaction-status:is([data-status='pending'], [data-status='awaiting-signature'], [data-status='submitted']) {
+  background: var(--transaction-pending-soft);
+  color: var(--transaction-pending);
+}
+.transaction-status:is([data-status='failed'], [data-status='rejected']) {
+  background: var(--transaction-failed-soft);
+  color: var(--transaction-failed);
+}
+.transaction-mobile-card .hire-agent {
+  min-width: 0;
+}
+.transaction-mobile-card .hire-mobile-meta {
+  flex-wrap: wrap;
+}
+.transaction-mobile-card .transaction-amount {
+  margin-left: auto;
+}
+
+.transaction-detail {
+  width: min(100%, 980px);
+  margin-inline: auto;
+}
+.transaction-detail-heading h1 {
+  overflow-wrap: anywhere;
+}
+.transaction-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+.transaction-detail-amount {
+  font-size: 15px;
+  font-weight: 600;
+}
+.transaction-detail-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.transaction-detail-date svg {
+  flex: none;
+}
+.transaction-detail-panel {
+  gap: 12px;
+}
+.transaction-detail-note {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.transaction-detail-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.transaction-job-link {
+  margin-top: 12px;
+}
+
+.transaction-date-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 20px 60px #0003;
+}
+.transaction-date-dialog::backdrop {
+  background: #0006;
+}
+.transaction-date-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.transaction-date-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.transaction-date-head p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.transaction-calendar-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.transaction-calendar-controls button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.transaction-calendar-controls button:hover {
+  background: var(--muted);
+}
+.transaction-calendars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+.transaction-calendar-month {
+  min-width: 0;
+}
+.transaction-calendar-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.transaction-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.transaction-calendar-weekday {
+  padding: 5px 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+.transaction-calendar-blank {
+  min-height: 34px;
+}
+.transaction-calendar-day {
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.transaction-calendar-day:hover:not(:disabled) {
+  background: var(--muted);
+}
+.transaction-calendar-day:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.transaction-calendar-day.is-in-range {
+  border-radius: 0;
+  background: var(--muted);
+}
+.transaction-calendar-day:is(.is-start, .is-end) {
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.transaction-calendar-day.is-in-range:hover:not(:disabled) {
+  background: var(--border);
+}
+.transaction-calendar-day:is(.is-start, .is-end):hover:not(:disabled) {
+  background: var(--primary);
+}
+.transaction-date-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.transaction-date-selection {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.transaction-date-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.transaction-date-dialog .hire-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .transaction-detail-meta {
+    gap: 8px 10px;
+  }
+}
+@media (max-width: 640px) {
+  .transaction-panel {
+    gap: 16px;
+  }
+  .transaction-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .transaction-control:last-of-type {
+    grid-column: 1 / -1;
+  }
+  .transaction-control select {
+    width: 100%;
+    min-width: 0;
+  }
+  .transaction-range-edit {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .transaction-date-dialog {
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .transaction-date-head {
+    flex-direction: column;
+  }
+  .transaction-calendar-controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .transaction-calendars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .transaction-date-actions {
+    width: 100%;
+  }
+  .transaction-date-actions .hire-button {
+    flex: 1;
+  }
+}

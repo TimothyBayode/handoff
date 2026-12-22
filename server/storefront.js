@@ -35,6 +35,18 @@ app.use((_req,res,next) => {
 app.use('/api/commerce',createCommerceApp({config,database:db,
   ...(preview ? {previewSession: preview.session} : {})}));
 app.use(express.static(frontendDir,{extensions:['html']}));
+// Dynamic account detail URLs use the same pre-rendered shells in local previews.
+for (const [pattern, shell] of [
+  [/^\/hires\/(?!detail\/?$)[A-Za-z0-9_-]+\/?$/, 'hires/detail/index.html'],
+  [/^\/activity\/(?!detail\/?$)[A-Za-z0-9_-]+\/?$/, 'activity/detail/index.html'],
+  [/^\/transactions\/(?!detail\/?$)[A-Za-z0-9_-]+\/?$/, 'transactions/detail/index.html'],
+]) {
+  app.get(pattern, (_req, res, next) => {
+    res.sendFile(shell, { root: frontendDir }, error => {
+      if (error && !res.headersSent) next(error.code === 'ENOENT' ? undefined : error);
+    });
+  });
+}
 const server = app.listen(Number(origin.port || 80), origin.hostname === '[::1]' ? '::1' : '127.0.0.1',
   () => console.log(`Handoff storefront: ${config.origin}`));
 for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.close(async () => {

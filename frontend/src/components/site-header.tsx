@@ -20,7 +20,7 @@ const navigationItems = [
   { label: 'Discover', icon: Compass, href: '/agents/' },
   { label: 'My Hires', icon: BriefcaseBusiness, href: '/hires/' },
   { label: 'Activity', icon: Activity, href: '/activity/' },
-  { label: 'Transactions', icon: ReceiptText },
+  { label: 'Transactions', icon: ReceiptText, href: '/transactions/' },
   { label: 'Ask Handoff', icon: BotMessageSquare },
 ]
 
@@ -28,10 +28,10 @@ export default function SiteHeader({
   page = 'discover',
   onAskHandoff,
 }: {
-  page?: 'discover' | 'hires' | 'activity'
+  page?: 'discover' | 'hires' | 'activity' | 'transactions'
   onAskHandoff?: () => void
 }) {
-  const currentIndex = page === 'activity' ? 2 : page === 'hires' ? 1 : 0
+  const currentIndex = page === 'transactions' ? 3 : page === 'activity' ? 2 : page === 'hires' ? 1 : 0
   const [activeIndex, setActiveIndex] = useState(currentIndex)
   const [navHidden, setNavHidden] = useState(false)
   const navigation = useRef<HTMLElement>(null)
