@@ -34,6 +34,11 @@
 .activity-page-heading {
   align-items: center;
 }
+.activity-page-heading h1 {
+  font-size: clamp(23px, 3vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
 .activity-panel {
   gap: 22px;
 }
