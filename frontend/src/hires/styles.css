@@ -688,6 +688,7 @@
   background: var(--card);
 }
 .device-item-copy { min-width: 0; }
+.device-item .hire-button { font-weight: 500; }
 .device-item-copy strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .device-meta {
   display: flex;
