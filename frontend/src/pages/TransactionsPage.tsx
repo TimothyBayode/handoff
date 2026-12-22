@@ -214,7 +214,7 @@ export default function TransactionsPage() {
 
             <div className="transaction-controls" role="group" aria-label="Transaction filters">
               <label className="transaction-control">
-                <span>Network</span>
+                <span className="transaction-control-label">Network</span>
                 <span className="transaction-select">
                   <select value={network} onChange={event => setNetwork(event.target.value)}>
                     <option value={ALL_NETWORKS}>{ALL_NETWORKS}</option>
@@ -224,7 +224,7 @@ export default function TransactionsPage() {
                 </span>
               </label>
               <label className="transaction-control">
-                <span>Asset</span>
+                <span className="transaction-control-label">Asset</span>
                 <span className="transaction-select">
                   <select value={asset} onChange={event => setAsset(event.target.value)}>
                     <option value={ALL_ASSETS}>{ALL_ASSETS}</option>
@@ -234,7 +234,7 @@ export default function TransactionsPage() {
                 </span>
               </label>
               <label className="transaction-control">
-                <span>Period</span>
+                <span className="transaction-control-label">Period</span>
                 <span className="transaction-select">
                   <select
                     value={period}

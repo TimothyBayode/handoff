@@ -46,7 +46,7 @@
   gap: 5px;
   min-width: 0;
 }
-.transaction-control > span {
+.transaction-control-label {
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
@@ -70,6 +70,7 @@
   background: var(--card);
   color: var(--foreground);
   font-size: var(--catalogue-control-size);
+  font-weight: 500;
   line-height: normal;
   cursor: pointer;
 }
