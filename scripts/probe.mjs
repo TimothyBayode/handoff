@@ -497,14 +497,17 @@ async function checkAskGrid(base, label) {
     verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to ask Grid')) &&
       await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')),
     `${label}: signed-out Ask Grid asks the visitor to sign in with Pi`);
-    verify(await page.$('.main-nav') === null &&
-      await page.$('.ask-grid-topbar input[type="search"], .ask-grid-topbar .search-box') === null &&
-      await page.$eval('.ask-nav-toggle', node => node.getAttribute('aria-label') === 'Toggle navigation'),
-    `${label}: Ask Grid has its own sidebar shell and a sticky top bar without a search box`);
-    verify(await page.$eval('.ask-nav-item.is-active', link => link.getAttribute('href') === '/ask-grid/' && link.textContent.trim() === 'Ask Grid') &&
-      await page.$eval('.ask-nav a[href="/agents/"]', link => link.textContent.trim() === 'Discover') &&
-      await page.$eval('.ask-nav a[href="/hires/"]', link => link.textContent.trim() === 'My Hires'),
-    `${label}: Ask Grid navigation exposes Tools → Ask Grid and the primary Handoff links`);
+    verify(await page.$('.topbar .main-nav') !== null &&
+      await page.$('.topbar input[type="search"], .topbar .search-box') === null &&
+      await page.$('.ask-nav') === null,
+    `${label}: Ask Grid keeps the standard header with no separate navigation sidebar`);
+    verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link =>
+      link.getAttribute('href') === '/ask-grid/' &&
+      link.getAttribute('aria-current') === 'page' &&
+      link.classList.contains('active')) &&
+      await page.$eval('.main-nav a[aria-label="Discover"]', link => link.getAttribute('href') === '/agents/') &&
+      await page.$eval('.main-nav a[aria-label="My Hires"]', link => link.getAttribute('href') === '/hires/'),
+    `${label}: Ask Grid marks Ask Handoff active in the shared header navigation`);
     verify(await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
     `${label}: signed-out Ask Grid shows the shared guest sign-in header`);
     const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, askUrl).href);

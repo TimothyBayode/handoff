@@ -27,9 +27,17 @@ const navigationItems = [
 export default function SiteHeader({
   page = 'discover',
 }: {
-  page?: 'discover' | 'hires' | 'activity' | 'transactions'
+  page?: 'discover' | 'hires' | 'activity' | 'transactions' | 'ask-grid'
 }) {
-  const currentIndex = page === 'transactions' ? 3 : page === 'activity' ? 2 : page === 'hires' ? 1 : 0
+  const currentIndex = page === 'ask-grid'
+    ? 4
+    : page === 'transactions'
+      ? 3
+      : page === 'activity'
+        ? 2
+        : page === 'hires'
+          ? 1
+          : 0
   const [activeIndex, setActiveIndex] = useState(currentIndex)
   const [navHidden, setNavHidden] = useState(false)
   const navigation = useRef<HTMLElement>(null)
