@@ -52,19 +52,38 @@
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-.transaction-control select {
+.transaction-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   min-width: 150px;
-  min-height: 38px;
-  padding: 7px 10px;
+}
+.transaction-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 38px;
+  min-width: 0;
+  padding: 0 34px 0 11px;
   border: 1px solid var(--border);
   border-radius: 11px;
   background: var(--card);
   color: var(--foreground);
   font-size: var(--catalogue-control-size);
+  line-height: normal;
   cursor: pointer;
 }
-.transaction-control select:hover {
+.transaction-select select:hover {
   background: var(--muted);
+}
+.transaction-select-chevron {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  display: block;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 .transaction-range-edit {
   min-height: 38px;
@@ -358,7 +377,7 @@
   .transaction-control:last-of-type {
     grid-column: 1 / -1;
   }
-  .transaction-control select {
+  .transaction-select {
     width: 100%;
     min-width: 0;
   }
