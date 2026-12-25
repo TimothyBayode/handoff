@@ -46,12 +46,6 @@
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
-.activity-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .activity-counts {
   display: flex;
   flex: 1;
@@ -64,10 +58,6 @@
 }
 .activity-filter-toggle {
   display: none;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
 }
 .activity-counts span {
   display: inline-flex;
@@ -301,9 +291,6 @@
   }
   .activity-filter-toggle {
     display: grid;
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
   }
   .activity-filter-toggle[aria-expanded='true'] {
     background: var(--muted);
