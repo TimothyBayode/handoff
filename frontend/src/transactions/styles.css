@@ -377,7 +377,8 @@
   .transactions-shell .transaction-summary-card { grid-template-columns: minmax(0, 1fr); }
   .transactions-shell .transaction-summary-card :is(p, small),
   .transactions-shell .transaction-summary-card > strong { grid-column: 1; }
-  .transactions-shell .transaction-summary-card .hire-summary-icon { display: none; }
+  .transactions-shell .transaction-summary-card .hire-summary-icon,
+  .transactions-shell .transaction-summary-card small { display: none; }
   .transaction-controls {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
