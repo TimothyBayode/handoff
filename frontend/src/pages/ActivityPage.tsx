@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Funnel } from 'lucide-react'
 import AppShell from '../components/app-shell'
 import ActivityTimeline from '../components/activity/activity-timeline'
 import ExportDialog from '../components/activity/export-dialog'
@@ -20,6 +20,7 @@ export default function ActivityPage() {
   const filterBar = useRef<HTMLDivElement>(null)
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const exporter = usePopover({ dismissOnScroll: false })
   const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
   const events = useMemo(
@@ -73,7 +74,7 @@ export default function ActivityPage() {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [filter, ready])
+  }, [filter, ready, filtersOpen])
 
   return (
     <AppShell
@@ -130,16 +131,30 @@ export default function ActivityPage() {
             <div className="activity-panel-heading">
               <h1>Activity</h1>
             </div>
-            <div className="activity-counts" aria-label="Activity summary">
-              <span><strong>{counts.activities}</strong> Activities</span>
-              <span><strong>{counts.hires}</strong> Hires</span>
-              <span><strong>{counts.transactions}</strong> Transactions</span>
-              <span><strong>{counts.ai}</strong> AI Interactions</span>
+            <div className="activity-summary">
+              <div className="activity-counts" aria-label="Activity summary">
+                <span><strong>{counts.activities}</strong> Activities</span>
+                <span><strong>{counts.hires}</strong> Hires</span>
+                <span><strong>{counts.transactions}</strong> Transactions</span>
+                <span><strong>{counts.ai}</strong> AI Interactions</span>
+              </div>
+              <button
+                type="button"
+                className="icon-button activity-filter-toggle"
+                aria-label={filtersOpen ? 'Hide activity filters' : 'Show activity filters'}
+                aria-controls="activity-filters"
+                aria-expanded={filtersOpen}
+                title={filtersOpen ? 'Hide filters' : 'Show filters'}
+                onClick={() => setFiltersOpen(current => !current)}
+              >
+                <Funnel size={18} aria-hidden="true" />
+              </button>
             </div>
 
             <div
               ref={filterBar}
-              className={`hire-filters activity-filters${indicatorReady ? ' has-indicator' : ''}`}
+              id="activity-filters"
+              className={`hire-filters activity-filters${indicatorReady ? ' has-indicator' : ''}${filtersOpen ? ' is-open' : ''}`}
               role="group"
               aria-label="Activity category filters"
             >
