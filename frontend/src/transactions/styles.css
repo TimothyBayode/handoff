@@ -20,6 +20,10 @@
 .transaction-panel {
   gap: 20px;
 }
+.transaction-overview,
+.transaction-records {
+  display: contents;
+}
 .transaction-filter-toggle {
   display: none;
 }
@@ -391,6 +395,19 @@
 @media (max-width: 640px) {
   .transaction-panel {
     gap: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .transaction-overview,
+  .transaction-records {
+    display: grid;
+    gap: 16px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--card);
   }
   .transaction-filter-toggle {
     display: grid;

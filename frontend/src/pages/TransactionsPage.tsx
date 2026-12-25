@@ -231,16 +231,19 @@ export default function TransactionsPage() {
       ) : (
         <>
           <div className="hires-panel transaction-panel">
-            <div className="transaction-panel-heading">
-              <h1>Transactions</h1>
-              <p className="hire-muted">
-                Track payments, blockchain transactions, and on-chain activity.
-              </p>
+            <div className="transaction-overview">
+              <div className="transaction-panel-heading">
+                <h1>Transactions</h1>
+                <p className="hire-muted">
+                  Track payments, blockchain transactions, and on-chain activity.
+                </p>
+              </div>
+
+              <TransactionSummary transactions={transactions} />
             </div>
 
-            <TransactionSummary transactions={transactions} />
-
-            {mobile ? (
+            <div className="transaction-records">
+              {mobile ? (
               filterMenu.style && (
                 <section
                   ref={filterMenu.panel}
@@ -318,7 +321,8 @@ export default function TransactionsPage() {
               )}
             </div>
 
-            <TransactionTable transactions={filtered} />
+              <TransactionTable transactions={filtered} />
+            </div>
           </div>
         </>
       )}
