@@ -2,6 +2,11 @@ import { useRef, type KeyboardEvent } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { usePopover } from '../use-popover'
 
+export type TransactionSelectOption = {
+  value: string
+  label: string
+}
+
 export default function TransactionSelect({
   label,
   value,
@@ -10,7 +15,7 @@ export default function TransactionSelect({
 }: {
   label: string
   value: string
-  options: readonly string[]
+  options: readonly TransactionSelectOption[]
   onChange: (value: string) => void
 }) {
   const selected = useRef<HTMLButtonElement>(null)
@@ -18,6 +23,7 @@ export default function TransactionSelect({
     anchorToTrigger: true,
     initialFocus: selected,
   })
+  const selectedLabel = options.find(option => option.value === value)?.label ?? value
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Tab') {
@@ -47,13 +53,13 @@ export default function TransactionSelect({
           ref={trigger}
           type="button"
           className="transaction-select-button"
-          aria-label={`${label}: ${value}`}
+          aria-label={`${label}: ${selectedLabel}`}
           aria-haspopup="menu"
           aria-expanded={open}
           aria-controls={open ? id : undefined}
           onClick={toggle}
         >
-          <span>{value}</span>
+          <span>{selectedLabel}</span>
           <ChevronDown className="transaction-select-chevron" size={16} aria-hidden="true" />
         </button>
       </span>
@@ -70,20 +76,20 @@ export default function TransactionSelect({
         >
           {options.map(option => (
             <button
-              key={option}
-              ref={option === value ? selected : undefined}
+              key={option.value}
+              ref={option.value === value ? selected : undefined}
               type="button"
               role="menuitemradio"
-              aria-label={option}
-              aria-checked={option === value}
+              aria-label={option.label}
+              aria-checked={option.value === value}
               tabIndex={-1}
               onClick={() => {
-                onChange(option)
+                onChange(option.value)
                 close()
               }}
             >
-              <span>{option}</span>
-              {option === value && <Check size={14} aria-hidden="true" />}
+              <span>{option.label}</span>
+              {option.value === value && <Check size={14} aria-hidden="true" />}
             </button>
           ))}
         </section>

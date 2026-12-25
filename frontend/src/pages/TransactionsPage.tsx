@@ -30,6 +30,10 @@ const rangeLabelFormat = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
+const networkLabels: Record<string, string> = {
+  'Pi Network': 'Pi Mainnet',
+}
+
 function formatRange(range: TransactionDateRange) {
   const start = dateFromKey(range.start)
   const end = dateFromKey(range.end)
@@ -66,12 +70,27 @@ export default function TransactionsPage() {
   )
   const ready = hydrated && !signedOut && !loading && !error
   const networks = useMemo(
-    () => [...new Set(transactions.map(transaction => transaction.network))].sort(),
+    () => [...new Set(['Pi Network', 'Pi Testnet', ...transactions.map(transaction => transaction.network)])].sort(),
     [transactions],
   )
   const assets = useMemo(
     () => [...new Set(transactions.map(transaction => transaction.asset))].sort(),
     [transactions],
+  )
+  const networkOptions = useMemo(
+    () => [
+      { value: ALL_NETWORKS, label: ALL_NETWORKS },
+      ...networks.map(network => ({ value: network, label: networkLabels[network] ?? network })),
+    ],
+    [networks],
+  )
+  const assetOptions = useMemo(
+    () => [ALL_ASSETS, ...assets].map(asset => ({ value: asset, label: asset })),
+    [assets],
+  )
+  const periodOptions = useMemo(
+    () => transactionPeriods.map(period => ({ value: period, label: period })),
+    [],
   )
   const suggestions = useMemo(() => {
     const seen = new Set<string>()
@@ -280,19 +299,19 @@ export default function TransactionsPage() {
               <TransactionSelect
                 label="Network"
                 value={network}
-                options={[ALL_NETWORKS, ...networks]}
+                options={networkOptions}
                 onChange={setNetwork}
               />
               <TransactionSelect
                 label="Asset"
                 value={asset}
-                options={[ALL_ASSETS, ...assets]}
+                options={assetOptions}
                 onChange={setAsset}
               />
               <TransactionSelect
                 label="Period"
                 value={period}
-                options={transactionPeriods}
+                options={periodOptions}
                 onChange={value => handlePeriodChange(value as TransactionPeriod)}
               />
               {period === 'Custom' && customRange && (
