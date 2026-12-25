@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { HireAgent } from './hire-list'
 import { createDevicePairing, revokeDevice, type CatalogueAgent, type Device } from '../../commerce'
 import { formatDateAndTime, isLiveHire, type Hire } from '../../hires/data'
@@ -63,15 +64,21 @@ export default function DevicePairing({
     <>
       <section className="hires-panel hire-section device-pairing-panel" aria-labelledby="device-pairing-title">
         <div className="hire-section-heading device-pairing-heading">
-          <div>
-            <h2 id="device-pairing-title">Device activation</h2>
-            <p className="hire-muted">
-              Create a one-time code, enter it in the local Handoff workspace, and the signed device can run local AI for that bot.
-            </p>
-          </div>
-          <button className="hire-button" type="button" disabled={busy !== null} onClick={onChanged}>
-            Refresh
+          <h2 id="device-pairing-title">Device activation</h2>
+          <button
+            className="hire-button device-pairing-refresh"
+            type="button"
+            disabled={busy !== null}
+            aria-label="Refresh device activation"
+            title="Refresh device activation"
+            onClick={onChanged}
+          >
+            <RefreshCw className="device-pairing-refresh-icon" size={16} aria-hidden="true" />
+            <span className="device-pairing-refresh-label">Refresh</span>
           </button>
+          <p className="hire-muted">
+            Create a one-time code, enter it in the local Handoff workspace, and the signed device can run local AI for that bot.
+          </p>
         </div>
         {bots.length === 0 ? (
           <p className="hire-empty">Hire a hosted bot before pairing a device.</p>
