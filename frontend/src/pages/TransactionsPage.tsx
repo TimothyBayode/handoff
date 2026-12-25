@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Download, Funnel } from 'lucide-react'
+import { Download, Funnel } from 'lucide-react'
 import AppShell from '../components/app-shell'
 import ExportDialog from '../components/transactions/export-dialog'
 import DateRangePicker from '../components/transactions/date-range-picker'
+import TransactionSelect from '../components/transactions/transaction-select'
 import TransactionSummary from '../components/transactions/transaction-summary'
 import TransactionTable from '../components/transactions/transaction-table'
 import SearchBar from '../components/search-bar'
@@ -276,40 +277,24 @@ export default function TransactionsPage() {
             )}
 
             <div className="transaction-controls" role="group" aria-label="Transaction filters">
-              <label className="transaction-control">
-                <span className="transaction-control-label">Network</span>
-                <span className="transaction-select">
-                  <select value={network} onChange={event => setNetwork(event.target.value)}>
-                    <option value={ALL_NETWORKS}>{ALL_NETWORKS}</option>
-                    {networks.map(option => <option key={option} value={option}>{option}</option>)}
-                  </select>
-                  <ChevronDown className="transaction-select-chevron" size={16} aria-hidden="true" />
-                </span>
-              </label>
-              <label className="transaction-control">
-                <span className="transaction-control-label">Asset</span>
-                <span className="transaction-select">
-                  <select value={asset} onChange={event => setAsset(event.target.value)}>
-                    <option value={ALL_ASSETS}>{ALL_ASSETS}</option>
-                    {assets.map(option => <option key={option} value={option}>{option}</option>)}
-                  </select>
-                  <ChevronDown className="transaction-select-chevron" size={16} aria-hidden="true" />
-                </span>
-              </label>
-              <label className="transaction-control">
-                <span className="transaction-control-label">Period</span>
-                <span className="transaction-select">
-                  <select
-                    value={period}
-                    onChange={event => handlePeriodChange(event.target.value as TransactionPeriod)}
-                  >
-                    {transactionPeriods.map(option => (
-                      <option key={option} value={option}>{option}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="transaction-select-chevron" size={16} aria-hidden="true" />
-                </span>
-              </label>
+              <TransactionSelect
+                label="Network"
+                value={network}
+                options={[ALL_NETWORKS, ...networks]}
+                onChange={setNetwork}
+              />
+              <TransactionSelect
+                label="Asset"
+                value={asset}
+                options={[ALL_ASSETS, ...assets]}
+                onChange={setAsset}
+              />
+              <TransactionSelect
+                label="Period"
+                value={period}
+                options={transactionPeriods}
+                onChange={value => handlePeriodChange(value as TransactionPeriod)}
+              />
               {period === 'Custom' && customRange && (
                 <button
                   className="transaction-range-edit"
