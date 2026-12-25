@@ -285,6 +285,22 @@
   padding: 4px 2px 0;
 }
 
+.activity-filters-popover {
+  --popover-width: min(22rem, calc(100% - 24px));
+  padding: 10px;
+  border-radius: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.activity-filters-popover .activity-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  border-radius: 13px;
+}
+
 @media (max-width: 640px) {
   .activity-panel {
     gap: 18px;
@@ -303,13 +319,8 @@
   .activity-filters {
     display: none;
   }
-  .activity-filters.is-open {
+  .activity-filters-popover .activity-filters {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    width: 100%;
-    padding: 4px;
-    border-radius: 13px;
   }
   .activity-filters button {
     width: 100%;
@@ -340,7 +351,7 @@
 }
 
 @media (max-width: 345px) {
-  .activity-filters.is-open {
+  .activity-filters-popover .activity-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

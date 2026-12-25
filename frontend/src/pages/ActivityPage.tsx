@@ -1,8 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Funnel } from 'lucide-react'
 import AppShell from '../components/app-shell'
 import ActivityTimeline from '../components/activity/activity-timeline'
 import SearchBar from '../components/search-bar'
+import { usePopover } from '../components/use-popover'
+import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
 import {
   activityCounts,
   activityFilters,
@@ -15,10 +17,11 @@ import { useAccountData } from '../purchases'
 export default function ActivityPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ActivityFilter>('All')
+  const [mobile, setMobile] = useState(false)
   const filterBar = useRef<HTMLDivElement>(null)
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filters = usePopover({ anchorToTrigger: true, dismissOnScroll: false })
   const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
   const events = useMemo(
     () => buildActivityEvents(hires, devices, catalogue),
@@ -42,11 +45,21 @@ export default function ActivityPage() {
     return items
   }, [filtered])
 
+  useEffect(() => {
+    const update = () => setMobile(isMobileViewport())
+    update()
+    return subscribeToMobileViewport(update)
+  }, [])
+
+  useEffect(() => {
+    if (!mobile && filters.open) filters.close()
+  }, [mobile, filters.open, filters.close])
+
   // Slide the active pill under the selected category instead of snapping it.
   useLayoutEffect(() => {
     const bar = filterBar.current
     const indicator = filterIndicator.current
-    if (!bar || !indicator) return
+    if (!bar || !indicator || !bar.getClientRects().length) return
     let frame = 0
 
     function position() {
@@ -71,7 +84,26 @@ export default function ActivityPage() {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [filter, ready, filtersOpen])
+  }, [filter, ready, mobile, filters.open])
+
+  const filterControls = (
+    <>
+      <span ref={filterIndicator} className="hire-filter-indicator" aria-hidden="true" />
+      {activityFilters.map(option => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={option === filter}
+          onClick={() => {
+            setFilter(option)
+            if (mobile) filters.close()
+          }}
+        >
+          {option}
+        </button>
+      ))}
+    </>
+  )
 
   return (
     <AppShell
@@ -87,13 +119,15 @@ export default function ActivityPage() {
           type="search"
           action={(
             <button
+              ref={filters.trigger}
               type="button"
               className="icon-button activity-filter-toggle"
-              aria-label={filtersOpen ? 'Hide activity filters' : 'Show activity filters'}
-              aria-controls="activity-filters"
-              aria-expanded={filtersOpen}
-              title={filtersOpen ? 'Hide filters' : 'Show filters'}
-              onClick={() => setFiltersOpen(current => !current)}
+              aria-label={filters.open ? 'Hide activity filters' : 'Show activity filters'}
+              aria-haspopup="dialog"
+              aria-controls={filters.id}
+              aria-expanded={filters.open}
+              title={filters.open ? 'Hide filters' : 'Show filters'}
+              onClick={filters.toggle}
             >
               <Funnel size={18} aria-hidden="true" />
             </button>
@@ -133,25 +167,38 @@ export default function ActivityPage() {
               <span><strong>{counts.ai}</strong> AI Interactions</span>
             </div>
 
-            <div
-              ref={filterBar}
-              id="activity-filters"
-              className={`hire-filters activity-filters${indicatorReady ? ' has-indicator' : ''}${filtersOpen ? ' is-open' : ''}`}
-              role="group"
-              aria-label="Activity category filters"
-            >
-              <span ref={filterIndicator} className="hire-filter-indicator" aria-hidden="true" />
-              {activityFilters.map(option => (
-                <button
-                  type="button"
-                  key={option}
-                  aria-pressed={option === filter}
-                  onClick={() => setFilter(option)}
+            {mobile ? (
+              filters.style && (
+                <section
+                  ref={filters.panel}
+                  id={filters.id}
+                  className="popover activity-filters-popover"
+                  role="dialog"
+                  aria-label="Activity category filters"
+                  tabIndex={-1}
+                  style={filters.style}
                 >
-                  {option}
-                </button>
-              ))}
-            </div>
+                  <div
+                    ref={filterBar}
+                    className={`hire-filters activity-filters${indicatorReady ? ' has-indicator' : ''}`}
+                    role="group"
+                    aria-label="Activity category filters"
+                  >
+                    {filterControls}
+                  </div>
+                </section>
+              )
+            ) : (
+              <div
+                ref={filterBar}
+                id="activity-filters"
+                className={`hire-filters activity-filters${indicatorReady ? ' has-indicator' : ''}`}
+                role="group"
+                aria-label="Activity category filters"
+              >
+                {filterControls}
+              </div>
+            )}
 
             <ActivityTimeline events={filtered} />
           </div>
