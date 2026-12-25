@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Download } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Download, Funnel } from 'lucide-react'
 import AppShell from '../components/app-shell'
 import ExportDialog from '../components/transactions/export-dialog'
 import DateRangePicker from '../components/transactions/date-range-picker'
@@ -7,6 +7,7 @@ import TransactionSummary from '../components/transactions/transaction-summary'
 import TransactionTable from '../components/transactions/transaction-table'
 import SearchBar from '../components/search-bar'
 import { usePopover } from '../components/use-popover'
+import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
 import {
   ALL_ASSETS,
   ALL_NETWORKS,
@@ -42,10 +43,12 @@ export default function TransactionsPage() {
   const [period, setPeriod] = useState<TransactionPeriod>('All time')
   const [customRange, setCustomRange] = useState<TransactionDateRange | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [mobile, setMobile] = useState(false)
   const previousPeriod = useRef<TransactionPeriod>('All time')
   const filterBar = useRef<HTMLDivElement>(null)
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
+  const filterMenu = usePopover({ anchorToTrigger: true, dismissOnScroll: false })
   const exporter = usePopover({ dismissOnScroll: false })
   const { hires, loading, signedOut, error, hydrated, reload } = useAccountData()
   const transactions = useMemo(() => buildTransactions(hires), [hires])
@@ -84,11 +87,21 @@ export default function TransactionsPage() {
     return items
   }, [filtered])
 
+  useEffect(() => {
+    const update = () => setMobile(isMobileViewport())
+    update()
+    return subscribeToMobileViewport(update)
+  }, [])
+
+  useEffect(() => {
+    if (!mobile && filterMenu.open) filterMenu.close()
+  }, [mobile, filterMenu.open, filterMenu.close])
+
   // Slide the active pill under the selected transaction type.
   useLayoutEffect(() => {
     const bar = filterBar.current
     const indicator = filterIndicator.current
-    if (!bar || !indicator) return
+    if (!bar || !indicator || !bar.getClientRects().length) return
     let frame = 0
 
     function position() {
@@ -113,7 +126,26 @@ export default function TransactionsPage() {
       cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [filter, ready])
+  }, [filter, ready, mobile, filterMenu.open])
+
+  const typeFilterControls = (
+    <>
+      <span ref={filterIndicator} className="hire-filter-indicator" aria-hidden="true" />
+      {transactionFilters.map(option => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={option === filter}
+          onClick={() => {
+            setFilter(option)
+            if (mobile) filterMenu.close()
+          }}
+        >
+          {option}
+        </button>
+      ))}
+    </>
+  )
 
   function handlePeriodChange(next: TransactionPeriod) {
     if (next === 'Custom') {
@@ -145,19 +177,34 @@ export default function TransactionsPage() {
           placeholder="Search transactions…"
           type="search"
           action={(
-            <button
-              ref={exporter.trigger}
-              className="icon-button export-toggle"
-              type="button"
-              aria-label="Export transactions"
-              aria-haspopup="dialog"
-              aria-controls={exporter.id}
-              aria-expanded={exporter.open}
-              title="Export transactions"
-              onClick={exporter.toggle}
-            >
-              <Download size={20} aria-hidden="true" />
-            </button>
+            <>
+              <button
+                ref={filterMenu.trigger}
+                type="button"
+                className="icon-button transaction-filter-toggle"
+                aria-label={filterMenu.open ? 'Hide transaction filters' : 'Show transaction filters'}
+                aria-haspopup="dialog"
+                aria-controls={filterMenu.id}
+                aria-expanded={filterMenu.open}
+                title={filterMenu.open ? 'Hide filters' : 'Show filters'}
+                onClick={filterMenu.toggle}
+              >
+                <Funnel size={18} aria-hidden="true" />
+              </button>
+              <button
+                ref={exporter.trigger}
+                className="icon-button export-toggle"
+                type="button"
+                aria-label="Export transactions"
+                aria-haspopup="dialog"
+                aria-controls={exporter.id}
+                aria-expanded={exporter.open}
+                title="Export transactions"
+                onClick={exporter.toggle}
+              >
+                <Download size={20} aria-hidden="true" />
+              </button>
+            </>
           )}
         />
       )}
@@ -193,24 +240,37 @@ export default function TransactionsPage() {
 
             <TransactionSummary transactions={transactions} />
 
-            <div
-              ref={filterBar}
-              className={`hire-filters transaction-filters${indicatorReady ? ' has-indicator' : ''}`}
-              role="group"
-              aria-label="Transaction type filters"
-            >
-              <span ref={filterIndicator} className="hire-filter-indicator" aria-hidden="true" />
-              {transactionFilters.map(option => (
-                <button
-                  type="button"
-                  key={option}
-                  aria-pressed={option === filter}
-                  onClick={() => setFilter(option)}
+            {mobile ? (
+              filterMenu.style && (
+                <section
+                  ref={filterMenu.panel}
+                  id={filterMenu.id}
+                  className="popover transaction-filters-popover"
+                  role="dialog"
+                  aria-label="Transaction type filters"
+                  tabIndex={-1}
+                  style={filterMenu.style}
                 >
-                  {option}
-                </button>
-              ))}
-            </div>
+                  <div
+                    ref={filterBar}
+                    className={`hire-filters transaction-filters${indicatorReady ? ' has-indicator' : ''}`}
+                    role="group"
+                    aria-label="Transaction type filters"
+                  >
+                    {typeFilterControls}
+                  </div>
+                </section>
+              )
+            ) : (
+              <div
+                ref={filterBar}
+                className={`hire-filters transaction-filters${indicatorReady ? ' has-indicator' : ''}`}
+                role="group"
+                aria-label="Transaction type filters"
+              >
+                {typeFilterControls}
+              </div>
+            )}
 
             <div className="transaction-controls" role="group" aria-label="Transaction filters">
               <label className="transaction-control">
