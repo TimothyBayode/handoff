@@ -6,7 +6,9 @@ permissions, drafts, and exports for its four workflows. The hosted service
 never sees those files or outputs. The React marketplace renders the hosted bots
 from `/api/commerce/agents` and uses the commerce API for Pi sign-in, checkout,
 and account records. The local workspace server also exposes that built-in
-catalogue read-only at `/api/commerce/agents`.
+catalogue read-only at `/api/commerce/agents`, plus the fixed public shared
+sample comparison at `/api/commerce/sample`. That sample uses only Handoff's
+fixed public fixtures and never reads user files or local drafts.
 
 | Surface | Development origin | Path |
 | --- | --- | --- |
@@ -81,9 +83,32 @@ catalogue cannot advertise a bot Handoff cannot run. `HANDOFF_PI_PRICE`
 overrides the Follow-up Desk price. Removing an override restores the built-in
 listing; existing access records are not changed.
 
+### Shared sample comparison
+
+`GET /sample` is public and needs no account session. It runs the same fixed
+public shared studio sample brief for every active hosted bot and returns
+`{ id, title, today, basis, comparisons }`. Each comparison has
+`{ id, title, description, category, author, price, delivery_ms, quality, itemCount, report, content }`:
+
+- `price` is the bot's server-catalogue Pi price.
+- `delivery_ms` is measured server processing time for that sample run only. It
+  excludes network time, queueing, and Pi checkout.
+- `quality` is `{ passed, total, checks }` for three deterministic checks:
+  coverage of the qualifying sample items, source grounding (each draft cites
+  its sample row or line and keeps the sample fields), and output shape.
+- `report` is the workflow's sample analysis report; `content` is the composed
+  sample export.
+
+The sample is deterministic template composition over Handoff's fixed fixtures.
+It is a comparison aid, not a local workspace run, and does not accept user
+inputs or send local files or drafts to the hosted service. The local workspace
+server serves the same read-only payload at `/api/commerce/sample`.
+
+### Checkout
+
 | Request | Result |
 | --- | --- |
-| `GET /purchases` | `{ entitlements, pending }`. Current access and unfinished intents for this account. |
+| `GET /purchases` | `{ entitlements, pending, deliverables }`. Current access, unfinished intents, and completed-work versions for this account. |
 | `POST /intents` with `{ agent }` | `201 { id, agent, amount, memo, metadata }`. `agent` defaults to `follow-up-desk`. Use the returned amount (in Pi), memo, and metadata verbatim for SDK checkout. |
 | `POST /payments/:id/approve` with `{}` | `{ paymentId, state }`. Approval allows the SDK flow to proceed. It does not grant access. |
 | `POST /payments/:id/complete` with `{ txid }` | `{ entitlement }` only after the server confirms a completed and verified payment with Pi. |
@@ -105,6 +130,23 @@ An entitlement in `GET /purchases` has `id`, `agent`, `network`,
 intent has `id`, `payment_id` (or `null`), `state`, `agent`, `network`,
 `amount_stroops`, `memo`, `created_at`, and `expires_at`. Treat stroop values as
 integers and avoid fractional Pi for comparisons.
+
+A deliverable in `GET /purchases` has `id`, `entitlement_id`, `agent`,
+`source`, `version`, `request`, `content`, `quality`, `delivery_ms`, and
+`created_at`. A verified purchase settlement records version 1 using the shared
+sample brief (`source: "shared-studio-sample-v1"`). Reuse and revision create
+successive versions up to 20 per hire; exceeding the limit returns
+`409 DELIVERY_VERSION_LIMIT`. Invalid revision notes return
+`400 BAD_REVISION`. Deliverables are account-owned: another account receives
+`404 DELIVERABLE_NOT_FOUND`, and both write routes require the account session
+and CSRF header. The UI exposes these controls on each active hire's detail
+page so a signed-in user can compare bots on `/sample/`, then reuse the brief
+or request a revision from their order history.
+
+| Request | Result |
+| --- | --- |
+| `POST /deliverables/:id/reuse` with `{}` | `201 { deliverable }`. Starts a fresh version by re-running the fixed shared sample brief for that hire's bot and clears revision history in the new version. |
+| `POST /deliverables/:id/revise` with `{ request }` | `201 { deliverable }`. Validates a 3-280 character revision note, re-runs the shared sample, and prepends accumulated revision-request lines to the new version content. |
 
 ### Device activation
 

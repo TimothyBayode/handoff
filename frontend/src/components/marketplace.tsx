@@ -532,6 +532,7 @@ export default function Marketplace() {
                   </button>
                 )}
               </div>
+              <a className="sample-compare-link" href="/sample/">Compare on a sample brief</a>
               <div className="result-controls">
                 <SortMenu value={sort} onChange={setSort} />
                 <div

@@ -48,6 +48,22 @@ test('anonymous workspace reads are refused', async t => {
   const response = await fetch(base + '/api/workspace');
   assert.equal(response.status,401);
 });
+test('local commerce sample comparison is public, deterministic, and separate from workspace data', async t => {
+  const { base, service } = await fixture(t);
+  const first = await fetch(base + '/api/commerce/sample');
+  assert.equal(first.status,200);
+  const body = await first.json();
+  assert.equal(body.id,'shared-studio-sample-v1');
+  assert.equal(body.comparisons.length,4);
+  assert.ok(body.comparisons.every(item => item.quality.passed === 3 &&
+    item.quality.total === 3 && Array.isArray(item.quality.checks) &&
+    item.content.length > 0 && Number.isInteger(item.delivery_ms) && item.delivery_ms >= 0));
+  const second = await (await fetch(base + '/api/commerce/sample')).json();
+  assert.deepEqual(second.comparisons.map(item => item.content),body.comparisons.map(item => item.content));
+  assert.equal(service.snapshot().imports.length,0);
+  assert.equal(service.snapshot().runs.length,0);
+  assert.equal(service.snapshot().drafts.length,0);
+});
 test('workspace activation routes require a local session and expose no device credentials', async t => {
   const { base, request } = await fixture(t);
   assert.equal((await fetch(base + '/api/activation')).status,401);

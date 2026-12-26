@@ -29,7 +29,7 @@ function verify(value,message) { assert.ok(value,message); checks++; console.log
 const errors = [];
 
 function trackErrors(page, url) {
-  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);
+  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents', '/api/commerce/sample'].map(path => new URL(path, url).href);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() !== 'error') return;
@@ -119,6 +119,9 @@ async function checkMarketplace(base, label) {
     );
     verify((await page.$$('.agent-card')).length === 4 && await page.$eval('.results-count strong', node => node.textContent === '4'),
       `${label}: the live catalogue renders four hosted bots and its real count`);
+    verify(await page.$eval('.sample-compare-link', link =>
+      link.getAttribute('href') === '/sample/' && link.textContent.includes('sample brief')),
+    `${label}: the marketplace links to the shared sample comparison`);
     assert.deepEqual(
       await page.$$eval('.pricing-badge', nodes => nodes.map(node => node.textContent)),
       ['1.25 Pi', '1.5 Pi', '0.75 Pi', '1 Pi'],
@@ -310,10 +313,14 @@ async function checkMarketplace(base, label) {
 
     await page.goto(new URL('/privacy/#contact', base).href, {waitUntil:'networkidle0'});
     await page.waitForSelector('.privacy-page');
-    verify(await page.$eval('main', node => node.textContent.includes('not encrypted') &&
-      node.textContent.includes('hosted bots') &&
-      !/\bsample\b|\bpreview-only\b|\bpreview\b/i.test(node.textContent)),
-    `${label}: Help & Support opens the updated privacy page`);
+    verify(await page.$eval('main', node => {
+      const text = node.textContent.replace(/\s+/g, ' ');
+      return text.includes('not encrypted') &&
+        text.includes('hosted bots') &&
+        text.includes('fixed public shared sample brief') &&
+        text.includes('never reads or receives files or drafts from the local workspace') &&
+        !/\bpreview-only\b|\bpreview\b/i.test(text);
+    }), `${label}: Help & Support opens the updated privacy page with the public sample disclosure`);
     const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);
     verify(requests.every(value => {
       const request = new URL(value);
@@ -379,6 +386,72 @@ async function checkHires(base, label) {
       return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(hiresUrl).origin;
     });
     verify(externalRequests.length === 0, `${label}: hire pages make no third-party requests`);
+  } finally { await context.close(); }
+}
+
+async function checkSample(url, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const sampleUrl = new URL('/sample/', url).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, sampleUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(sampleUrl,{waitUntil:'networkidle0'});
+    await page.waitForFunction(() => document.querySelectorAll('.sample-card').length === 4);
+    verify(new URL(page.url()).pathname === '/sample/' && await page.title() === 'Sample Brief - Handoff' &&
+      await page.$eval('#sample-title', node => node.textContent === 'Compare hosted bots on the same brief'),
+    `${label}: /sample/ opens the shared sample comparison page`);
+    verify(requests.some(value => new URL(value).pathname === '/api/commerce/sample'),
+      `${label}: the comparison page loads the shared sample results from the commerce API`);
+    const cardTitles = await page.$$eval('.sample-card h2', nodes => nodes.map(node => node.textContent).sort());
+    assert.deepEqual(cardTitles, ['Follow-up Desk', 'Prospect Brief Desk', 'Recap Desk', 'Support Reply Desk']);
+    verify((await page.$$('.sample-table tbody tr')).length === 4 &&
+      (await page.$$('.sample-card')).length === 4 &&
+      await page.$$eval('.sample-table tbody tr', rows => {
+        const text = rows.map(row => row.textContent).join(' ');
+        return ['1.25 Pi', '0.75 Pi', '1 Pi', '1.5 Pi'].every(price => text.includes(price)) &&
+          (text.match(/3\/3 rubric checks passed/g) ?? []).length === 4;
+      }),
+    `${label}: the sample table compares all four hosted bots by price and rubric result`);
+    verify(await page.$$eval('.sample-card', cards => cards.every(card => {
+      const metrics = [...card.querySelectorAll('.sample-metrics dd')].map(node => node.textContent);
+      const checks = [...card.querySelectorAll('.sample-checks li')];
+      const output = card.querySelector('.sample-output')?.textContent ?? '';
+      const title = card.querySelector('h2')?.textContent ?? '';
+      return metrics.length === 3 && /^\d+(\.\d+)? Pi$/.test(metrics[0]) &&
+        /^\d+(\.\d+)? (ms|s)$/.test(metrics[1]) && /^3\/3 checks$/.test(metrics[2]) &&
+        checks.length === 3 && checks.every(check => check.dataset.passed === 'true') &&
+        output.length > 0 && output.includes(
+          title === 'Follow-up Desk' ? 'Invoice INV-101' :
+          title === 'Recap Desk' ? 'Decision: Launch the new pricing page' :
+          title === 'Support Reply Desk' ? 'Ticket T-101' : 'Prospect: Studio North');
+    })), `${label}: every sample card shows cost, measured delivery time, rubric checks, and output`);
+    verify(await page.$$eval('.sample-card .sample-card-actions a', links =>
+      links.length === 4 && links.every(link => link.getAttribute('href')?.startsWith('/agents/?agent='))) &&
+      await page.$eval('.sample-actions a[href="/agents/"]', link => link.textContent.includes('Browse hosted bots')) &&
+      await page.$eval('.sample-actions a[href="/auth/"]', link => link.textContent.includes('Sign in with Pi')),
+    `${label}: sample results link to each bot and to sign-in`);
+    verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `${label}: the sample comparison fits the desktop viewport without overflow`);
+    await page.setViewport({width:390,height:844});
+    verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      [...document.querySelectorAll('.sample-card, .sample-panel')].every(node =>
+        node.getBoundingClientRect().right <= innerWidth)),
+    `${label}: the sample comparison fits the mobile viewport without overflow`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(sampleUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: the sample comparison makes no third-party requests`);
+    const noJs = await context.newPage();
+    await noJs.setJavaScriptEnabled(false);
+    await noJs.goto(sampleUrl,{waitUntil:'networkidle0'});
+    verify(await noJs.$eval('#sample-title', node => node.textContent === 'Compare hosted bots on the same brief') &&
+      await noJs.$eval('.sample-panel h2', node => node.textContent === 'Open with JavaScript to compare'),
+    `${label}: /sample/ pre-renders its heading and an honest no-JavaScript state`);
+    await noJs.close();
   } finally { await context.close(); }
 }
 
@@ -504,6 +577,7 @@ try {
   await checkMarketplace(base, 'local');
   await checkHires(base, 'local');
   await checkAuth(base, 'local');
+  await checkSample(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
 
   const staticApp = express();
@@ -516,13 +590,15 @@ try {
     route.src === '^/hires/[A-Za-z0-9_-]+/?$' && route.dest === '/hires/detail/index.html'),
   'the deployment config rewrites dynamic hire detail URLs to the account shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
-  // The standalone static probe host mounts the same read-only catalogue the local backend serves.
-  staticApp.get('/api/commerce/agents', async (_req, res, next) => {
-    try {
-      const response = await fetch(new URL('/api/commerce/agents', base));
-      res.status(response.status).type('application/json').send(await response.text());
-    } catch (error) { next(error); }
-  });
+  // The standalone static probe host mounts the same read-only catalogue and sample the local backend serves.
+  for (const path of ['/api/commerce/agents', '/api/commerce/sample']) {
+    staticApp.get(path, async (_req, res, next) => {
+      try {
+        const response = await fetch(new URL(path, base));
+        res.status(response.status).type('application/json').send(await response.text());
+      } catch (error) { next(error); }
+    });
+  }
   staticApp.use((req, res, next) => {
     if (!['GET', 'HEAD'].includes(req.method)) return next();
     const route = rewriteRoutes.find(candidate => new RegExp(candidate.src).test(req.path));
@@ -541,6 +617,7 @@ try {
     await checkMarketplace(previewBase, 'catalogue');
     await checkHires(previewBase, 'catalogue');
     await checkAuth(previewBase, 'catalogue');
+    await checkSample(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);
       verify(response.status === 404, `public preview refuses ${path}`);

@@ -80,6 +80,9 @@ export default function MyHiresPage() {
         ) : (
           <>
             <HireSummary hires={hires} />
+            <p className="hire-compare-note">
+              <a className="hire-text-link" href="/sample/">Compare hosted bots on the same sample brief</a>
+            </p>
             <div className="hire-filters" role="group" aria-label="Hire status filters">
               {hireFilters.map((status) => (
                 <button type="button" key={status} aria-pressed={status === filter} onClick={() => setFilter(status)}>

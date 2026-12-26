@@ -14,6 +14,7 @@ function storage(): Storage | null {
 function normalizePathname(pathname: string) {
   if (pathname === '/agents' || pathname === '/agents/index.html') return '/agents/'
   if (pathname === '/hires' || pathname === '/hires/index.html') return '/hires/'
+  if (pathname === '/sample' || pathname === '/sample/index.html') return '/sample/'
   return pathname
 }
 

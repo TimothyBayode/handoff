@@ -332,7 +332,7 @@ export default function LandingPage() {
             </div>
             <nav aria-label="Footer navigation">
               <div><strong>Features</strong><a href="#features">Overview</a><a href="#benefits">Benefits</a></div>
-              <div><strong>Explore</strong><a href="/agents/">Agents</a><a href="/hires/">My Hires</a></div>
+              <div><strong>Explore</strong><a href="/agents/">Agents</a><a href="/hires/">My Hires</a><a href="/sample/">Compare bots</a></div>
               <div><strong>Help</strong><a href="/auth/">Sign in</a><a href="/privacy/">Privacy</a></div>
             </nav>
           </div>

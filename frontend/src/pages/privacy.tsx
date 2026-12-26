@@ -20,6 +20,13 @@ export default function PrivacyPage() {
           passphrase. Your hosting provider may retain ordinary access logs such
           as IP addresses and request times.
         </p>
+        <p>
+          Handoff also runs a fixed public shared sample brief on its server so
+          visitors can compare hosted bot prices, measured server processing
+          time, and rubric-checked sample output before hiring. That public
+          sample uses only Handoff&apos;s fixed sample fixtures; it never reads or
+          receives files or drafts from the local workspace.
+        </p>
       </section>
 
       <section>

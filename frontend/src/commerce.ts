@@ -39,9 +39,56 @@ export type PendingIntent = {
   expires_at?: number
 }
 
+export type QualityCheck = {
+  id: string
+  label: string
+  passed: boolean
+}
+
+export type DeliverableQuality = {
+  passed: number
+  total: number
+  checks: QualityCheck[]
+}
+
+export type Deliverable = {
+  id: string
+  entitlement_id: string
+  agent: string
+  source: string
+  version: number
+  request: string
+  content: string
+  quality: DeliverableQuality
+  delivery_ms: number
+  created_at: number
+}
+
+export type SampleComparisonItem = {
+  id: string
+  title: string
+  description: string
+  category: string
+  author: string
+  price: string
+  delivery_ms: number
+  itemCount: number
+  quality: DeliverableQuality
+  content: string
+}
+
+export type SampleComparison = {
+  id: string
+  title: string
+  today: string
+  basis: string
+  comparisons: SampleComparisonItem[]
+}
+
 export type Purchases = {
   entitlements: Entitlement[]
   pending: PendingIntent[]
+  deliverables: Deliverable[]
 }
 
 export type Device = {
@@ -172,6 +219,93 @@ function readPendingIntent(value: unknown): PendingIntent | null {
   }
 }
 
+function readQuality(value: unknown): DeliverableQuality | null {
+  if (!value || typeof value !== 'object') return null
+  const item = value as Record<string, unknown>
+  if (!numberValue(item.passed) || !numberValue(item.total)) return null
+  if (!Array.isArray(item.checks)) return null
+  const checks: QualityCheck[] = []
+  for (const entry of item.checks) {
+    if (!entry || typeof entry !== 'object') return null
+    const check = entry as Record<string, unknown>
+    if (!text(check.id) || !text(check.label) || typeof check.passed !== 'boolean') return null
+    checks.push({ id: check.id, label: check.label, passed: check.passed })
+  }
+  return { passed: item.passed, total: item.total, checks }
+}
+
+function readDeliverable(value: unknown): Deliverable | null {
+  if (!value || typeof value !== 'object') return null
+  const item = value as Record<string, unknown>
+  if (!text(item.id) || !text(item.entitlement_id) || !text(item.agent) || !text(item.source) || !text(item.content)) return null
+  if (!numberValue(item.version) || !Number.isInteger(item.version) || item.version < 1) return null
+  if (!numberValue(item.delivery_ms) || item.delivery_ms < 0 || !numberValue(item.created_at)) return null
+  const quality = readQuality(item.quality)
+  if (!quality) return null
+  return {
+    id: item.id,
+    entitlement_id: item.entitlement_id,
+    agent: item.agent,
+    source: item.source,
+    version: item.version,
+    request: typeof item.request === 'string' ? item.request : '',
+    content: item.content,
+    quality,
+    delivery_ms: item.delivery_ms,
+    created_at: item.created_at,
+  }
+}
+
+function readSampleComparisonItem(value: unknown): SampleComparisonItem | null {
+  if (!value || typeof value !== 'object') return null
+  const item = value as Record<string, unknown>
+  if (!text(item.id) || !text(item.title) || !text(item.description) || !text(item.category) ||
+    !text(item.author) || !text(item.price) || !text(item.content)) return null
+  if (!numberValue(item.delivery_ms) || item.delivery_ms < 0) return null
+  if (!numberValue(item.itemCount) || item.itemCount < 0) return null
+  const quality = readQuality(item.quality)
+  if (!quality) return null
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    category: item.category,
+    author: item.author,
+    price: item.price,
+    delivery_ms: item.delivery_ms,
+    itemCount: item.itemCount,
+    quality,
+    content: item.content,
+  }
+}
+
+export async function fetchSampleComparison(signal?: AbortSignal): Promise<SampleComparison | null> {
+  try {
+    const response = await fetch('/api/commerce/sample', {
+      signal,
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+    const body = await response.json().catch(() => null)
+    if (!response.ok || !body || typeof body !== 'object') return null
+    const comparisons = Array.isArray(body.comparisons)
+      ? body.comparisons
+        .map((item: unknown) => readSampleComparisonItem(item))
+        .filter((item: SampleComparisonItem | null): item is SampleComparisonItem => item !== null)
+      : []
+    if (!comparisons.length) return null
+    return {
+      id: text(body.id) ? body.id : '',
+      title: text(body.title) ? body.title : 'Shared studio sample brief',
+      today: text(body.today) ? body.today : '',
+      basis: text(body.basis) ? body.basis : '',
+      comparisons,
+    }
+  } catch {
+    return null
+  }
+}
+
 /** Returns null when the visitor has no hosted account session. */
 export async function fetchPurchases(signal?: AbortSignal): Promise<Purchases | null> {
   try {
@@ -186,7 +320,12 @@ export async function fetchPurchases(signal?: AbortSignal): Promise<Purchases | 
         .map((item: unknown) => readPendingIntent(item))
         .filter((item: PendingIntent | null): item is PendingIntent => item !== null)
       : []
-    return { entitlements, pending }
+    const deliverables = Array.isArray(body?.deliverables)
+      ? body.deliverables
+        .map((item: unknown) => readDeliverable(item))
+        .filter((item: Deliverable | null): item is Deliverable => item !== null)
+      : []
+    return { entitlements, pending, deliverables }
   } catch (error) {
     const failure = error as { status?: number; code?: string }
     if (failure.status === 401 || failure.status === 404 || failure.code === 'SESSION_REQUIRED') {
@@ -243,6 +382,25 @@ export async function revokeDevice(deviceId: string): Promise<void> {
   await commerceRequest(`/devices/${encodeURIComponent(deviceId)}/revoke`, {
     method: 'POST', body: {}, csrf,
   })
+}
+
+async function deliverableAction(path: string, body: unknown): Promise<Deliverable> {
+  const csrf = readCsrfToken()
+  if (!csrf) throw new Error('Reload and sign in again before changing completed work.')
+  const payload = await commerceRequest(path, { method: 'POST', body, csrf })
+  const deliverable = readDeliverable(payload?.deliverable)
+  if (!deliverable) throw new Error('Handoff could not load the updated completed work. Refresh My Hires.')
+  return deliverable
+}
+
+export async function reuseDeliverable(id: string): Promise<Deliverable> {
+  return deliverableAction(`/deliverables/${encodeURIComponent(id)}/reuse`, {})
+}
+
+export async function reviseDeliverable(id: string, request: string): Promise<Deliverable> {
+  const note = request.trim()
+  if (note.length < 3) throw new Error('Describe the change you want in at least 3 characters.')
+  return deliverableAction(`/deliverables/${encodeURIComponent(id)}/revise`, { request: note })
 }
 
 export async function hireAgent(

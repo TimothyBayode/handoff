@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { parseAmount, formatAmount } from '../../shared/invoices.js';
 import { demand, HandoffError } from '../errors.js';
+import { ensureInitialDeliverable } from './deliverables.js';
 
 const DURATION = 30 * 86_400_000;
 const DEFAULT_AGENT = 'follow-up-desk';
@@ -86,13 +87,20 @@ export function createPayments(database, pi, config, catalogue) {
       const locked = (await tx.query('SELECT * FROM relay_intents WHERE id=$1 FOR UPDATE',[intent.id])).rows[0];
       demand(locked.payment_id === paymentId && locked.state !== 'cancelled','PAYMENT_MISMATCH','This purchase changed during confirmation.',409);
       const existing = await tx.query('SELECT * FROM relay_entitlements WHERE payment_id=$1',[paymentId]);
-      if (existing.rows.length) return existing.rows[0];
+      if (existing.rows.length) {
+        await ensureInitialDeliverable(tx,{accountId:session.account.id,
+          entitlementId:existing.rows[0].id,agent:existing.rows[0].agent});
+        return existing.rows[0];
+      }
       const now = Date.now();
       await tx.query("UPDATE relay_payments SET state='completed',txid=$1,completed_at=$2 WHERE id=$3",
         [payment.transaction.txid.toLowerCase(),now,paymentId]);
       await tx.query("UPDATE relay_intents SET state='completed' WHERE id=$1",[intent.id]);
-      return (await tx.query(`INSERT INTO relay_entitlements(id,account_id,payment_id,agent,network,starts_at,expires_at)
+      const entitlement = (await tx.query(`INSERT INTO relay_entitlements(id,account_id,payment_id,agent,network,starts_at,expires_at)
         VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,[randomUUID(),session.account.id,paymentId,intent.agent,intent.network,now,now+DURATION])).rows[0];
+      await ensureInitialDeliverable(tx,{accountId:session.account.id,
+        entitlementId:entitlement.id,agent:entitlement.agent});
+      return entitlement;
     });
   }
   return {

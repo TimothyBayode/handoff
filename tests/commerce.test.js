@@ -110,7 +110,7 @@ async function machine(path,body) {
 }
 
 test('commerce schema records its applied migration',async()=>{
-  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4}]);
+  assert.deepEqual((await db.query('SELECT version FROM relay_schema_migrations ORDER BY version')).rows,[{version:1},{version:2},{version:3},{version:4},{version:5}]);
 });
 test('sign-in uses verified app UID, not payload UID or username',async()=>{
   const a=await login();const b=await login(TOKEN_B);
@@ -401,3 +401,166 @@ for(const timing of ['before the run','during drafting']) {
     assert.equal(activation.status().revoked,true);
   });
 }
+
+
+test('the public shared sample brief compares every hosted bot without an account',async()=>{
+  const first=await request('/sample');
+  assert.equal(first.status,200);
+  assert.equal(first.body.id,'shared-studio-sample-v1');
+  assert.equal(first.body.title,'Shared studio sample brief');
+  assert.equal(first.body.today,'2026-12-17');
+  assert.match(first.body.basis,/Deterministic server-side template composition/i);
+  assert.match(first.body.basis,/excludes network and Pi checkout/i);
+  const expected={
+    'follow-up-desk':['Follow-up Desk','1.25',2,'Invoice INV-101'],
+    'recap-desk':['Recap Desk','0.75',3,'Decision: Launch the new pricing page'],
+    'support-reply-desk':['Support Reply Desk','1',2,'Ticket T-101'],
+    'prospect-brief-desk':['Prospect Brief Desk','1.6',2,'Prospect: Studio North']
+  };
+  assert.equal(first.body.comparisons.length,4);
+  for(const [id,[title,price,itemCount,content]] of Object.entries(expected)) {
+    const item=first.body.comparisons.find(entry=>entry.id===id);
+    assert.ok(item,`missing sample comparison ${id}`);
+    assert.equal(item.title,title);
+    assert.equal(item.author,'Handoff');
+    assert.equal(item.price,price);
+    assert.equal(item.itemCount,itemCount);
+    assert.equal(item.quality.passed,3);
+    assert.equal(item.quality.total,3);
+    assert.equal(item.quality.checks.length,3);
+    assert.ok(item.quality.checks.every(check=>check.passed===true));
+    assert.ok(Number.isInteger(item.delivery_ms)&&item.delivery_ms>=0);
+    assert.equal(item.report.today,'2026-12-17');
+    assert.ok(item.content.includes(content));
+  }
+  assert.equal(await count(),0);
+  assert.equal(Number((await db.query('SELECT count(*) AS count FROM relay_deliverables')).rows[0].count),0);
+});
+
+test('a verified purchase settlement records its first completed-work version',async()=>{
+  const session=await login();
+  const {id}=await purchase(session,'pay-deliverable');
+  assert.equal((await request(`/payments/${id}/approve`,{session,body:{}})).status,200);
+  const completed=await request(`/payments/${id}/complete`,{session,body:{txid:TX}});
+  assert.equal(completed.status,200);
+  const entitlement=completed.body.entitlement;
+  const listed=await request('/purchases',{session});
+  assert.equal(listed.status,200);
+  assert.equal(listed.body.deliverables.length,1);
+  const [deliverable]=listed.body.deliverables;
+  assert.equal(deliverable.entitlement_id,entitlement.id);
+  assert.equal(deliverable.agent,'follow-up-desk');
+  assert.equal(deliverable.source,'shared-studio-sample-v1');
+  assert.equal(deliverable.version,1);
+  assert.equal(deliverable.request,'');
+  assert.match(deliverable.content,/Invoice INV-101/);
+  assert.equal(deliverable.quality.passed,3);
+  assert.equal(deliverable.quality.total,3);
+  assert.ok(Number.isInteger(deliverable.delivery_ms)&&deliverable.delivery_ms>=0);
+  assert.equal((await request(`/payments/${id}/complete`,{session,body:{txid:TX}})).status,200);
+  assert.equal(Number((await db.query('SELECT count(*) AS count FROM relay_deliverables')).rows[0].count),1);
+});
+
+test('existing access records receive a first completed-work version on demand',async()=>{
+  const session=await login();
+  await purchase(session,'pay-historical');
+  await request('/payments/pay-historical/approve',{session,body:{}});
+  await request('/payments/pay-historical/complete',{session,body:{txid:TX}});
+  await db.query('DELETE FROM relay_deliverables');
+  const listed=await request('/purchases',{session});
+  assert.equal(listed.status,200);
+  assert.equal(listed.body.deliverables.length,1);
+  assert.equal(listed.body.deliverables[0].version,1);
+  assert.equal(listed.body.deliverables[0].agent,'follow-up-desk');
+});
+
+test('completed work can be reused and revised with accumulated history',async()=>{
+  const session=await login();
+  await purchase(session,'pay-reuse');
+  await request('/payments/pay-reuse/approve',{session,body:{}});
+  await request('/payments/pay-reuse/complete',{session,body:{txid:TX}});
+  const initial=(await request('/purchases',{session})).body.deliverables[0];
+  const reused=await request(`/deliverables/${initial.id}/reuse`,{session,body:{}});
+  assert.equal(reused.status,201);
+  assert.equal(reused.body.deliverable.version,2);
+  assert.equal(reused.body.deliverable.request,'');
+  assert.equal(reused.body.deliverable.content,initial.content);
+  assert.equal(reused.body.deliverable.quality.passed,3);
+
+  const revised=await request(`/deliverables/${reused.body.deliverable.id}/revise`,
+    {session,body:{request:'  Add   a   friendlier opening line.  '}});
+  assert.equal(revised.status,201);
+  assert.equal(revised.body.deliverable.version,3);
+  assert.equal(revised.body.deliverable.request,'Add a friendlier opening line.');
+  assert.match(revised.body.deliverable.content,/^Revision request \(v3\): Add a friendlier opening line\.\n\nInvoice INV-101/);
+  assert.equal(revised.body.deliverable.quality.passed,3);
+
+  const second=await request(`/deliverables/${revised.body.deliverable.id}/revise`,
+    {session,body:{request:'Keep the invoice amount.'}});
+  assert.equal(second.status,201);
+  assert.equal(second.body.deliverable.version,4);
+  assert.match(second.body.deliverable.content,/Revision request \(v3\): Add a friendlier opening line\./);
+  assert.match(second.body.deliverable.content,/Revision request \(v4\): Keep the invoice amount\./);
+
+  const reset=await request(`/deliverables/${second.body.deliverable.id}/reuse`,{session,body:{}});
+  assert.equal(reset.status,201);
+  assert.equal(reset.body.deliverable.version,5);
+  assert.equal(reset.body.deliverable.request,'');
+  assert.equal(reset.body.deliverable.content,initial.content);
+  assert.doesNotMatch(reset.body.deliverable.content,/Revision request/);
+
+  const afterReset=await request(`/deliverables/${reset.body.deliverable.id}/revise`,
+    {session,body:{request:'Shorter greeting.'}});
+  assert.equal(afterReset.status,201);
+  assert.equal(afterReset.body.deliverable.version,6);
+  assert.doesNotMatch(afterReset.body.deliverable.content,/Add a friendlier opening line/);
+  assert.match(afterReset.body.deliverable.content,/^Revision request \(v6\): Shorter greeting\.\n\nInvoice INV-101/);
+
+  const listed=await request('/purchases',{session});
+  assert.deepEqual(listed.body.deliverables.map(item=>item.version).sort((a,b)=>a-b),[1,2,3,4,5,6]);
+  assert.equal(listed.body.deliverables.find(item=>item.version===6).content,afterReset.body.deliverable.content);
+});
+
+test('completed work actions are account-owned, signed, and revision notes are validated',async()=>{
+  const owner=await login();
+  const other=await login(TOKEN_B);
+  await purchase(owner,'pay-owned');
+  await request('/payments/pay-owned/approve',{session:owner,body:{}});
+  await request('/payments/pay-owned/complete',{session:owner,body:{txid:TX}});
+  const [initial]=(await request('/purchases',{session:owner})).body.deliverables;
+  assert.equal((await request('/purchases',{session:other})).body.deliverables.length,0);
+  assert.equal((await request(`/deliverables/${initial.id}/reuse`,{session:other,body:{}})).body.code,'DELIVERABLE_NOT_FOUND');
+  assert.equal((await request(`/deliverables/${initial.id}/revise`,{session:other,body:{request:'Change this.'}})).status,404);
+  assert.equal((await request(`/deliverables/${initial.id}/reuse`)).status,401);
+  assert.equal((await request(`/deliverables/${initial.id}/reuse`,{session:owner,body:{},headers:{'X-Handoff-CSRF':'wrong'}})).status,403);
+  assert.equal((await request(`/deliverables/${initial.id}/revise`,{session:owner,body:{request:'Change this.'},headers:{'X-Handoff-CSRF':'wrong'}})).status,403);
+  for(const bad of [undefined,'','ab','x'.repeat(281),'bad\u0000note',42]) {
+    const response=await request(`/deliverables/${initial.id}/revise`,
+      {session:owner,body:bad===undefined?{}:{request:bad}});
+    assert.equal(response.status,400);
+    assert.equal(response.body.code,'BAD_REVISION');
+  }
+  assert.equal((await request('/deliverables/missing-id/reuse',{session:owner,body:{}})).status,404);
+  assert.equal(Number((await db.query('SELECT count(*) AS count FROM relay_deliverables')).rows[0].count),1);
+});
+
+test('completed-work versions stop at the per-hire limit',async()=>{
+  const session=await login();
+  await purchase(session,'pay-limit');
+  await request('/payments/pay-limit/approve',{session,body:{}});
+  await request('/payments/pay-limit/complete',{session,body:{txid:TX}});
+  let current=(await request('/purchases',{session})).body.deliverables[0];
+  for(let version=2;version<=20;version+=1) {
+    const response=await request(`/deliverables/${current.id}/reuse`,{session,body:{}});
+    assert.equal(response.status,201);
+    assert.equal(response.body.deliverable.version,version);
+    current=response.body.deliverable;
+  }
+  const refused=await request(`/deliverables/${current.id}/reuse`,{session,body:{}});
+  assert.equal(refused.status,409);
+  assert.equal(refused.body.code,'DELIVERY_VERSION_LIMIT');
+  const revised=await request(`/deliverables/${current.id}/revise`,{session,body:{request:'One more change.'}});
+  assert.equal(revised.status,409);
+  assert.equal(revised.body.code,'DELIVERY_VERSION_LIMIT');
+  assert.equal(Number((await db.query('SELECT count(*) AS count FROM relay_deliverables')).rows[0].count),20);
+});

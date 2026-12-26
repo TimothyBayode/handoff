@@ -7,6 +7,8 @@ import { createAccounts } from './accounts.js';
 import { createPayments } from './payments.js';
 import { createDevices } from './devices.js';
 import { createCatalogue } from './agents.js';
+import { createDeliverables } from './deliverables.js';
+import { sampleComparison } from './sample.js';
 import { demand, HandoffError } from '../errors.js';
 
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
@@ -25,7 +27,8 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
       const db = database || await openCommerceDatabase(config);
       const catalogue = createCatalogue(db, config);
       return {db,catalogue,accounts:createAccounts(db,pi,config),
-        payments:createPayments(db,pi,config,catalogue),devices:createDevices(db,config)};
+        payments:createPayments(db,pi,config,catalogue),deliverables:createDeliverables(db),
+        devices:createDevices(db,config)};
     })().catch(error => { initialization = null; throw error; });
     return initialization;
   }
@@ -92,6 +95,10 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   app.get('/agents',async (_req,res) => {
     res.json({agents:await (await services()).catalogue.list()});
   });
+  app.get('/sample',async (_req,res) => {
+    const {catalogue}=await services();
+    res.json(sampleComparison(await catalogue.list()));
+  });
   app.get('/session',async (req,res) => {
     if (!config.authEnabled || !tokenFrom(req)) return res.json({account:null});
     const {accounts} = await services();
@@ -116,6 +123,7 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   app.use((req,_res,next)=>{
     const known=['/logout','/purchases','/intents','/devices','/devices/pairing'].includes(req.path) ||
       /^\/devices\/[A-Za-z0-9_-]{1,120}\/revoke$/.test(req.path)||
+      /^\/deliverables\/[A-Za-z0-9_-]{1,120}\/(reuse|revise)$/.test(req.path)||
       /^\/payments\/[A-Za-z0-9_-]{1,120}\/(approve|complete|recover)$/.test(req.path);
     if(!known)return next(new HandoffError('NOT_FOUND','This account endpoint was not found.',404));
     next();
@@ -140,13 +148,14 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     res.set('Set-Cookie',cookie('',0)).json({ok:true});
   });
   app.get('/purchases',async (req,res) => {
-    const {db,payments} = await services();
+    const {db,payments,deliverables} = await services();
+    const accountId=req.commerceSession.account.id;
     const pending = await db.query(`SELECT id,payment_id,state,agent,network,amount_stroops,memo,created_at,expires_at
       FROM relay_intents WHERE account_id=$1 AND network=$2 AND state IN ('open','approved')
-      ORDER BY created_at DESC LIMIT 20`,[req.commerceSession.account.id,config.network]);
-    res.json({entitlements:await payments.active(req.commerceSession.account.id),pending:pending.rows.map(row => ({
+      ORDER BY created_at DESC LIMIT 20`,[accountId,config.network]);
+    res.json({entitlements:await payments.active(accountId),pending:pending.rows.map(row => ({
       ...row,created_at:Number(row.created_at),expires_at:Number(row.expires_at)
-    }))});
+    })),deliverables:await deliverables.list(accountId)});
   });
   app.post('/intents',async (req,res) => res.status(201).json(
     await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));
@@ -155,6 +164,12 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   app.post('/devices/:id/revoke',async (req,res)=>{
     await (await services()).devices.revoke(req.commerceSession.account.id,req.params.id);res.json({ok:true});
   });
+  app.post('/deliverables/:id/reuse',async (req,res)=>res.status(201).json({
+    deliverable:await (await services()).deliverables.reuse(req.commerceSession.account.id,req.params.id)
+  }));
+  app.post('/deliverables/:id/revise',async (req,res)=>res.status(201).json({
+    deliverable:await (await services()).deliverables.revise(req.commerceSession.account.id,req.params.id,req.body?.request)
+  }));
   app.post('/payments/:id/approve',async (req,res) => res.json(await (await services()).payments.approve(req.params.id,req.commerceSession)));
   app.post('/payments/:id/complete',async (req,res) => res.json(await (await services()).payments.complete(req.params.id,req.body.txid,req.commerceSession)));
   app.post('/payments/:id/recover',async (req,res) => res.json(await (await services()).payments.recover(req.params.id,req.commerceSession)));

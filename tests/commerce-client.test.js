@@ -113,3 +113,87 @@ test('device pairing refuses to send without a stored CSRF token', async t => {
   await assert.rejects(createDevicePairing('recap-desk'), /Reload and sign in again/);
   assert.equal(called, false);
 });
+
+
+test('the comparison page client parses hosted sample comparisons', async t => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    assert.equal(String(url), '/api/commerce/sample');
+    return new Response(JSON.stringify({
+      id: 'shared-studio-sample-v1',
+      title: 'Shared studio sample brief',
+      today: '2026-12-17',
+      basis: 'Deterministic server-side template composition.',
+      comparisons: [{
+        id: 'follow-up-desk', title: 'Follow-up Desk', description: 'Reminders.',
+        category: 'Productivity', author: 'Handoff', price: '1.25', delivery_ms: 12,
+        itemCount: 2, content: 'Invoice INV-101', report: { today: '2026-12-17' },
+        quality: { passed: 3, total: 3, checks: [{ id: 'coverage', label: 'Drafted items', passed: true }] },
+      }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+  const { fetchSampleComparison } = await import('../frontend/src/commerce.ts');
+  const sample = await fetchSampleComparison();
+  assert.equal(sample?.title, 'Shared studio sample brief');
+  assert.equal(sample?.comparisons.length, 1);
+  assert.equal(sample?.comparisons[0].price, '1.25');
+  assert.equal(sample?.comparisons[0].quality.passed, 3);
+  assert.equal(sample?.comparisons[0].content, 'Invoice INV-101');
+});
+
+test('completed work parsing and actions use the signed-in session CSRF token', async t => {
+  const requests = [];
+  const deliverable = version => ({
+    id: `deliverable-${version}`, entitlement_id: 'entitlement-1', agent: 'follow-up-desk',
+    source: 'shared-studio-sample-v1', version, request: '', content: 'Invoice INV-101',
+    quality: { passed: 3, total: 3, checks: [{ id: 'coverage', label: 'Drafted items', passed: true }] },
+    delivery_ms: 8, created_at: 1_800_000_000_000,
+  });
+  const json = (status, body) => new Response(JSON.stringify(body), {
+    status, headers: { 'content-type': 'application/json' },
+  });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const path = String(url);
+    requests.push({ path, method: options.method ?? 'GET', headers: options.headers ?? {}, body: options.body });
+    if (path === '/api/commerce/purchases') return json(200, {
+      entitlements: [], pending: [], deliverables: [deliverable(1)],
+    });
+    if (path === '/api/commerce/deliverables/deliverable-1/reuse') return json(201, { deliverable: deliverable(2) });
+    if (path === '/api/commerce/deliverables/deliverable-2/revise') return json(201, { deliverable: deliverable(3) });
+    return json(404, { code: 'NOT_FOUND', error: 'missing' });
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+  mockStorage(t);
+  globalThis.sessionStorage.setItem('handoff.commerce.csrf', 'csrf-1');
+
+  const { fetchPurchases, reuseDeliverable, reviseDeliverable } = await import('../frontend/src/commerce.ts');
+  const purchases = await fetchPurchases();
+  assert.equal(purchases?.deliverables.length, 1);
+  assert.equal(purchases?.deliverables[0].version, 1);
+  assert.equal(purchases?.deliverables[0].quality.passed, 3);
+  const reused = await reuseDeliverable('deliverable-1');
+  assert.equal(reused.version, 2);
+  const revised = await reviseDeliverable('deliverable-2', '  Shorter greeting.  ');
+  assert.equal(revised.version, 3);
+  const reviseRequest = requests.find(request => request.path.endsWith('/revise'));
+  assert.equal(reviseRequest.method, 'POST');
+  assert.equal(reviseRequest.headers['X-Handoff-CSRF'], 'csrf-1');
+  assert.deepEqual(JSON.parse(reviseRequest.body), { request: 'Shorter greeting.' });
+  const reuseRequest = requests.find(request => request.path.endsWith('/reuse'));
+  assert.equal(reuseRequest.headers['X-Handoff-CSRF'], 'csrf-1');
+  assert.deepEqual(JSON.parse(reuseRequest.body), {});
+});
+
+test('reuse and revision refuse invalid input or a missing session CSRF token', async t => {
+  const previousFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('should not request'); };
+  t.after(() => { globalThis.fetch = previousFetch; });
+  mockStorage(t);
+  const { reuseDeliverable, reviseDeliverable } = await import('../frontend/src/commerce.ts');
+  await assert.rejects(reuseDeliverable('deliverable-1'), /Reload and sign in again/);
+  await assert.rejects(reviseDeliverable('deliverable-2', 'ab'), /at least 3 characters/);
+  assert.equal(called, false);
+});

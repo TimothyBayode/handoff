@@ -57,7 +57,22 @@ CREATE TABLE IF NOT EXISTS relay_agents (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL,
   author TEXT NOT NULL, price_stroops BIGINT NOT NULL CHECK(price_stroops>=0),
   active BOOLEAN NOT NULL DEFAULT TRUE, updated_at BIGINT NOT NULL
-)`
+)`],[
+`CREATE TABLE IF NOT EXISTS relay_deliverables (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES relay_accounts(id),
+  entitlement_id TEXT NOT NULL REFERENCES relay_entitlements(id) ON DELETE CASCADE,
+  agent TEXT NOT NULL,
+  source TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK(version>0),
+  request TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  quality TEXT NOT NULL,
+  delivery_ms INTEGER NOT NULL CHECK(delivery_ms>=0),
+  created_at BIGINT NOT NULL,
+  UNIQUE(entitlement_id,version)
+)`,`CREATE INDEX IF NOT EXISTS relay_deliverables_account
+  ON relay_deliverables(account_id,created_at DESC)`
 ]];
 
 export async function applyCommerceMigrations(client) {

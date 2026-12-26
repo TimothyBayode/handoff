@@ -8,14 +8,26 @@ The Vite/React/TypeScript/Tailwind marketplace lives in `frontend/`. It renders
 the hosted bots from `GET /api/commerce/agents`, with search, category/pricing
 filters, sorting, saved views, details, Pi sign-in, and a server-priced hire
 flow. My Hires and hire detail pages read the signed-in account's entitlements,
-pending checkouts, and paired devices.
+pending checkouts, paired devices, and completed-work deliverables. A validated
+purchase records a first completed-work version; the hire detail page lets the
+account reuse the shared sample brief or request a revision note for that hire,
+keeping version history.
 
 Four hosted agents are built in: Follow-up Desk (1.25 Pi), Recap Desk (0.75 Pi),
 Support Reply Desk (1 Pi), and Prospect Brief Desk (1.5 Pi). Each turns a local
 source file into a source-linked review queue with its own scoped tools and
 approved text export. The hosted service never receives those source files or
-drafts. See the [API contract](docs/API.md) for the separate workspace and
-marketplace origins and how to call them.
+drafts.
+
+For a midpoint comparison, the marketplace also serves `/sample/` and
+`GET /api/commerce/sample`. Each hosted bot runs the same fixed public shared
+studio sample brief on Handoff's server, showing the server-priced Pi cost,
+measured server processing time for that sample run, and a three-check rubric
+for coverage, source grounding, and output shape. That public sample uses only
+Handoff's own fixed fixtures and deterministic template composition; it is not
+a local workspace run and never receives user files, inputs, or drafts. See the
+[API contract](docs/API.md) for the separate workspace and marketplace origins
+and how to call them.
 
 ## Project layout
 
@@ -67,8 +79,9 @@ Open `http://localhost:3000` for the frontend development server with hot reload
 It forwards `/api/commerce` requests to the local storefront on `127.0.0.1:4311`.
 For hosted bot listings, checkout, and Pi sign-in development, run
 `npm run storefront` in a second terminal.
-The landing page is at `/`, the agent catalogue is at `/agents/`, and wallet
-connection is at `/auth/`. An approved browser wallet connection opens `/agents/`.
+The landing page is at `/`, the agent catalogue is at `/agents/`, the shared
+sample comparison is at `/sample/`, and wallet connection is at `/auth/`. An
+approved browser wallet connection opens `/agents/`.
 
 To build the frontend and serve the exported marketplace with the existing local
 backend on the same origin:
@@ -81,9 +94,11 @@ npm start
 `http://127.0.0.1:4310`. `npm run dev:server` watches backend changes and serves the
 last frontend build; run `npm run build` first if no export exists. That server
 exposes the local workspace API for all four workflows, serves the built-in bot
-catalogue read-only at `/api/commerce/agents`, and hosts the static marketplace.
-It does not mount hosted accounts, checkout, or the hosted activation service;
-use the storefront or Vercel for Pi sign-in, purchases, and pairing codes.
+catalogue and public shared sample comparison read-only at
+`/api/commerce/agents` and `/api/commerce/sample`, and hosts the static
+marketplace. It does not mount hosted accounts, checkout, or the hosted
+activation service; use the storefront or Vercel for Pi sign-in, purchases, and
+pairing codes.
 
 On the hosted marketplace, sign in with Pi, hire a bot, then open My Hires and
 use Device activation to create a one-time pairing code or revoke a paired

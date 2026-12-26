@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import App, { pageForPath, pageTitle } from './App'
 
-export const previewPagePaths = ['/agents/', '/auth/', '/hires/', '/hires/detail/']
+export const previewPagePaths = ['/agents/', '/auth/', '/hires/', '/hires/detail/', '/sample/']
 
 export function render(pathname: string) {
   const markup = renderToString(

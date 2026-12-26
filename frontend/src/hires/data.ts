@@ -119,6 +119,8 @@ const relativeTime = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' })
 export const hireHref = (id: string) => `/hires/${encodeURIComponent(id)}/`
 export const agentHref = (agent: string) => `/agents/?agent=${encodeURIComponent(agent)}`
 export const formatDate = (value: string | number) => date.format(new Date(value))
+export const formatDelivery = (milliseconds: number) =>
+  milliseconds >= 1000 ? `${(milliseconds / 1000).toFixed(2)} s` : `${milliseconds} ms`
 export const formatDateAndTime = (value: string | number) =>
   `${dateAndTime.format(new Date(value))} UTC`
 

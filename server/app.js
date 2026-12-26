@@ -7,6 +7,7 @@ import { createActivation } from './activation.js';
 import { HandoffError, demand } from './errors.js';
 import { localFrontendPolicy } from './frontend-policy.js';
 import { BUILT_IN_AGENTS } from './commerce/agents.js';
+import { sampleComparison } from './commerce/sample.js';
 import { formatAmount } from '../shared/invoices.js';
 
 const defaultFrontendDir = fileURLToPath(new URL('../frontend/out/', import.meta.url));
@@ -53,10 +54,10 @@ export function createApp({ store, model = createModel(), embedOrigins = [], fro
   });
   app.get('/healthz', (_req, res) => res.json({ ok: true, mode: 'local' }));
   // The local workspace serves the built-in hosted bot catalogue read-only.
-  app.get('/api/commerce/agents', (_req, res) => res.json({
-    agents: BUILT_IN_AGENTS.map(({ id, title, description, category, author, price }) =>
-      ({ id, title, description, category, author, price: formatAmount(price) }))
-  }));
+  const localCatalogue = BUILT_IN_AGENTS.map(({ id, title, description, category, author, price }) =>
+    ({ id, title, description, category, author, price: formatAmount(price) }));
+  app.get('/api/commerce/agents', (_req, res) => res.json({ agents: localCatalogue }));
+  app.get('/api/commerce/sample', (_req, res) => res.json(sampleComparison(localCatalogue)));
   app.get('/api/bootstrap', (req, res) => {
     const now = Date.now();
     for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);

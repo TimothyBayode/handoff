@@ -4,6 +4,7 @@ import AccountPage from './pages/account'
 import MyHiresPage from './pages/MyHiresPage'
 import HireDetailPage from './pages/HireDetailPage'
 import PrivacyPage from './pages/privacy'
+import SamplePage from './pages/SamplePage'
 import AuthPage from './pages/auth/index'
 import LandingPage from './pages/landing'
 import NotFound from './pages/not-found'
@@ -17,6 +18,8 @@ export function pageForPath(pathname: string) {
   if (isHireDetailPath(pathname)) return 'hire-detail'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'
+  if (['/sample', '/sample/', '/sample/index.html'].includes(pathname))
+    return 'sample'
   if (['/auth', '/auth/', '/auth/index.html'].includes(pathname)) return 'auth'
   if (['/profile', '/profile/', '/profile/index.html'].includes(pathname))
     return 'profile'
@@ -29,6 +32,7 @@ export function pageTitle(page: ReturnType<typeof pageForPath>) {
   if (page === 'auth') return 'Sign In - Handoff'
   if (page === 'hires') return 'My Hires - Handoff'
   if (page === 'hire-detail') return 'Hire Details - Handoff'
+  if (page === 'sample') return 'Sample Brief - Handoff'
   return 'Handoff - AI Agents Marketplace'
 }
 
@@ -51,6 +55,8 @@ export default function App({ pathname }: { pathname: string }) {
       return <HireDetailPage hireId={hireIdFromPath(pathname)} />
     case 'privacy':
       return <PrivacyPage />
+    case 'sample':
+      return <SamplePage />
     case 'auth':
       return <AuthPage />
     case 'profile':
