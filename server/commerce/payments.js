@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { parseAmount, formatAmount } from '../../shared/invoices.js';
 import { demand, HandoffError } from '../errors.js';
-import { ensureInitialDeliverable } from './deliverables.js';
 
-const DURATION = 30 * 86_400_000;
 const DEFAULT_AGENT = 'follow-up-desk';
 
 export function verifiedAmount(value) {
@@ -12,6 +10,22 @@ export function verifiedAmount(value) {
   const decimal = value.toFixed(7);
   demand(Number(decimal) === value,'PAYMENT_MISMATCH','The payment amount has unsupported precision.',409);
   return parseAmount(decimal);
+}
+
+export function presentCredit(row) {
+  return {
+    id: row.id,
+    agent: row.agent,
+    network: row.network,
+    total: Number(row.total),
+    used: Number(row.used),
+    remaining: Number(row.total) - Number(row.used),
+    created_at: Number(row.created_at),
+    amount_stroops: row.amount_stroops === undefined ? undefined : String(row.amount_stroops),
+    memo: row.memo,
+    txid: row.txid ?? null,
+    completed_at: row.completed_at === null || row.completed_at === undefined ? null : Number(row.completed_at),
+  };
 }
 
 export function verifyPayment(payment, intent, uid, config, {allowCancelled = false} = {}) {
@@ -24,7 +38,7 @@ export function verifyPayment(payment, intent, uid, config, {allowCancelled = fa
     .every(key => typeof payment.status[key] === 'boolean'),
     'PI_RESPONSE_INVALID','Pi returned an invalid payment status.',502);
   demand(allowCancelled || (!payment.status.cancelled && !payment.status.user_cancelled),
-    'PAYMENT_CANCELLED','This payment was cancelled. No access was granted.',409);
+    'PAYMENT_CANCELLED','This payment was cancelled. No job credit was granted.',409);
   return payment;
 }
 
@@ -33,15 +47,15 @@ export function createPayments(database, pi, config, catalogue) {
     demand(config.checkoutEnabled,'CHECKOUT_DISABLED','Checkout is not configured.',503);
     demand(session.scopes.includes('payments'),'PAYMENT_PERMISSION_REQUIRED','Sign in with Pi payment permission before checkout.',403);
   }
-  async function active(accountId) {
-    const result = await database.query(`SELECT e.id,e.agent,e.network,e.starts_at,e.expires_at,
+  async function credits(accountId) {
+    const result = await database.query(`SELECT c.id,c.agent,c.network,c.total,c.used,c.created_at,
       i.amount_stroops,i.memo,p.txid,p.completed_at
-      FROM relay_entitlements e
-      JOIN relay_payments p ON p.id=e.payment_id
+      FROM relay_job_credits c
+      JOIN relay_payments p ON p.id=c.payment_id
       JOIN relay_intents i ON i.id=p.intent_id
-      WHERE e.account_id=$1 AND e.network=$2 AND e.expires_at>$3 ORDER BY e.expires_at DESC`,[accountId,config.network,Date.now()]);
-    return result.rows.map(row => ({...row,starts_at:Number(row.starts_at),expires_at:Number(row.expires_at),
-      completed_at:row.completed_at===null||row.completed_at===undefined?null:Number(row.completed_at)}));
+      WHERE c.account_id=$1 AND c.network=$2
+      ORDER BY c.created_at DESC, c.id DESC`,[accountId,config.network]);
+    return result.rows.map(presentCredit);
   }
   async function bind(paymentId, session) {
     const payment = await pi.payment(paymentId);
@@ -60,7 +74,7 @@ export function createPayments(database, pi, config, catalogue) {
           await tx.query("UPDATE relay_payments SET state='cancelled' WHERE id=$1 AND state IN ('pending','approved')",[paymentId]);
         }
       });
-      throw new HandoffError('PAYMENT_CANCELLED','Pi confirmed this payment was cancelled. No access was granted.',409);
+      throw new HandoffError('PAYMENT_CANCELLED','Pi confirmed this payment was cancelled. No job credit was granted.',409);
     }
     await database.transaction(async tx => {
       const locked = (await tx.query('SELECT * FROM relay_intents WHERE id=$1 FOR UPDATE',[intent.id])).rows[0];
@@ -86,25 +100,19 @@ export function createPayments(database, pi, config, catalogue) {
       await tx.query('SELECT id FROM relay_accounts WHERE id=$1 FOR UPDATE',[session.account.id]);
       const locked = (await tx.query('SELECT * FROM relay_intents WHERE id=$1 FOR UPDATE',[intent.id])).rows[0];
       demand(locked.payment_id === paymentId && locked.state !== 'cancelled','PAYMENT_MISMATCH','This purchase changed during confirmation.',409);
-      const existing = await tx.query('SELECT * FROM relay_entitlements WHERE payment_id=$1',[paymentId]);
-      if (existing.rows.length) {
-        await ensureInitialDeliverable(tx,{accountId:session.account.id,
-          entitlementId:existing.rows[0].id,agent:existing.rows[0].agent});
-        return existing.rows[0];
-      }
+      const existing = await tx.query('SELECT * FROM relay_job_credits WHERE payment_id=$1',[paymentId]);
+      if (existing.rows.length) return existing.rows[0];
       const now = Date.now();
       await tx.query("UPDATE relay_payments SET state='completed',txid=$1,completed_at=$2 WHERE id=$3",
         [payment.transaction.txid.toLowerCase(),now,paymentId]);
       await tx.query("UPDATE relay_intents SET state='completed' WHERE id=$1",[intent.id]);
-      const entitlement = (await tx.query(`INSERT INTO relay_entitlements(id,account_id,payment_id,agent,network,starts_at,expires_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,[randomUUID(),session.account.id,paymentId,intent.agent,intent.network,now,now+DURATION])).rows[0];
-      await ensureInitialDeliverable(tx,{accountId:session.account.id,
-        entitlementId:entitlement.id,agent:entitlement.agent});
-      return entitlement;
+      return (await tx.query(`INSERT INTO relay_job_credits(id,account_id,payment_id,agent,network,total,used,created_at)
+        VALUES($1,$2,$3,$4,$5,1,0,$6) RETURNING *`,
+        [randomUUID(),session.account.id,paymentId,intent.agent,intent.network,now])).rows[0];
     });
   }
   return {
-    active,
+    credits,
     async intent(session, agentId = DEFAULT_AGENT) {
       requireCheckout(session);
       demand(typeof agentId === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(agentId),
@@ -113,12 +121,9 @@ export function createPayments(database, pi, config, catalogue) {
       demand(agent,'AGENT_NOT_FOUND','This agent is not available.',404);
       demand(agent.price !== '0','AGENT_UNAVAILABLE','This agent is not available for hire.',409);
       const amount = parseAmount(agent.price);
-      const memo = `Handoff ${agent.title} / 30-day access`;
+      const memo = `Handoff ${agent.title} / 1 job`;
       return database.transaction(async tx => {
         await tx.query('SELECT id FROM relay_accounts WHERE id=$1 FOR UPDATE',[session.account.id]);
-        const current = await tx.query('SELECT id FROM relay_entitlements WHERE account_id=$1 AND agent=$2 AND network=$3 AND expires_at>$4',
-          [session.account.id,agent.id,config.network,Date.now()]);
-        demand(current.rows.length === 0,'ALREADY_ACTIVE','You already have a current access record for this agent.',409);
         const existing = (await tx.query("SELECT * FROM relay_intents WHERE account_id=$1 AND agent=$2 AND network=$3 AND state IN ('open','approved')",
           [session.account.id,agent.id,config.network])).rows[0];
         if (existing?.payment_id) throw new HandoffError('PAYMENT_PENDING','Recover the existing payment before starting another purchase.',409);
@@ -156,8 +161,8 @@ export function createPayments(database, pi, config, catalogue) {
       const completed = payment.status.developer_completed ? payment : await pi.complete(paymentId,txid);
       demand(completed.transaction?.txid?.toLowerCase() === txid.toLowerCase(),
         'PAYMENT_MISMATCH','Pi confirmed a different transaction.',409);
-      const entitlement = await settle(paymentId,intent,completed,session);
-      return {entitlement:{...entitlement,starts_at:Number(entitlement.starts_at),expires_at:Number(entitlement.expires_at)}};
+      const credit = await settle(paymentId,intent,completed,session);
+      return {credit:presentCredit(credit)};
     },
     async recover(paymentId, session) {
       requireCheckout(session);

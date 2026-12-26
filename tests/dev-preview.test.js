@@ -20,8 +20,8 @@ test('dev preview seeds a local account and signs in without Pi', async t => {
   });
   const preview = createDevPreview({ database: db, config });
   const summary = await preview.prepare();
-  assert.deepEqual({ hires: summary.hires, pending: summary.pending, devices: summary.devices }, {
-    hires: 3, pending: 1, devices: 2,
+  assert.deepEqual({ hires: summary.hires, credits: summary.credits, pending: summary.pending }, {
+    hires: 3, credits: 3, pending: 1,
   });
 
   const app = express();
@@ -48,15 +48,10 @@ test('dev preview seeds a local account and signs in without Pi', async t => {
   const purchases = await (await fetch(`${base}/api/commerce/purchases`, {
     headers: { Cookie: cookie },
   })).json();
-  assert.equal(purchases.entitlements.length, 3);
+  assert.equal(purchases.credits.length, 3);
+  assert.ok(purchases.credits.every(credit => credit.remaining === 1 && credit.used === 0));
   assert.equal(purchases.pending.length, 1);
   assert.equal(purchases.pending[0].agent, 'prospect-brief-desk');
-
-  const devices = await (await fetch(`${base}/api/commerce/devices`, {
-    headers: { Cookie: cookie },
-  })).json();
-  assert.equal(devices.devices.length, 2);
-  assert.equal(devices.devices.filter(device => device.revoked_at).length, 1);
 
   const agents = await (await fetch(`${base}/api/commerce/agents`)).json();
   assert.equal(agents.agents.length, 4);
@@ -84,5 +79,5 @@ test('dev preview seeds a local account and signs in without Pi', async t => {
     headers: { Authorization: `Bearer ${'f'.repeat(64)}`, Cookie: staleCookie },
   });
   assert.equal(stalePurchases.status, 200);
-  assert.equal((await stalePurchases.json()).entitlements.length, 3);
+  assert.equal((await stalePurchases.json()).credits.length, 3);
 });

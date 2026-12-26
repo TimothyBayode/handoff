@@ -5,11 +5,12 @@ import { openCommerceDatabase } from './database.js';
 import { createPiClient } from './pi.js';
 import { createAccounts } from './accounts.js';
 import { createPayments } from './payments.js';
-import { createDevices } from './devices.js';
 import { createCatalogue } from './agents.js';
-import { createDeliverables } from './deliverables.js';
 import { sampleComparison } from './sample.js';
 import { buildAskResponse } from './ask.js';
+import { createJobs } from './jobs.js';
+import { createDesktopLogins } from './desktop-login.js';
+import { createModel } from '../model.js';
 import { demand, HandoffError } from '../errors.js';
 
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
@@ -27,9 +28,12 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     if (!initialization) initialization = (async () => {
       const db = database || await openCommerceDatabase(config);
       const catalogue = createCatalogue(db, config);
-      return {db,catalogue,accounts:createAccounts(db,pi,config),
-        payments:createPayments(db,pi,config,catalogue),deliverables:createDeliverables(db),
-        devices:createDevices(db,config)};
+      const accounts = createAccounts(db,pi,config);
+      const model = createModel({url:config.aiBaseUrl,apiKey:config.aiApiKey,name:config.aiModel});
+      return {db,catalogue,accounts,
+        payments:createPayments(db,pi,config,catalogue),
+        jobs:createJobs(db,model,config,catalogue),
+        desktopLogins:createDesktopLogins(db,config,accounts)};
     })().catch(error => { initialization = null; throw error; });
     return initialization;
   }
@@ -72,18 +76,18 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
       demand([...config.origins].some(origin => new URL(origin).host === req.get('host')),
         'HOST_DENIED','This host cannot access Handoff accounts.',403);
       const origin = req.get('origin');
-      const machine=['/devices/claim','/devices/status'].includes(req.path);
-      demand(machine?!origin:(!origin||config.origins.has(origin)),'ORIGIN_DENIED','This origin cannot access Handoff accounts.',403);
-      demand(machine?!req.get('sec-fetch-site'):req.get('sec-fetch-site')!=='cross-site',
+      demand(!origin || config.origins.has(origin),'ORIGIN_DENIED','This origin cannot access Handoff accounts.',403);
+      demand(req.get('sec-fetch-site') !== 'cross-site',
         'ORIGIN_DENIED','Cross-site account requests are not allowed.',403);
       if (!['GET','HEAD'].includes(req.method)) {
-        demand(machine||config.origins.has(origin),'ORIGIN_REQUIRED','A same-origin request is required.',403);
+        demand(config.origins.has(origin),'ORIGIN_REQUIRED','A same-origin request is required.',403);
         demand(req.is('application/json'),'JSON_REQUIRED','Send a JSON request.',415);
       }
       next();
     } catch (error) { next(error); }
   });
-  app.use(express.json({limit:'8kb',strict:true}));
+  // Uploads are JSON strings capped at 256 KB by the job runner; keep room for escaping.
+  app.use(express.json({limit:'400kb',strict:true}));
   app.use((req,_res,next) => {
     if (!['GET','HEAD'].includes(req.method) && (!req.body || Array.isArray(req.body))) return next(new HandoffError('BAD_BODY','Send a JSON object.'));
     next();
@@ -93,8 +97,10 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     const authReady=config.authEnabled&&storageReady;
     const health=authReady?await databaseStatus():{ready:false};
     const checkoutReady=config.checkoutEnabled&&authReady&&health.ready;
-    res.json({authEnabled:authReady,databaseReady:health.ready,checkoutEnabled:checkoutReady,network:config.network,
-      sandbox:config.sandbox,activationReady:checkoutReady&&config.activationEnabled,price:checkoutReady?config.price:null});
+    const jobsReady=config.aiEnabled&&authReady&&health.ready;
+    res.json({authEnabled:authReady,databaseReady:health.ready,checkoutEnabled:checkoutReady,
+      jobsEnabled:jobsReady,aiEnabled:config.aiEnabled,network:config.network,
+      sandbox:config.sandbox,price:checkoutReady?config.price:null});
   });
   app.get('/agents',async (_req,res) => {
     res.json({agents:await (await services()).catalogue.list()});
@@ -125,18 +131,30 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     res.set('Set-Cookie',cookie(result.token,Math.max(1,Math.floor((result.expires-Date.now())/1000))));
     res.json(result);
   });
-  app.post('/devices/claim',async (req,res) => {
-    const {devices}=await services();
-    res.status(201).json(await devices.claim(req.body,req.ip));
+  app.post('/auth/desktop/start',async (req,res) => {
+    const {desktopLogins} = await services();
+    const started = await desktopLogins.start(req.ip);
+    res.status(201).json({
+      code:started.code,
+      pollToken:started.pollToken,
+      expiresAt:started.expiresAt,
+      approvalUrl:`${config.origin}/auth/desktop/?code=${encodeURIComponent(started.code)}`,
+    });
   });
-  app.post('/devices/status',async (req,res) => {
-    const {devices}=await services();
-    res.json(await devices.status(req.body.token));
+  app.post('/auth/desktop/status',async (req,res) => {
+    const {desktopLogins} = await services();
+    const result = await desktopLogins.status(req.body.pollToken,req.ip);
+    if (result.state === 'approved') {
+      res.set('Set-Cookie',cookie(result.token,Math.max(1,Math.floor((result.expires-Date.now())/1000))));
+    }
+    res.json(result);
   });
   app.use((req,_res,next)=>{
-    const known=['/logout','/purchases','/intents','/devices','/devices/pairing','/ask'].includes(req.path) ||
-      /^\/devices\/[A-Za-z0-9_-]{1,120}\/revoke$/.test(req.path)||
-      /^\/deliverables\/[A-Za-z0-9_-]{1,120}\/(reuse|revise)$/.test(req.path)||
+    const known=['/logout','/purchases','/intents','/ask','/jobs','/auth/desktop/approve'].includes(req.path) ||
+      /^\/jobs\/[A-Za-z0-9_-]{1,120}$/.test(req.path)||
+      /^\/jobs\/[A-Za-z0-9_-]{1,120}\/drafts\/[A-Za-z0-9_-]{1,120}$/.test(req.path)||
+      /^\/jobs\/[A-Za-z0-9_-]{1,120}\/export$/.test(req.path)||
+      /^\/jobs\/[A-Za-z0-9_-]{1,120}\/exports\/[A-Za-z0-9_-]{1,120}$/.test(req.path)||
       /^\/payments\/[A-Za-z0-9_-]{1,120}\/(approve|complete|recover)$/.test(req.path);
     if(!known)return next(new HandoffError('NOT_FOUND','This account endpoint was not found.',404));
     next();
@@ -160,33 +178,56 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     await accounts.logout(req.commerceToken);
     res.set('Set-Cookie',cookie('',0)).json({ok:true});
   });
+  app.post('/auth/desktop/approve',async (req,res) => {
+    const {desktopLogins} = await services();
+    res.json(await desktopLogins.approve(req.commerceSession,req.body?.code,req.ip));
+  });
   app.get('/purchases',async (req,res) => {
-    const {db,payments,deliverables} = await services();
+    const {db,payments} = await services();
     const accountId=req.commerceSession.account.id;
     const pending = await db.query(`SELECT id,payment_id,state,agent,network,amount_stroops,memo,created_at,expires_at
       FROM relay_intents WHERE account_id=$1 AND network=$2 AND state IN ('open','approved')
       ORDER BY created_at DESC LIMIT 20`,[accountId,config.network]);
-    res.json({entitlements:await payments.active(accountId),pending:pending.rows.map(row => ({
+    res.json({credits:await payments.credits(accountId),pending:pending.rows.map(row => ({
       ...row,created_at:Number(row.created_at),expires_at:Number(row.expires_at)
-    })),deliverables:await deliverables.list(accountId)});
+    }))});
   });
   app.post('/intents',async (req,res) => res.status(201).json(
     await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));
-  app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.commerceSession.account.id)}));
+  app.get('/jobs',async (req,res) => {
+    const {jobs} = await services();
+    res.json({jobs:await jobs.list(req.commerceSession.account.id)});
+  });
+  app.post('/jobs',async (req,res) => {
+    const {jobs} = await services();
+    const idempotencyKey = req.get('idempotency-key') ?? req.body?.idempotencyKey;
+    const result = await jobs.run(req.commerceSession,{
+      agent:req.body?.agent,name:req.body?.name,content:req.body?.content,idempotencyKey
+    });
+    res.status(result.replayed ? 200 : 201).json(result);
+  });
+  app.get('/jobs/:id',async (req,res) => {
+    const {jobs} = await services();
+    res.json(await jobs.get(req.commerceSession.account.id,req.params.id));
+  });
+  app.patch('/jobs/:id/drafts/:draftId',async (req,res) => {
+    const {jobs} = await services();
+    res.json({draft:await jobs.review(req.commerceSession.account.id,req.params.id,req.params.draftId,req.body?.state)});
+  });
+  app.post('/jobs/:id/export',async (req,res) => {
+    const {jobs} = await services();
+    res.status(201).json(await jobs.export(req.commerceSession.account.id,req.params.id,req.body?.draftIds));
+  });
+  app.get('/jobs/:id/exports/:exportId',async (req,res) => {
+    const {jobs} = await services();
+    const record = await jobs.downloadExport(req.commerceSession.account.id,req.params.id,req.params.exportId);
+    res.set('Content-Disposition',`attachment; filename="${record.filename}"`);
+    res.type('text/plain').send(record.content);
+  });
   app.post('/ask',async (req,res)=>{
     const {catalogue}=await services();
     res.json(buildAskResponse({message:req.body?.message,catalogue:await catalogue.list()}));
   });
-  app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession,req.body?.agent??'follow-up-desk')));
-  app.post('/devices/:id/revoke',async (req,res)=>{
-    await (await services()).devices.revoke(req.commerceSession.account.id,req.params.id);res.json({ok:true});
-  });
-  app.post('/deliverables/:id/reuse',async (req,res)=>res.status(201).json({
-    deliverable:await (await services()).deliverables.reuse(req.commerceSession.account.id,req.params.id)
-  }));
-  app.post('/deliverables/:id/revise',async (req,res)=>res.status(201).json({
-    deliverable:await (await services()).deliverables.revise(req.commerceSession.account.id,req.params.id,req.body?.request)
-  }));
   app.post('/payments/:id/approve',async (req,res) => res.json(await (await services()).payments.approve(req.params.id,req.commerceSession)));
   app.post('/payments/:id/complete',async (req,res) => res.json(await (await services()).payments.complete(req.params.id,req.body.txid,req.commerceSession)));
   app.post('/payments/:id/recover',async (req,res) => res.json(await (await services()).payments.recover(req.params.id,req.commerceSession)));

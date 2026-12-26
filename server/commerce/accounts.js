@@ -5,6 +5,13 @@ export const digestToken = token => createHash('sha256').update(token).digest('h
 
 export function createAccounts(database, pi, config) {
   const publicAccount = row => ({id:row.id, username:row.username || null});
+  async function insertSession(tx, accountId, scopes, expires) {
+    const token = randomBytes(32).toString('hex');
+    const csrf = randomBytes(24).toString('hex');
+    await tx.query('INSERT INTO relay_sessions(token_hash,account_id,csrf,scopes,expires_at) VALUES($1,$2,$3,$4,$5)',
+      [digestToken(token),accountId,csrf,JSON.stringify(scopes),expires]);
+    return {token,csrf,expires};
+  }
   return {
     async signIn(accessToken, ip = 'unknown') {
       demand(config.authEnabled,'AUTH_DISABLED','Pi sign-in is not configured.',503);
@@ -27,19 +34,16 @@ export function createAccounts(database, pi, config) {
         demand(Number.isFinite(validity) && validity > now,'PI_AUTH_FAILED','Pi sign-in has expired.',401);
         expires = Math.min(expires,validity);
       }
-      const token = randomBytes(32).toString('hex');
-      const csrf = randomBytes(24).toString('hex');
-      const account = await database.transaction(async tx => {
+      const session = await database.transaction(async tx => {
         await tx.query('DELETE FROM relay_sessions WHERE expires_at<=$1',[now]);
         const result = await tx.query(`INSERT INTO relay_accounts(id,pi_uid,username,created_at) VALUES($1,$2,$3,$4)
           ON CONFLICT(pi_uid) DO UPDATE SET username=COALESCE(EXCLUDED.username,relay_accounts.username) RETURNING *`,
           [randomUUID(),user.uid,user.username || null,now]);
         const row = result.rows[0];
-        await tx.query('INSERT INTO relay_sessions(token_hash,account_id,csrf,scopes,expires_at) VALUES($1,$2,$3,$4,$5)',
-          [digestToken(token),row.id,csrf,JSON.stringify(scopes),expires]);
-        return row;
+        const issued = await insertSession(tx,row.id,scopes,expires);
+        return {row,issued};
       });
-      return {account:publicAccount(account), token, csrf, expires};
+      return {account:publicAccount(session.row), ...session.issued};
     },
     async session(token) {
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return null;
@@ -50,6 +54,7 @@ export function createAccounts(database, pi, config) {
       return row ? {account:publicAccount(row), uid:row.pi_uid, csrf:row.csrf,
         scopes:JSON.parse(row.scopes), expires:Number(row.expires_at)} : null;
     },
+    createSession: (tx, accountId, scopes, expires) => insertSession(tx, accountId, scopes, expires),
     logout: token => database.query('DELETE FROM relay_sessions WHERE token_hash=$1',[digestToken(token)])
   };
 }

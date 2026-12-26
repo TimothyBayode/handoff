@@ -1,9 +1,10 @@
 # Set up hosted Pi sign-in
 
 Handoff already has a Pi sign-in button and a server-side verification endpoint.
-This setup is for sign-in only on [the Handoff storefront](https://handoff-xarkgg.vercel.app/).
-Checkout and device activation stay off. Neither an app wallet nor a payment key
-is needed for this test.
+This setup is for sign-in and QR desktop pairing on
+[the Handoff storefront](https://handoff-xarkgg.vercel.app/). Checkout and
+hosted jobs stay off for this first check. Neither an app wallet nor a payment
+key is needed for this test.
 
 ## Pi app owner
 
@@ -18,7 +19,7 @@ Open the verified app from Pi Browser for the sign-in test.
 Connect a persistent Postgres database to the `handoff-xarkgg` project. The
 database role must be able to use and create tables in its current schema so the
 service can initialize it. Keep any Staging database separate. Do not use the
-local SQLite workspace or the development PGlite store for hosted accounts.
+development PGlite store for hosted accounts.
 
 Set these server-side settings for the Production environment when authorized:
 
@@ -29,7 +30,6 @@ Set these server-side settings for the Production environment when authorized:
 | `HANDOFF_PI_NETWORK` | `Pi Network` |
 | `HANDOFF_PI_SANDBOX` | `0` |
 | `HANDOFF_PI_CHECKOUT_ENABLED` | `0` |
-| `HANDOFF_DEVICE_ACTIVATION_ENABLED` | `0` |
 | `HANDOFF_SESSION_SECRET` | A stable, randomly generated value of at least 32 characters |
 | `HANDOFF_DATABASE_URL` | The Postgres connection URL. A managed `DATABASE_URL` or `POSTGRES_URL` also works. |
 | `HANDOFF_DATABASE_CA` | Optional. The provider's root CA in PEM form when it serves a private chain, such as Supabase's `prod-ca-2021.crt`. Literal `\n` escapes are accepted. |
@@ -56,13 +56,15 @@ deployment, run the migration statements from
 
 1. After the authorized deployment, `GET /api/commerce/config` should report
    `authEnabled: true`, `network: "Pi Network"`, `sandbox: false`,
-   `checkoutEnabled: false`, and `activationReady: false`. Those flags alone do
-   not prove sign-in works.
+   `checkoutEnabled: false`, `jobsEnabled: false`, and `aiEnabled: false`.
+   Those flags alone do not prove sign-in works.
 2. In Pi Browser, open `/auth/` and choose Continue with Pi. Handoff should
    reach `/agents/` after the server verifies the sign-in and confirms the browser
    session. Open the dashboard's profile menu and Profile page to see the signed-in
    Pi account.
-3. Record the deployment, Pi network, and pass or fail result. Do not record
-   access tokens, cookies, or secrets. Follow the [API contract](API.md#sign-in)
-   for session handling. Testnet checkout, device activation, and revocation
-   belong to a separate Staging test.
+3. For PC sign-in, use the QR desktop endpoints in the [API contract](API.md#sign-in-and-qr-desktop-login):
+   phone signs in with Pi and approves, then the PC polls and receives its own
+   session. Do not move Pi access tokens to the PC.
+4. Record the deployment, Pi network, and pass or fail result. Do not record
+   access tokens, cookies, or secrets. Testnet checkout and hosted jobs belong to
+   a separate Staging test after `HANDOFF_AI_*` provider settings are configured.

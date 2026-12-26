@@ -1,15 +1,15 @@
-import { demand } from '../errors.js';
+import { demand, HandoffError } from '../errors.js';
 import { parseAmount, formatAmount } from '../../shared/invoices.js';
 import { isPiAddress } from '../../shared/pi-address.js';
-import { loadEntitlementKeys } from '../entitlement-token.js';
+import { providerEndpoint } from '../model.js';
 import { handoffSetting } from '../settings.js';
 import { BUILT_IN_AGENTS } from './agents.js';
 
 const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SUPPORTED_AGENT_IDS = new Set(BUILT_IN_AGENTS.map(agent => agent.id));
 
-// Operators can override the listings and prices of hosted bots that Handoff can
-// actually run locally. Prices are fixed here, never accepted from the client.
+// Operators can override the listings and prices of hosted bots. Prices are
+// fixed here, never accepted from the client.
 function hostedAgents(value) {
   if (value === undefined || value.trim() === '') return [];
   let parsed;
@@ -22,7 +22,7 @@ function hostedAgents(value) {
       'Each hosted bot must be a JSON object.');
     const { id, title, description, category, author, price } = agent;
     demand(typeof id === 'string' && AGENT_ID.test(id) && SUPPORTED_AGENT_IDS.has(id) && !ids.has(id),
-      'BAD_CONFIG', 'Each hosted bot must use a supported local agent id.');
+      'BAD_CONFIG', 'Each hosted bot must use a supported agent id.');
     ids.add(id);
     for (const field of ['title', 'description', 'category', 'author']) {
       demand(typeof agent[field] === 'string' && agent[field].trim() !== '' &&
@@ -78,16 +78,35 @@ export function commerceConfig(env = process.env) {
   const origins = new Set([origin]);
   if (env.VERCEL_PROJECT_PRODUCTION_URL) origins.add(`https://${env.VERCEL_PROJECT_PRODUCTION_URL}`);
   if (env.VERCEL_URL) origins.add(`https://${env.VERCEL_URL}`);
-  const activationEnabled=flag('DEVICE_ACTIVATION_ENABLED', setting('DEVICE_ACTIVATION_ENABLED'));
-  demand(!activationEnabled||checkoutEnabled,'BAD_CONFIG','Device activation requires checkout.');
-  const signingKeys=activationEnabled?loadEntitlementKeys({privateKey:setting('ENTITLEMENT_PRIVATE_KEY'),
-    publicKey:setting('ENTITLEMENT_PUBLIC_KEY'),kid:setting('ENTITLEMENT_KID')}):null;
+  const aiBaseUrl = String(setting('AI_BASE_URL') || '').trim();
+  const aiApiKey = String(setting('AI_API_KEY') || '').trim();
+  const aiModel = String(setting('AI_MODEL') || '').trim();
+  const aiParts = [aiBaseUrl, aiApiKey, aiModel].filter(Boolean).length;
+  demand(aiParts === 0 || aiParts === 3, 'BAD_CONFIG',
+    'Set HANDOFF_AI_BASE_URL, HANDOFF_AI_API_KEY, and HANDOFF_AI_MODEL together, or leave all three empty.');
+  if (aiParts === 3) {
+    let aiUrl;
+    try { aiUrl = new URL(providerEndpoint(aiBaseUrl)); } catch {
+      throw new HandoffError('BAD_CONFIG', 'Set HANDOFF_AI_BASE_URL to a plain HTTPS inference endpoint.');
+    }
+    demand(aiUrl.protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(aiUrl.hostname),
+      'BAD_CONFIG', 'HANDOFF_AI_BASE_URL must use HTTPS; loopback HTTP is allowed only for local tests.');
+    demand(aiApiKey.length >= 8 && aiApiKey.length <= 512 && !/[\s\x00-\x1f\x7f]/.test(aiApiKey),
+      'BAD_CONFIG', 'Set HANDOFF_AI_API_KEY to the provider API key.');
+    demand(aiModel.length <= 200 && !/[\x00-\x1f\x7f]/.test(aiModel),
+      'BAD_CONFIG', 'Set HANDOFF_AI_MODEL to a provider model ID.');
+  }
+  const retentionRaw = String(setting('JOB_RETENTION_DAYS') || '30').trim();
+  const jobRetentionDays = Number(retentionRaw);
+  demand(/^\d+$/.test(retentionRaw) && Number.isInteger(jobRetentionDays) &&
+    jobRetentionDays >= 1 && jobRetentionDays <= 365, 'BAD_CONFIG',
+  'Set HANDOFF_JOB_RETENTION_DAYS to a whole number from 1 to 365.');
   return {
     authEnabled, checkoutEnabled, sessionSecret, network, origin, origins,
     sandbox, apiKey, merchant, price,
     hostedAgents: hostedAgents(setting('HOSTED_AGENTS')),
     pgTlsVerify: flag('PG_TLS_VERIFY', setting('PG_TLS_VERIFY') ?? '1'),
-    activationEnabled,signingKeys,
+    aiBaseUrl, aiApiKey, aiModel, aiEnabled: aiParts === 3, jobRetentionDays,
     databaseUrl: setting('DATABASE_URL') || env.DATABASE_URL || env.POSTGRES_URL || '',
     // Managed Postgres sometimes serves a private certificate chain (for example Supabase's
     // root CA). Supplying that CA keeps full verification instead of disabling TLS checks.

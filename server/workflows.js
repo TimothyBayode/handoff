@@ -196,6 +196,6 @@ export function findWorkflow(id) {
 
 export function getWorkflow(id) {
   const workflow = findWorkflow(id);
-  demand(workflow, 'BAD_AGENT', 'Choose a supported local agent.');
+  demand(workflow, 'BAD_AGENT', 'Choose a supported hosted agent.');
   return workflow;
 }

@@ -34,19 +34,6 @@ export async function seedPreviewData(database, config, now = Date.now()) {
       startsAt: now - DAY - 2 * HOUR,
     },
   ];
-  const devices = [
-    {
-      id: 'preview-device-macbook', name: 'Preview MacBook',
-      entitlement: 'preview-entitlement-follow-up', key: 'preview-public-key-macbook',
-      createdAt: now - 2 * DAY, lastSeenAt: now - 5 * MINUTE, revokedAt: null,
-    },
-    {
-      id: 'preview-device-ipad', name: 'Preview iPad',
-      entitlement: 'preview-entitlement-recap', key: 'preview-public-key-ipad',
-      createdAt: now - 6 * HOUR, lastSeenAt: now - 5 * HOUR, revokedAt: now - 5 * HOUR,
-    },
-  ];
-
   return database.transaction(async tx => {
     const account = (await tx.query(`INSERT INTO relay_accounts(id,pi_uid,username,created_at)
       VALUES($1,$2,$3,$4)
@@ -54,9 +41,8 @@ export async function seedPreviewData(database, config, now = Date.now()) {
       RETURNING *`, [randomUUID(), DEV_PREVIEW_UID, 'Preview Pioneer', now])).rows[0];
     const accountId = account.id;
 
-    await tx.query('DELETE FROM relay_devices WHERE account_id=$1', [accountId]);
-    await tx.query('DELETE FROM relay_pairings WHERE account_id=$1', [accountId]);
-    await tx.query('DELETE FROM relay_entitlements WHERE account_id=$1', [accountId]);
+    await tx.query('DELETE FROM relay_jobs WHERE account_id=$1', [accountId]);
+    await tx.query('DELETE FROM relay_job_credits WHERE account_id=$1', [accountId]);
     await tx.query(`DELETE FROM relay_payments WHERE intent_id IN (
       SELECT id FROM relay_intents WHERE account_id=$1)`, [accountId]);
     await tx.query('DELETE FROM relay_intents WHERE account_id=$1', [accountId]);
@@ -64,9 +50,9 @@ export async function seedPreviewData(database, config, now = Date.now()) {
     for (const entry of completed) {
       const intentId = `preview-intent-${entry.key}`;
       const paymentId = `preview-payment-${entry.key}`;
-      const entitlementId = `preview-entitlement-${entry.key}`;
+      const creditId = `preview-credit-${entry.key}`;
       const txid = createHash('sha256').update(`handoff-dev-preview:${entry.key}`).digest('hex');
-      const memo = `Handoff ${AGENT_TITLES[entry.agent]} / 30-day access`;
+      const memo = `Handoff ${AGENT_TITLES[entry.agent]} / 1 job`;
       await tx.query(`INSERT INTO relay_intents(id,account_id,agent,network,merchant,amount_stroops,
         memo,state,payment_id,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,'completed',$8,$9,$10)`, [
         intentId, accountId, entry.agent, network, merchant, entry.amount,
@@ -76,9 +62,9 @@ export async function seedPreviewData(database, config, now = Date.now()) {
         VALUES($1,$2,'completed',$3,$4,$5)`, [
         paymentId, intentId, network, txid, entry.startsAt,
       ]);
-      await tx.query(`INSERT INTO relay_entitlements(id,account_id,payment_id,agent,network,starts_at,expires_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7)`, [
-        entitlementId, accountId, paymentId, entry.agent, network, entry.startsAt, entry.startsAt + 30 * DAY,
+      await tx.query(`INSERT INTO relay_job_credits(id,account_id,payment_id,agent,network,total,used,created_at)
+        VALUES($1,$2,$3,$4,$5,1,0,$6)`, [
+        creditId, accountId, paymentId, entry.agent, network, entry.startsAt,
       ]);
     }
 
@@ -87,18 +73,10 @@ export async function seedPreviewData(database, config, now = Date.now()) {
     await tx.query(`INSERT INTO relay_intents(id,account_id,agent,network,merchant,amount_stroops,
       memo,state,payment_id,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,'open',NULL,$8,$9)`, [
       'preview-intent-prospect', accountId, pendingAgent, network, merchant, '15000000',
-      `Handoff ${AGENT_TITLES[pendingAgent]} / 30-day access`, pendingCreatedAt, now + DAY,
+      `Handoff ${AGENT_TITLES[pendingAgent]} / 1 job`, pendingCreatedAt, now + DAY,
     ]);
 
-    for (const device of devices) {
-      await tx.query(`INSERT INTO relay_devices(id,account_id,entitlement_id,public_key,name,
-        revoked_at,created_at,last_seen_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [
-        device.id, accountId, device.entitlement, device.key, device.name,
-        device.revokedAt, device.createdAt, device.lastSeenAt,
-      ]);
-    }
-
-    return { accountId, hires: completed.length, pending: 1, devices: devices.length };
+    return { accountId, hires: completed.length, credits: completed.length, pending: 1 };
   });
 }
 

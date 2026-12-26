@@ -12,7 +12,7 @@ export function piAuthPreflight(env = process.env) {
     throw new Error('Check the hosted HTTPS origin, Pi flags, and session secret in docs/PI_AUTH_SETUP.md.');
   }
   if (!config.authEnabled) throw new Error('Set HANDOFF_PI_AUTH_ENABLED=1 in the settings being checked.');
-  if (config.checkoutEnabled || config.activationEnabled) throw new Error('This sign-in check requires checkout and activation to be off.');
+  if (config.checkoutEnabled) throw new Error('This sign-in check requires checkout to be off.');
   if (config.sandbox !== (config.network === 'Pi Testnet')) throw new Error('Use sandbox mode for Pi Testnet and turn it off for Pi Network.');
   if (!config.databaseUrl) throw new Error('Set a persistent Postgres connection URL.');
 

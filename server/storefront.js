@@ -21,7 +21,7 @@ const db = !config.authEnabled && !previewEnabled ? undefined : config.databaseU
 const preview = previewEnabled && db ? createDevPreview({database: db, config}) : null;
 if (preview) {
   const summary = await preview.prepare();
-  console.log(`Handoff preview account ready: ${summary.hires} hires, ${summary.pending} pending checkout, ${summary.devices} devices.`);
+  console.log(`Handoff preview account ready: ${summary.credits} job credits, ${summary.pending} pending checkout.`);
 }
 const frontendDir = fileURLToPath(new URL('../frontend/out/', import.meta.url));
 const policy = localFrontendPolicy(frontendDir, [], { piAuth: config.authEnabled });

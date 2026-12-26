@@ -55,6 +55,25 @@ test('legacy commerce settings work and explicit Handoff settings take precedenc
   assert.equal(commerceConfig({...legacy,HANDOFF_PI_CHECKOUT_ENABLED:'0'}).checkoutEnabled,false);
   assert.throws(()=>commerceConfig({...legacy,HANDOFF_PI_API_KEY:''}),error=>error.code==='BAD_CONFIG');
 });
+test('hosted AI provider settings require a complete HTTPS configuration',()=>{
+  const ai={HANDOFF_AI_BASE_URL:'https://ai.example/v1',HANDOFF_AI_API_KEY:'fixture-ai-key',HANDOFF_AI_MODEL:'deepseek-chat'};
+  const config=commerceConfig({...configured,...ai});
+  assert.equal(config.aiEnabled,true);
+  assert.equal(config.aiBaseUrl,'https://ai.example/v1');
+  assert.equal(config.aiModel,'deepseek-chat');
+  assert.equal(config.aiApiKey,'fixture-ai-key');
+  assert.equal(commerceConfig({...configured,HANDOFF_JOB_RETENTION_DAYS:'7'}).jobRetentionDays,7);
+  for(const change of [
+    {...ai,HANDOFF_AI_BASE_URL:''},
+    {...ai,HANDOFF_AI_MODEL:''},
+    {...ai,HANDOFF_AI_BASE_URL:'http://ai.example/v1'},
+    {...ai,HANDOFF_AI_BASE_URL:'https://user:pass@ai.example/v1'},
+    {...ai,HANDOFF_AI_API_KEY:'short'},
+    {...ai,HANDOFF_AI_MODEL:'bad\u0000model'},
+    {HANDOFF_JOB_RETENTION_DAYS:'0'},
+    {HANDOFF_JOB_RETENTION_DAYS:'999'},
+  ]) assert.throws(()=>commerceConfig({...configured,...change}),error=>error.code==='BAD_CONFIG');
+});
 test('one-stroop amounts work while imprecise numbers are refused',()=>{
   assert.equal(verifiedAmount(0.0000001),'1');
   assert.equal(verifiedAmount(1.25),'12500000');
@@ -97,7 +116,7 @@ test('hosted sign-in preflight uses the managed database URL and verified TLS wi
 
 test('hosted sign-in preflight refuses mixed Pi modes, checkout, and unverified TLS',()=>{
   assert.throws(()=>piAuthPreflight({...hostedSignIn,HANDOFF_PI_SANDBOX:'1'}),/sandbox mode/);
-  assert.throws(()=>piAuthPreflight({...configured,HANDOFF_COMMERCE_URL:hostedSignIn.HANDOFF_COMMERCE_URL}),/checkout and activation/);
+  assert.throws(()=>piAuthPreflight({...configured,HANDOFF_COMMERCE_URL:hostedSignIn.HANDOFF_COMMERCE_URL}),/checkout to be off/);
   assert.throws(()=>piAuthPreflight({...hostedSignIn,HANDOFF_PG_TLS_VERIFY:'0'}),/verified TLS/);
   for(const options of ['sslmode=disable','ssl=false','sslrootcert=path']) {
     assert.throws(()=>piAuthPreflight({...hostedSignIn,DATABASE_URL:`postgresql://fixture@database.example/handoff?${options}`}),/verified TLS/);

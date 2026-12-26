@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import express from 'express';
 import { createApp } from '../server/app.js';
-import { openStore } from '../server/store.js';
 
 await readFile('frontend/out/index.html');
 const scriptHashes = JSON.parse(await readFile('frontend/out/.handoff-csp.json', 'utf8'));
@@ -20,8 +19,7 @@ const browser = await puppeteer.launch({headless:true, pipe:true, timeout:30_000
   executablePath:process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
   args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
 await mkdir('probe-shots',{recursive:true});
-const store = openStore();
-const { app, service } = createApp({store});
+const { app } = createApp();
 const server = await new Promise(resolve => { const server = app.listen(0,'127.0.0.1',() => resolve(server)); });
 const base = `http://127.0.0.1:${server.address().port}`;
 let checks = 0;
@@ -597,77 +595,6 @@ async function checkAskGrid(base, label) {
   } finally { await context.close(); }
 }
 
-async function checkWorkspace(base, label) {
-  const context = await browser.createBrowserContext();
-  try {
-    const page = await context.newPage();
-    const workspaceUrl = new URL('/workspace/', base).href;
-    const requests = [];
-    page.on('request', request => requests.push(request.url()));
-    trackErrors(page, workspaceUrl);
-    await page.setViewport({width:1280,height:950});
-    await page.goto(workspaceUrl,{waitUntil:'networkidle0'});
-    await page.waitForSelector('.workspace-local-layout');
-    verify(new URL(page.url()).pathname === '/workspace/' && await page.title() === 'Workspace - Handoff' &&
-      await page.$eval('.workspace-local-intro h1', node => node.textContent === 'Local workspace') &&
-      await page.$$eval('.workspace-local-agent', nodes => nodes.length === 4) &&
-      await page.$$eval('.workspace-local-status-card', nodes => nodes.length === 3),
-    `${label}: /workspace/ opens the local workspace with four bots and its status cards`);
-    const externalRequests = requests.filter(value => {
-      const request = new URL(value);
-      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(workspaceUrl).origin;
-    });
-    verify(externalRequests.length === 0, `${label}: the local workspace makes no third-party requests`);
-    verify(await page.$eval('.workspace-local-status-card', node => node.textContent.includes('Local AI')), `${label}: the local workspace shows local AI status`);
-
-    await page.type('input[name="workspace-import-name"]', 'probe-invoices.csv');
-    await page.type('textarea[name="workspace-import-content"]',
-      'invoice_id,customer,amount_pi,due_date,status\nINV-301,Probe Studio,4.5,2026-11-20,unpaid\n');
-    await page.click('[data-action="save-import"]');
-    await page.waitForFunction(() => document.querySelector('.workspace-local-import-item') !== null &&
-      document.querySelector('input[name="workspace-grant-input"]')?.checked === true);
-    verify(await page.$eval('.workspace-local-notice', node => node.textContent.includes('Saved probe-invoices.csv')),
-      `${label}: saving an import in the local workspace stores it locally`);
-    await page.click('[data-action="create-grant"]');
-    await page.waitForSelector('.workspace-local-grant-card');
-    await page.waitForSelector('.workspace-local-grant-card [data-action="run-template"]:not([disabled])');
-    verify(await page.$eval('.workspace-local-grant-card', node => node.textContent.includes('Follow-up Desk') &&
-      node.textContent.includes('probe-invoices.csv') && node.textContent.includes('0/10 runs')),
-    `${label}: creating a permission shows its bot, input, and run limit`);
-    await page.click('.workspace-local-grant-card [data-action="run-template"]');
-    await page.waitForSelector('.workspace-local-draft[data-state="pending"]');
-    verify(await page.$eval('.workspace-local-draft', node => node.textContent.includes('INV-301') &&
-      node.textContent.includes('Probe Studio') && node.textContent.includes('Template') &&
-      node.textContent.includes('pending')),
-    `${label}: a template run drafts a reviewable item in the local workspace`);
-    await page.click('.workspace-local-draft [data-action="approve"]');
-    await page.waitForSelector('.workspace-local-draft[data-state="approved"]');
-    await page.waitForSelector('.workspace-local-grant-card [data-action="export"]:not([disabled])');
-    await page.click('.workspace-local-grant-card [data-action="export"]');
-    await page.waitForSelector('.workspace-local-download');
-    const exportUrl = await page.$eval('.workspace-local-download', link => link.getAttribute('href'));
-    const exported = await page.evaluate(async href => {
-      const response = await fetch(href);
-      return { status: response.status, text: await response.text() };
-    }, exportUrl);
-    verify(exported.status === 200 && exported.text.includes('Invoice INV-301') &&
-      exported.text.includes('Probe Studio'),
-    `${label}: approving and exporting produces the local approved text download`);
-    verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      `${label}: the local workspace fits the desktop viewport without overflow`);
-    await page.setViewport({width:390,height:844});
-    verify(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && innerWidth === 390),
-      `${label}: the local workspace fits the mobile viewport without overflow`);
-    const noJs = await context.newPage();
-    await noJs.setJavaScriptEnabled(false);
-    await noJs.goto(workspaceUrl,{waitUntil:'networkidle0'});
-    verify(await noJs.$eval('h1', node => node.textContent === 'Local workspace') &&
-      await noJs.$eval('.workspace-local-main', node => node.textContent.includes('Open this page in a browser with JavaScript')),
-    `${label}: /workspace/ pre-renders its heading and an honest no-JavaScript state`);
-    await noJs.close();
-  } finally { await context.close(); }
-}
-
 async function checkAuth(url, label) {
   const context = await browser.createBrowserContext();
   try {
@@ -794,10 +721,6 @@ try {
   await checkAskGrid(base, 'local');
   await checkAuth(base, 'local');
   await checkSample(base, 'local');
-  verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
-  await checkWorkspace(base, 'local');
-  verify(service.snapshot().runs.length === 1 && service.snapshot().drafts.length === 1,
-    'the browser workspace run used the real local workspace service');
 
   const staticApp = express();
   const staticRoot = resolve('.vercel/output/static');
@@ -871,7 +794,5 @@ try {
   console.log(`PASS: ${checks} real-browser checks.`);
 } finally {
   await browser.close();
-  service.stop();
   await new Promise(resolve => server.close(resolve));
-  store.close();
 }
