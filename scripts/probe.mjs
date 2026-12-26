@@ -29,7 +29,7 @@ function verify(value,message) { assert.ok(value,message); checks++; console.log
 const errors = [];
 
 function trackErrors(page, url) {
-  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents', '/api/commerce/sample'].map(path => new URL(path, url).href);
+  const optionalResources = ['/favicon.ico', '/api/commerce/session', '/api/commerce/agents', '/api/commerce/config', '/api/commerce/sample'].map(path => new URL(path, url).href);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() !== 'error') return;
@@ -275,8 +275,8 @@ async function checkMarketplace(base, label) {
       const style = getComputedStyle(node);
       const bounds = node.getBoundingClientRect();
       return style.position === 'fixed' && bounds.bottom <= innerHeight && bounds.bottom > innerHeight - 100 &&
-        [...node.querySelectorAll('button')].every(button => button.hasAttribute('aria-label') &&
-          getComputedStyle(button.querySelector('.nav-label')).display === 'none');
+        [...node.querySelectorAll('.nav-item')].every(item => item.hasAttribute('aria-label') &&
+          getComputedStyle(item.querySelector('.nav-label')).display === 'none');
     }), `${label}: mobile navigation floats at the bottom and shows icons only`);
     await page.evaluate(async () => {
       scrollTo(0, 80);
@@ -284,8 +284,10 @@ async function checkMarketplace(base, label) {
     });
     verify(await page.$eval('.main-nav', node => scrollY > 0 && !node.hasAttribute('data-scroll-hidden') &&
       getComputedStyle(node).opacity === '1'), `${label}: mobile navigation stays visible if the page restores its scroll position`);
-    await page.click('.main-nav button[aria-label="Activity"]');
-    await page.waitForSelector('.main-nav button[aria-label="Activity"][aria-pressed="true"]');
+    verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link => link.getAttribute('href') === '/ask/') &&
+      await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('href') === '/activity/') &&
+      await page.$eval('.main-nav a[aria-label="Transactions"]', link => link.getAttribute('href') === '/transactions/'),
+    `${label}: the Ask Handoff, Activity, and Transactions navigation items link to their pages`);
     await page.mouse.move(195, 450);
     await page.mouse.wheel({deltaY:240});
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.main-nav')).visibility === 'hidden');
@@ -355,13 +357,9 @@ async function checkHires(base, label) {
       await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
       await page.$eval('.main-nav a[aria-label="My Hires"]', link => link.getAttribute('aria-current') === 'page'),
     `${label}: signed-out My Hires asks the visitor to sign in with Pi`);
-    verify(await page.$('.notification-badge') === null, `${label}: signed-out visitors have no fake unread notification badge`);
-    await page.click('.notification');
-    await page.waitForSelector('.notification-panel');
-    verify((await page.$$('.notification-item')).length === 0 &&
-      await page.$eval('.notification-empty', node => node.textContent.includes('Sign in with Pi to see your bot access')),
-    `${label}: the notifications panel has an honest signed-out state`);
-    await page.click('.notification-panel .popover-close');
+    verify(await page.$('.notification') === null && await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out My Hires shows the shared guest sign-in header`);
 
     const detailId = '6b0e83c5-6607-4f53-9a12-2d9c0d1e0001';
     await page.goto(new URL(`/hires/${detailId}/`, base).href, {waitUntil:'networkidle0'});
@@ -452,6 +450,150 @@ async function checkSample(url, label) {
       await noJs.$eval('.sample-panel h2', node => node.textContent === 'Open with JavaScript to compare'),
     `${label}: /sample/ pre-renders its heading and an honest no-JavaScript state`);
     await noJs.close();
+  } finally { await context.close(); }
+}
+
+async function checkActivity(base, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const activityUrl = new URL('/activity/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, activityUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(activityUrl, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === '/activity/' &&
+      await page.title() === 'Activity - Handoff' &&
+      await page.$$eval('.activity-event, .activity-panel, .activity-counts', nodes => nodes.length === 0),
+    `${label}: Activity opens without seeded sample events or hardcoded counts`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to view your activity')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
+      await page.$eval('.main-nav a[aria-label="Activity"]', link => link.getAttribute('aria-current') === 'page'),
+    `${label}: signed-out Activity asks the visitor to sign in with Pi`);
+    verify(await page.$('.notification') === null && await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out Activity shows the shared guest sign-in header`);
+
+    const detailId = 'activity-example';
+    await page.goto(new URL(`/activity/${detailId}/`, base).href, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === `/activity/${detailId}/` &&
+      await page.title() === 'Activity Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this activity') &&
+      await page.$eval('.hire-back', link => link.getAttribute('href') === '/activity/') &&
+      await page.$('.activity-detail-heading') === null,
+    `${label}: a dynamic activity detail URL is served by the account shell with an honest signed-out state`);
+    await page.goto(new URL('/activity/detail/', base).href, {waitUntil:'networkidle0'});
+    verify(await page.title() === 'Activity Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this activity'),
+    `${label}: the pre-rendered activity detail shell is also available directly`);
+    await page.goto(activityUrl, {waitUntil:'networkidle0'});
+    verify(await page.$eval('.main-nav a[aria-label="Discover"]', link => link.getAttribute('href') === '/agents/'),
+      `${label}: signed-out Activity can navigate back to Discover`);
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, activityUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: activity pages only trigger the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(activityUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: activity pages make no third-party requests`);
+  } finally { await context.close(); }
+}
+
+async function checkTransactions(base, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const transactionsUrl = new URL('/transactions/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, transactionsUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(transactionsUrl, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === '/transactions/' &&
+      await page.title() === 'Transactions - Handoff' &&
+      await page.$$eval('.transaction-table, .transaction-summary-card, .transaction-controls', nodes => nodes.length === 0),
+    `${label}: Transactions opens without seeded sample records or hardcoded totals`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to view your transactions')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')) &&
+      await page.$eval('.main-nav a[aria-label="Transactions"]', link => link.getAttribute('aria-current') === 'page'),
+    `${label}: signed-out Transactions asks the visitor to sign in with Pi`);
+    verify(await page.$('.notification') === null && await page.$('.profile') === null &&
+      await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out Transactions shows the shared guest sign-in header`);
+
+    const detailId = 'transaction-example';
+    await page.goto(new URL(`/transactions/${detailId}/`, base).href, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === `/transactions/${detailId}/` &&
+      await page.title() === 'Transaction Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this transaction') &&
+      await page.$eval('.hire-back', link => link.getAttribute('href') === '/transactions/') &&
+      await page.$('.transaction-detail-heading') === null,
+    `${label}: a dynamic transaction detail URL is served by the account shell with an honest signed-out state`);
+    await page.goto(new URL('/transactions/detail/', base).href, {waitUntil:'networkidle0'});
+    verify(await page.title() === 'Transaction Details - Handoff' &&
+      await page.$eval('.hire-state h2', node => node.textContent === 'Sign in to view this transaction'),
+    `${label}: the pre-rendered transaction detail shell is also available directly`);
+    await page.goto(transactionsUrl, {waitUntil:'networkidle0'});
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, transactionsUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: transaction pages only trigger the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(transactionsUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: transaction pages make no third-party requests`);
+  } finally { await context.close(); }
+}
+
+async function checkAskGrid(base, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const askUrl = new URL('/ask/', base).href;
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    trackErrors(page, askUrl);
+    await page.setViewport({width:1280,height:950});
+    await page.goto(askUrl, {waitUntil:'networkidle0'});
+    verify(new URL(page.url()).pathname === '/ask/' &&
+      await page.title() === 'Ask Grid - Handoff' &&
+      await page.$$eval('.ask-history-panel, .ask-agent-card, .ask-compare-panel, .ask-suggestion', nodes => nodes.length === 0),
+    `${label}: Ask Grid opens without saved conversations, sample recommendations, or prompts`);
+    verify(await page.$eval('.hire-state', node => node.textContent.includes('Sign in to ask Grid')) &&
+      await page.$eval('.hire-state a.hire-primary', link => link.getAttribute('href') === '/auth/' && link.textContent.includes('Sign in with Pi')),
+    `${label}: signed-out Ask Grid asks the visitor to sign in with Pi`);
+    verify(await page.$('.topbar .main-nav') !== null &&
+      await page.$('.topbar input[type="search"], .topbar .search-box') === null &&
+      await page.$('.ask-nav') === null,
+    `${label}: Ask Grid keeps the standard header with no separate navigation sidebar`);
+    verify(await page.$eval('.main-nav a[aria-label="Ask Handoff"]', link =>
+      link.getAttribute('href') === '/ask/' &&
+      link.getAttribute('aria-current') === 'page' &&
+      link.classList.contains('active')) &&
+      await page.$eval('.main-nav a[aria-label="Discover"]', link => link.getAttribute('href') === '/agents/') &&
+      await page.$eval('.main-nav a[aria-label="My Hires"]', link => link.getAttribute('href') === '/hires/'),
+    `${label}: Ask Grid marks Ask Handoff active in the shared header navigation`);
+    verify(await page.$eval('.header-signin-button', node => node.getAttribute('href') === '/auth/' && node.textContent.trim() === 'Sign In'),
+    `${label}: signed-out Ask Grid shows the shared guest sign-in header`);
+    const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, askUrl).href);
+    verify(requests.every(value => {
+      const request = new URL(value);
+      return !request.pathname.startsWith('/api/') ||
+        optionalApis.includes(`${request.origin}${request.pathname}`);
+    }), `${label}: Ask Grid only triggers the optional catalogue and session lookups`);
+    const externalRequests = requests.filter(value => {
+      const request = new URL(value);
+      return ['http:', 'https:'].includes(request.protocol) && request.origin !== new URL(askUrl).origin;
+    });
+    verify(externalRequests.length === 0, `${label}: Ask Grid makes no third-party requests`);
   } finally { await context.close(); }
 }
 
@@ -576,6 +718,9 @@ try {
   await checkLanding(base, 'local');
   await checkMarketplace(base, 'local');
   await checkHires(base, 'local');
+  await checkActivity(base, 'local');
+  await checkTransactions(base, 'local');
+  await checkAskGrid(base, 'local');
   await checkAuth(base, 'local');
   await checkSample(base, 'local');
   verify(service.snapshot().runs.length === 0 && service.snapshot().imports.length === 0, 'browsing the marketplace does not run backend work');
@@ -589,6 +734,15 @@ try {
   verify(deployment.routes.some(route =>
     route.src === '^/hires/[A-Za-z0-9_-]+/?$' && route.dest === '/hires/detail/index.html'),
   'the deployment config rewrites dynamic hire detail URLs to the account shell');
+  verify(deployment.routes.some(route =>
+    route.src === '^/activity/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/activity/detail/index.html'),
+  'the deployment config rewrites dynamic activity detail URLs to the account shell');
+  verify(deployment.routes.some(route =>
+    route.src === '^/transactions/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/transactions/detail/index.html'),
+  'the deployment config rewrites dynamic transaction detail URLs to the account shell');
+  verify(deployment.routes.some(route =>
+    route.src === '^/ask/?$' && route.dest === '/ask/index.html'),
+  'the deployment config serves the pre-rendered Ask Grid shell');
   staticApp.use((_req, res, next) => { res.set(deployment.routes[0].headers); next(); });
   // The standalone static probe host mounts the same read-only catalogue and sample the local backend serves.
   for (const path of ['/api/commerce/agents', '/api/commerce/sample']) {
@@ -616,6 +770,9 @@ try {
     await checkLanding(previewBase, 'catalogue');
     await checkMarketplace(previewBase, 'catalogue');
     await checkHires(previewBase, 'catalogue');
+    await checkActivity(previewBase, 'catalogue');
+    await checkTransactions(previewBase, 'catalogue');
+    await checkAskGrid(previewBase, 'catalogue');
     await checkAuth(previewBase, 'catalogue');
     await checkSample(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {

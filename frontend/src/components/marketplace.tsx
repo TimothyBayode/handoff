@@ -24,8 +24,8 @@ import { personAvatarUrl } from '../person-avatar'
 import { fetchCatalogue, hireAgent, type CatalogueAgent } from '../commerce'
 import { useHydrated } from '../hydrated'
 import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
-import AgentSearch from './agent-search'
-import SiteHeader from './site-header'
+import AppShell from './app-shell'
+import SearchBar from './search-bar'
 import SortMenu, { type AgentSort } from './sort-menu'
 import { usePopover } from './use-popover'
 
@@ -443,16 +443,19 @@ export default function Marketplace() {
       />
     ))
 
-  return (
-    <div className="app-shell" id="top">
-      <SiteHeader />
-      <main className="workspace">
-        <div className="search-row">
-          <AgentSearch
-            query={query}
-            onQueryChange={setQuery}
-            suggestions={visibleAgents}
-          />
+  const search = (
+    <>
+      <SearchBar
+        value={query}
+        onValueChange={setQuery}
+        suggestions={visibleAgents.map(({ title, category, author }) => ({
+          title,
+          subtitle: `${category} · ${author}`,
+        }))}
+        label="Search agents"
+        entityLabel="Agent"
+        placeholder="Search agents, use cases, categories"
+        action={(
           <button
             ref={filters.trigger}
             type="button"
@@ -465,17 +468,18 @@ export default function Marketplace() {
           >
             <Funnel size={20} aria-hidden="true" />
           </button>
-        </div>
-        <section
-          ref={filters.panel}
-          id={filters.id}
-          className="popover filters-popover"
-          role="dialog"
-          aria-labelledby={`${filters.id}-title`}
-          tabIndex={-1}
-          hidden={filters.style === null}
-          style={filters.style ?? undefined}
-        >
+        )}
+      />
+      <section
+        ref={filters.panel}
+        id={filters.id}
+        className="popover filters-popover"
+        role="dialog"
+        aria-labelledby={`${filters.id}-title`}
+        tabIndex={-1}
+        hidden={filters.style === null}
+        style={filters.style ?? undefined}
+      >
           <div className="filter-top">
             <h2 id={`${filters.id}-title`}>Filters</h2>
             <button
@@ -516,13 +520,30 @@ export default function Marketplace() {
           <button className="clear-button" onClick={clearAll}>
             Clear All Filters
           </button>
-        </section>
-        <section className="content-area">
-          <section className="results-panel">
+      </section>
+    </>
+  )
+
+  return (
+    <AppShell
+      search={search}
+      after={openedAgent && (
+        <AgentDetails
+          agent={openedAgent}
+          saved={saved.includes(openedAgent.id)}
+          onSave={() => toggleSave(openedAgent.id)}
+          onClose={() => setOpenedAgentId(null)}
+          hiring={hiring}
+          hireFeedback={hireFeedback}
+          onHire={() => void hire(openedAgent)}
+        />
+      )}
+    >
+      <section className="results-panel">
             <div className="results-toolbar">
               <div className="results-count">
                 <strong>{visibleAgents.length}</strong>
-                <span>Bots</span>
+                <span>Agents</span>
                 {showSaved && (
                   <button
                     className="clear-saved"
@@ -616,20 +637,7 @@ export default function Marketplace() {
                 <button onClick={clearAll}>Clear filters</button>
               </div>
             )}
-          </section>{' '}
-        </section>
-      </main>
-      {openedAgent && (
-        <AgentDetails
-          agent={openedAgent}
-          saved={saved.includes(openedAgent.id)}
-          onSave={() => toggleSave(openedAgent.id)}
-          onClose={() => setOpenedAgentId(null)}
-          hiring={hiring}
-          hireFeedback={hireFeedback}
-          onHire={() => void hire(openedAgent)}
-        />
-      )}
-    </div>
+          </section>
+    </AppShell>
   )
 }

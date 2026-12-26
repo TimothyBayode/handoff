@@ -3,12 +3,19 @@ import MarketplacePage from './pages/marketplace'
 import AccountPage from './pages/account'
 import MyHiresPage from './pages/MyHiresPage'
 import HireDetailPage from './pages/HireDetailPage'
+import ActivityPage from './pages/ActivityPage'
+import ActivityDetailPage from './pages/ActivityDetailPage'
+import TransactionsPage from './pages/TransactionsPage'
+import TransactionDetailPage from './pages/TransactionDetailPage'
+import AskGridPage from './pages/AskGridPage'
 import PrivacyPage from './pages/privacy'
 import SamplePage from './pages/SamplePage'
 import AuthPage from './pages/auth/index'
 import LandingPage from './pages/landing'
 import NotFound from './pages/not-found'
 import { hireIdFromPath, isHireDetailPath } from './hires/data'
+import { activityIdFromPath, isActivityDetailPath } from './activity/data'
+import { isTransactionDetailPath, transactionIdFromPath } from './transactions/data'
 
 export function pageForPath(pathname: string) {
   if (['/', '/index.html'].includes(pathname)) return 'landing'
@@ -16,6 +23,14 @@ export function pageForPath(pathname: string) {
     return 'marketplace'
   if (['/hires', '/hires/', '/hires/index.html'].includes(pathname)) return 'hires'
   if (isHireDetailPath(pathname)) return 'hire-detail'
+  if (['/activity', '/activity/', '/activity/index.html'].includes(pathname))
+    return 'activity'
+  if (isActivityDetailPath(pathname)) return 'activity-detail'
+  if (['/transactions', '/transactions/', '/transactions/index.html'].includes(pathname))
+    return 'transactions'
+  if (isTransactionDetailPath(pathname)) return 'transaction-detail'
+  if (['/ask', '/ask/', '/ask/index.html'].includes(pathname))
+    return 'ask-grid'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'
   if (['/sample', '/sample/', '/sample/index.html'].includes(pathname))
@@ -33,6 +48,11 @@ export function pageTitle(page: ReturnType<typeof pageForPath>) {
   if (page === 'hires') return 'My Hires - Handoff'
   if (page === 'hire-detail') return 'Hire Details - Handoff'
   if (page === 'sample') return 'Sample Brief - Handoff'
+  if (page === 'activity') return 'Activity - Handoff'
+  if (page === 'activity-detail') return 'Activity Details - Handoff'
+  if (page === 'transactions') return 'Transactions - Handoff'
+  if (page === 'transaction-detail') return 'Transaction Details - Handoff'
+  if (page === 'ask-grid') return 'Ask Grid - Handoff'
   return 'Handoff - AI Agents Marketplace'
 }
 
@@ -53,6 +73,16 @@ export default function App({ pathname }: { pathname: string }) {
       return <MyHiresPage />
     case 'hire-detail':
       return <HireDetailPage hireId={hireIdFromPath(pathname)} />
+    case 'activity':
+      return <ActivityPage />
+    case 'activity-detail':
+      return <ActivityDetailPage activityId={activityIdFromPath(pathname)} />
+    case 'transactions':
+      return <TransactionsPage />
+    case 'transaction-detail':
+      return <TransactionDetailPage transactionId={transactionIdFromPath(pathname)} />
+    case 'ask-grid':
+      return <AskGridPage />
     case 'privacy':
       return <PrivacyPage />
     case 'sample':

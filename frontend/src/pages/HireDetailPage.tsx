@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, X } from 'lucide-react'
+import AppShell from '../components/app-shell'
 import { HireAgent, HireStatusBadge } from '../components/hires/hire-list'
-import HiresShell from '../components/hires/hires-shell'
 import { reuseDeliverable, reviseDeliverable } from '../commerce'
-import {
-  agentHref, formatDateAndTime, formatDelivery, formatPi,
-} from '../hires/data'
+import { agentHref, formatDateAndTime, formatDelivery, formatPi } from '../hires/data'
 import { useAccountData } from '../purchases'
 
 function actionError(error: unknown, fallback: string) {
@@ -61,7 +59,7 @@ export default function HireDetailPage({ hireId }: { hireId: string | null }) {
   }
 
   return (
-    <HiresShell>
+    <AppShell page="hires">
       <a className="hire-back" href="/hires/"><ArrowLeft size={17} aria-hidden="true" /> My Hires</a>
       {!hydrated || signedOut ? (
         <section className="hire-state" aria-labelledby="hire-signin-title">
@@ -266,6 +264,6 @@ export default function HireDetailPage({ hireId }: { hireId: string | null }) {
           </div>
         </>
       )}
-    </HiresShell>
+    </AppShell>
   )
 }

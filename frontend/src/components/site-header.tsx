@@ -19,26 +19,34 @@ import SignInButton from './sign-in-button'
 const navigationItems = [
   { label: 'Discover', icon: Compass, href: '/agents/' },
   { label: 'My Hires', icon: BriefcaseBusiness, href: '/hires/' },
-  { label: 'Activity', icon: Activity },
-  { label: 'Transactions', icon: ReceiptText },
-  { label: 'Ask Handoff', icon: BotMessageSquare },
+  { label: 'Activity', icon: Activity, href: '/activity/' },
+  { label: 'Transactions', icon: ReceiptText, href: '/transactions/' },
+  { label: 'Ask Handoff', icon: BotMessageSquare, href: '/ask/' },
 ]
 
 export default function SiteHeader({
   page = 'discover',
-  onAskHandoff,
 }: {
-  page?: 'discover' | 'hires' | 'sample'
-  onAskHandoff?: () => void
+  page?: 'discover' | 'hires' | 'sample' | 'activity' | 'transactions' | 'ask-grid'
 }) {
-  const currentIndex = page === 'hires' ? 1 : page === 'sample' ? -1 : 0
+  const currentIndex = page === 'ask-grid'
+    ? 4
+    : page === 'transactions'
+      ? 3
+      : page === 'activity'
+        ? 2
+        : page === 'hires'
+          ? 1
+          : page === 'sample'
+            ? -1
+            : 0
   const [activeIndex, setActiveIndex] = useState(currentIndex)
   const [navHidden, setNavHidden] = useState(false)
   const navigation = useRef<HTMLElement>(null)
   const dark = useTheme() === 'dark'
   const { account } = useCommerceAccountState()
-  // Discover swaps the account controls for one sign-in action until a Pi session exists.
-  const signedOut = (page === 'discover' || page === 'sample') && !account
+  // Keep account controls hidden until a Pi session exists on every page.
+  const signedOut = !account
 
   // Keep signed-in visits in this document; a full load drops the Pi Browser session.
   function handleLink(event: MouseEvent<HTMLAnchorElement>) {
@@ -174,16 +182,14 @@ export default function SiteHeader({
               </a>
             )
           }
-          const openHelper = label === 'Ask Handoff' ? onAskHandoff : undefined
           return (
             <button
               key={label}
               type="button"
               className={className}
               aria-label={label}
-              aria-haspopup={openHelper ? 'dialog' : undefined}
-              aria-pressed={openHelper ? undefined : activeIndex === index}
-              onClick={openHelper ?? (() => setActiveIndex(index))}
+              aria-pressed={activeIndex === index}
+              onClick={() => setActiveIndex(index)}
             >
               {content}
             </button>

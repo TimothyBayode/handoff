@@ -9,12 +9,13 @@ import { createDevices } from './devices.js';
 import { createCatalogue } from './agents.js';
 import { createDeliverables } from './deliverables.js';
 import { sampleComparison } from './sample.js';
+import { buildAskResponse } from './ask.js';
 import { demand, HandoffError } from '../errors.js';
 
 const safeEqual = (a,b) => typeof a === 'string' && timingSafeEqual(
   createHash('sha256').update(a).digest(),createHash('sha256').update(b).digest());
 
-export function createCommerceApp({config = commerceConfig(), database, pi = createPiClient({apiKey:config.apiKey})} = {}) {
+export function createCommerceApp({config = commerceConfig(), database, pi = createPiClient({apiKey:config.apiKey}), previewSession = null} = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('case sensitive routing',true);
@@ -52,8 +53,11 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     return value;
   }
   function tokenFrom(req) {
-    if (req.get('authorization')) return req.get('authorization').match(/^Bearer ([a-f0-9]{64})$/)?.[1] || null;
-    return req.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookieName+'='))?.slice(cookieName.length+1) || null;
+    const bearer = req.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1] || null;
+    const fromCookie = req.get('cookie')?.split(';').map(value=>value.trim())
+      .find(value=>value.startsWith(cookieName+'='))?.slice(cookieName.length+1) || null;
+    if (previewSession) return fromCookie || bearer;
+    return req.get('authorization') ? bearer : fromCookie;
   }
   function cookie(token,seconds = 3600) {
     // Pi Browser can frame the app from a PiNet origin, which makes this cookie cross-site.
@@ -100,10 +104,19 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     res.json(sampleComparison(await catalogue.list()));
   });
   app.get('/session',async (req,res) => {
-    if (!config.authEnabled || !tokenFrom(req)) return res.json({account:null});
-    const {accounts} = await services();
-    const session = await accounts.session(tokenFrom(req));
-    res.json(session ? {account:session.account,csrf:session.csrf,expires:session.expires} : {account:null});
+    const token = tokenFrom(req);
+    if ((config.authEnabled || previewSession) && token) {
+      const {accounts} = await services();
+      const session = await accounts.session(token);
+      if (session) return res.json({account:session.account,csrf:session.csrf,expires:session.expires});
+    }
+    // Development storefront only: mint a local preview session when no real session is present.
+    if (previewSession) {
+      const preview = await previewSession();
+      res.set('Set-Cookie',cookie(preview.token,Math.max(1,Math.floor((preview.expires-Date.now())/1000))));
+      return res.json({account:preview.account,csrf:preview.csrf,expires:preview.expires});
+    }
+    res.json({account:null});
   });
   app.post('/auth/pi',async (req,res) => {
     demand(config.authEnabled,'AUTH_DISABLED','Pi sign-in is not configured.',503);
@@ -121,7 +134,7 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
     res.json(await devices.status(req.body.token));
   });
   app.use((req,_res,next)=>{
-    const known=['/logout','/purchases','/intents','/devices','/devices/pairing'].includes(req.path) ||
+    const known=['/logout','/purchases','/intents','/devices','/devices/pairing','/ask'].includes(req.path) ||
       /^\/devices\/[A-Za-z0-9_-]{1,120}\/revoke$/.test(req.path)||
       /^\/deliverables\/[A-Za-z0-9_-]{1,120}\/(reuse|revise)$/.test(req.path)||
       /^\/payments\/[A-Za-z0-9_-]{1,120}\/(approve|complete|recover)$/.test(req.path);
@@ -160,6 +173,10 @@ export function createCommerceApp({config = commerceConfig(), database, pi = cre
   app.post('/intents',async (req,res) => res.status(201).json(
     await (await services()).payments.intent(req.commerceSession,req.body?.agent ?? 'follow-up-desk')));
   app.get('/devices',async (req,res)=>res.json({devices:await (await services()).devices.list(req.commerceSession.account.id)}));
+  app.post('/ask',async (req,res)=>{
+    const {catalogue}=await services();
+    res.json(buildAskResponse({message:req.body?.message,catalogue:await catalogue.list()}));
+  });
   app.post('/devices/pairing',async (req,res)=>res.status(201).json(await (await services()).devices.pairing(req.commerceSession,req.body?.agent??'follow-up-desk')));
   app.post('/devices/:id/revoke',async (req,res)=>{
     await (await services()).devices.revoke(req.commerceSession.account.id,req.params.id);res.json({ok:true});

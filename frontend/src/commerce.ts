@@ -112,6 +112,14 @@ export function refreshPurchases() {
 const text = (value: unknown): value is string =>
   typeof value === 'string' && value !== ''
 
+const integerText = (value: unknown): string | null => {
+  if (text(value)) return value
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
+    return String(value)
+  }
+  return null
+}
+
 const isCatalogueAgent = (value: unknown): value is CatalogueAgent => {
   if (!value || typeof value !== 'object') return false
   const agent = value as Partial<CatalogueAgent>
@@ -187,13 +195,14 @@ function readEntitlement(value: unknown): Entitlement | null {
     numberValue(input) ? input : input === null || input === undefined ? null : undefined
   const completedAt = readOptionalNumber(item.completed_at)
   if (completedAt === undefined) return null
+  const amountStroops = integerText(item.amount_stroops)
   return {
     id: item.id,
     agent: item.agent,
     network: item.network,
     starts_at: item.starts_at,
     expires_at: item.expires_at,
-    ...(text(item.amount_stroops) ? { amount_stroops: item.amount_stroops } : {}),
+    ...(amountStroops ? { amount_stroops: amountStroops } : {}),
     ...(text(item.memo) ? { memo: item.memo } : {}),
     ...(text(item.txid) ? { txid: item.txid } : { txid: null }),
     completed_at: completedAt,
@@ -204,7 +213,8 @@ function readPendingIntent(value: unknown): PendingIntent | null {
   if (!value || typeof value !== 'object') return null
   const item = value as Record<string, unknown>
   if (!text(item.id) || !text(item.state) || !text(item.agent)) return null
-  if (!text(item.amount_stroops) || !numberValue(item.created_at)) return null
+  const amountStroops = integerText(item.amount_stroops)
+  if (!amountStroops || !numberValue(item.created_at)) return null
   if (item.payment_id !== null && !text(item.payment_id)) return null
   return {
     id: item.id,
@@ -212,7 +222,7 @@ function readPendingIntent(value: unknown): PendingIntent | null {
     state: item.state,
     agent: item.agent,
     ...(text(item.network) ? { network: item.network } : {}),
-    amount_stroops: item.amount_stroops,
+    amount_stroops: amountStroops,
     ...(text(item.memo) ? { memo: item.memo } : {}),
     created_at: item.created_at,
     ...(numberValue(item.expires_at) ? { expires_at: item.expires_at } : {}),
@@ -401,6 +411,40 @@ export async function reviseDeliverable(id: string, request: string): Promise<De
   const note = request.trim()
   if (note.length < 3) throw new Error('Describe the change you want in at least 3 characters.')
   return deliverableAction(`/deliverables/${encodeURIComponent(id)}/revise`, { request: note })
+}
+
+export type AskGridResult = {
+  id: string
+  answer: string
+  recommendations: CatalogueAgent[]
+  suggestedAction?: string
+}
+
+export async function askGrid(
+  message: string,
+  previousMessages: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+  signal?: AbortSignal,
+): Promise<AskGridResult> {
+  const csrf = readCsrfToken()
+  if (!csrf) throw new Error('Reload and sign in again before asking Grid.')
+  const body = await commerceRequest('/ask', {
+    method: 'POST',
+    body: { message, previousMessages },
+    csrf,
+    signal,
+  })
+  if (!text(body?.answer)) {
+    throw new Error('Grid did not return an answer. Try again.')
+  }
+  const recommendations = Array.isArray(body.recommendations)
+    ? body.recommendations.filter(isCatalogueAgent)
+    : []
+  return {
+    id: text(body.id) ? body.id : '',
+    answer: body.answer,
+    recommendations,
+    ...(text(body.suggestedAction) ? { suggestedAction: body.suggestedAction } : {}),
+  }
 }
 
 export async function hireAgent(

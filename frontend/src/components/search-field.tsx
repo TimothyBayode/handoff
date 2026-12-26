@@ -1,7 +1,7 @@
 import { useEffect, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from 'react'
 import { Command, Search } from 'lucide-react'
 
-type SearchFieldProps = ComponentPropsWithoutRef<'input'> & {
+export type SearchFieldProps = ComponentPropsWithoutRef<'input'> & {
   inputRef: RefObject<HTMLInputElement | null>
   trailing?: ReactNode
   onShortcut?: () => void

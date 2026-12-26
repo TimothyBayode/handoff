@@ -57,8 +57,20 @@ CREATE TABLE IF NOT EXISTS relay_agents (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL,
   author TEXT NOT NULL, price_stroops BIGINT NOT NULL CHECK(price_stroops>=0),
   active BOOLEAN NOT NULL DEFAULT TRUE, updated_at BIGINT NOT NULL
-)`],[
-`CREATE TABLE IF NOT EXISTS relay_deliverables (
+)`
+],[
+  `ALTER TABLE relay_accounts ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_sessions ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_auth_limits ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_intents ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_payments ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_entitlements ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_pairings ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_devices ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_agents ENABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE relay_schema_migrations ENABLE ROW LEVEL SECURITY`
+],[
+  `CREATE TABLE IF NOT EXISTS relay_deliverables (
   id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL REFERENCES relay_accounts(id),
   entitlement_id TEXT NOT NULL REFERENCES relay_entitlements(id) ON DELETE CASCADE,
@@ -71,9 +83,12 @@ CREATE TABLE IF NOT EXISTS relay_agents (
   delivery_ms INTEGER NOT NULL CHECK(delivery_ms>=0),
   created_at BIGINT NOT NULL,
   UNIQUE(entitlement_id,version)
-)`,`CREATE INDEX IF NOT EXISTS relay_deliverables_account
-  ON relay_deliverables(account_id,created_at DESC)`
-]];
+)`,
+  `CREATE INDEX IF NOT EXISTS relay_deliverables_account
+  ON relay_deliverables(account_id,created_at DESC)`,
+  `ALTER TABLE relay_deliverables ENABLE ROW LEVEL SECURITY`
+]
+];
 
 export async function applyCommerceMigrations(client) {
   await client.query(`CREATE TABLE IF NOT EXISTS relay_schema_migrations (

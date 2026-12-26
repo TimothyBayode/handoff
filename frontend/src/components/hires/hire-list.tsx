@@ -1,7 +1,8 @@
-import { Activity, ArrowUpRight, BriefcaseBusiness, ChevronRight, Clock3, Wallet } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Activity, BriefcaseBusiness, ChevronLeft, ChevronRight, Clock3, Timer, Wallet } from 'lucide-react'
 import { agentAvatarUrl } from '../../agent-avatar'
 import {
-  agentHref, formatDate, formatPi, hireHref, relativeStart, summarizeHires,
+  formatDate, formatPi, hireHref, relativeStart, summarizeHires,
   type Hire, type HireStatus,
 } from '../../hires/data'
 
@@ -34,10 +35,8 @@ export function HireSummary({ hires }: { hires: Hire[] }) {
     <section className="hire-summary" aria-label="Hire summary">
       {cards.map(({ name, value, icon: Icon, note }) => (
         <div key={name} className="hire-summary-card">
-          <div className="hire-summary-heading">
-            <p>{name}</p>
-            <span className="hire-summary-icon"><Icon size={17} aria-hidden="true" /></span>
-          </div>
+          <span className="hire-summary-icon"><Icon size={18} aria-hidden="true" /></span>
+          <p className="hire-summary-label">{name}</p>
           <strong>{value}</strong>
           <small>{note}</small>
         </div>
@@ -50,30 +49,25 @@ export function ActiveHires({ hires }: { hires: Hire[] }) {
   if (!hires.length) return null
 
   return (
-    <section aria-labelledby="active-jobs-title" className="hire-section">
+    <section aria-labelledby="active-jobs-title" className="hire-section hire-live-section">
       <div className="hire-section-heading">
-        <h2 id="active-jobs-title">Active access</h2>
-        <span className="hire-count">{hires.length} active</span>
+        <h2 id="active-jobs-title">Active jobs</h2>
       </div>
       <div className="hire-live-grid">
         {hires.map((hire) => (
           <article key={hire.id} className="hire-live-card">
             <div className="hire-live-heading">
               <HireAgent agent={hire.agent} />
-              <HireStatusBadge status={hire.status} />
             </div>
             <h3>{hire.task}</h3>
             <p className="hire-current-step">{hire.category}</p>
-            <div className="hire-live-meta">
-              <strong>{formatPi(hire.amountStroops)}</strong>
-              {hire.expiresAt
-                ? <time dateTime={hire.expiresAt}>Access until {formatDate(hire.expiresAt)}</time>
-                : <time dateTime={hire.startedAt}>Started {relativeStart(hire.startedAt)}</time>}
-            </div>
-            <div className="hire-card-links">
-              <a className="hire-text-link" href={hireHref(hire.id)}>View Hire <ChevronRight size={15} aria-hidden="true" /></a>
-              <a className="hire-secondary-link" href={agentHref(hire.agentId)}>
-                View Bot <ArrowUpRight size={14} aria-hidden="true" />
+            <div className="hire-live-footer">
+              <time dateTime={hire.startedAt}>
+                <Timer size={14} aria-hidden="true" />
+                {relativeStart(hire.startedAt)}
+              </time>
+              <a className="hire-live-details" href={hireHref(hire.id)}>
+                See more details <ChevronRight size={14} aria-hidden="true" />
               </a>
             </div>
           </article>
@@ -83,15 +77,23 @@ export function ActiveHires({ hires }: { hires: Hire[] }) {
   )
 }
 
+const PAGE_SIZE = 10
+
 export function HireList({ hires, emptyMessage = 'No hires match your filters.' }: {
   hires: Hire[]
   emptyMessage?: string
 }) {
+  const [page, setPage] = useState(1)
+  useEffect(() => setPage(1), [hires])
+  const totalPages = Math.max(1, Math.ceil(hires.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * PAGE_SIZE
+  const visible = hires.slice(start, start + PAGE_SIZE)
+
   return (
-    <section aria-labelledby="all-hires-title" className="hire-section">
+    <section aria-labelledby="all-hires-title" className="hire-section hire-all-section">
       <div className="hire-section-heading">
         <h2 id="all-hires-title">All Hires</h2>
-        <span className="hire-count" aria-live="polite">{hires.length} {hires.length === 1 ? 'record' : 'records'}</span>
       </div>
       {hires.length === 0 ? (
         <p className="hire-empty" role="status">{emptyMessage}</p>
@@ -107,7 +109,7 @@ export function HireList({ hires, emptyMessage = 'No hires match your filters.' 
                 </tr>
               </thead>
               <tbody>
-                {hires.map((hire) => (
+                {visible.map((hire) => (
                   <tr key={hire.id}>
                     <td><HireAgent agent={hire.agent} /></td>
                     <td>{hire.task}</td>
@@ -122,7 +124,7 @@ export function HireList({ hires, emptyMessage = 'No hires match your filters.' 
             </table>
           </div>
           <ul className="hire-mobile-list" aria-label="Hire records">
-            {hires.map((hire) => (
+            {visible.map((hire) => (
               <li key={hire.id}>
                 <a className="hire-mobile-card" href={hireHref(hire.id)}>
                   <div className="hire-mobile-card-heading">
@@ -133,12 +135,20 @@ export function HireList({ hires, emptyMessage = 'No hires match your filters.' 
                   <div className="hire-mobile-meta"><span>{hire.category}</span><strong>{formatPi(hire.amountStroops)}</strong></div>
                   <div className="hire-mobile-meta">
                     <time dateTime={hire.startedAt}>{formatDate(hire.startedAt)}</time>
-                    <HireStatusBadge status={hire.status} />
                   </div>
                 </a>
               </li>
             ))}
           </ul>
+          <nav className="hire-pagination" aria-label="Hire records pages">
+            <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
+              <ChevronLeft size={15} aria-hidden="true" /> prev
+            </button>
+            <span aria-live="polite">Showing {visible.length}/{hires.length}</span>
+            <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages}>
+              next <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </nav>
         </>
       )}
     </section>
