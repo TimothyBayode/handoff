@@ -97,12 +97,32 @@ npm start
 `npm start` builds first, then opens the loopback-only Express server at
 `http://127.0.0.1:4310`. `npm run dev:server` watches backend changes and serves the
 last frontend build; run `npm run build` first if no export exists. That server
-exposes the local workspace API for all four workflows, serves the built-in bot
+exposes the local workspace API for all four workflows, serves the local
+workspace UI at `http://127.0.0.1:4310/workspace/`, serves the built-in bot
 catalogue and public shared sample comparison read-only at
 `/api/commerce/agents` and `/api/commerce/sample`, and hosts the static
 marketplace. It does not mount hosted accounts, checkout, or the hosted
 activation service; use the storefront or Vercel for Pi sign-in, purchases, and
 pairing codes.
+
+### Local workspace UI
+
+Open `http://127.0.0.1:4310/workspace/` after `npm start`. The page is served only
+by the local runtime and is excluded from the hosted Vercel build. It lets one
+operator on this computer:
+
+1. choose one of the four hosted bots;
+2. upload or paste an input (up to 256 KB) and save it to the local SQLite database;
+3. create a 1-7 day permission for one to three imports, with up to 50 runs and
+   one to five drafts per run;
+4. run the permission with deterministic templates, or with local AI when
+   `/api/model` is available and, if activation is configured, this computer has
+   a matching signed device activation for that bot;
+5. review drafts, approve or dismiss them, and export approved text.
+
+Imports, permissions, runs, drafts, and exports stay on this computer. The
+hosted marketplace never receives them. If the local workspace page is opened
+without JavaScript, it shows the static explanation and does not run any work.
 
 On the hosted marketplace, sign in with Pi, hire a bot, then open My Hires and
 use Device activation to create a one-time pairing code or revoke a paired

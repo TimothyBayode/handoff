@@ -173,6 +173,10 @@ creation, paired-device status, and revocation in the marketplace UI.
 
 ## Local workspace
 
+The local runtime serves a pre-rendered workspace UI at `/workspace/` for the
+loopback operator. It uses the endpoints below and is excluded from the hosted
+Vercel deployment; the hosted marketplace does not serve it.
+
 Open a session with `GET /api/bootstrap`. It returns `mode: "local"`, `csrf`,
 `model`, `activation`, and the workspace snapshot (`imports`, `grants`, `runs`,
 `drafts`, `events`). It sets a local HttpOnly cookie. For writes, send the cookie,

@@ -10,6 +10,7 @@ import TransactionDetailPage from './pages/TransactionDetailPage'
 import AskGridPage from './pages/AskGridPage'
 import PrivacyPage from './pages/privacy'
 import SamplePage from './pages/SamplePage'
+import WorkspacePage from './pages/WorkspacePage'
 import AuthPage from './pages/auth/index'
 import LandingPage from './pages/landing'
 import NotFound from './pages/not-found'
@@ -35,6 +36,8 @@ export function pageForPath(pathname: string) {
     return 'privacy'
   if (['/sample', '/sample/', '/sample/index.html'].includes(pathname))
     return 'sample'
+  if (['/workspace', '/workspace/', '/workspace/index.html'].includes(pathname))
+    return 'workspace'
   if (['/auth', '/auth/', '/auth/index.html'].includes(pathname)) return 'auth'
   if (['/profile', '/profile/', '/profile/index.html'].includes(pathname))
     return 'profile'
@@ -48,6 +51,7 @@ export function pageTitle(page: ReturnType<typeof pageForPath>) {
   if (page === 'hires') return 'My Hires - Handoff'
   if (page === 'hire-detail') return 'Hire Details - Handoff'
   if (page === 'sample') return 'Sample Brief - Handoff'
+  if (page === 'workspace') return 'Workspace - Handoff'
   if (page === 'activity') return 'Activity - Handoff'
   if (page === 'activity-detail') return 'Activity Details - Handoff'
   if (page === 'transactions') return 'Transactions - Handoff'
@@ -87,6 +91,8 @@ export default function App({ pathname }: { pathname: string }) {
       return <PrivacyPage />
     case 'sample':
       return <SamplePage />
+    case 'workspace':
+      return <WorkspacePage />
     case 'auth':
       return <AuthPage />
     case 'profile':

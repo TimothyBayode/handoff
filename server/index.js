@@ -23,6 +23,7 @@ const { app, service } = createApp({ store, model, activation,
   embedOrigins: (setting('EMBED_ORIGINS') || '').split(',').map(value => value.trim()).filter(Boolean) });
 const server = app.listen(port, setting('HOST') || '127.0.0.1', () => {
   console.log(`Handoff workspace: http://127.0.0.1:${port}`);
+  console.log(`Handoff workspace UI: http://127.0.0.1:${port}/workspace/`);
   console.log(model.configured ? 'Local model configured; check availability in the workspace.' : 'Template workflow available. No model configured.');
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {

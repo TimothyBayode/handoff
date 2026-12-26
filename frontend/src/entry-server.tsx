@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import App, { pageForPath, pageTitle } from './App'
 
+// Local workspace pages are pre-rendered for the loopback runtime and excluded from the hosted deployment.
+export const localPagePaths = ['/workspace/']
+
 export const previewPagePaths = [
   '/agents/',
   '/auth/',
