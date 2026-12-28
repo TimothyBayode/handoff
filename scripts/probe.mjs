@@ -231,7 +231,7 @@ async function checkMarketplace(base, label) {
     await page.waitForSelector('.agent-dialog[open]');
     verify(await page.$eval('#dialog-title', node => node.textContent === 'Follow-up Desk') &&
       await page.$eval('.dialog-meta', node => node.textContent.includes('Handoff') && node.textContent.includes('Productivity')) &&
-      await page.$eval('.dialog-checkout-note', node => node.textContent.includes('Hosted by Handoff. 1.25 Pi for 30 days of access.')) &&
+      await page.$eval('.dialog-checkout-note', node => node.textContent.includes('Hosted by Handoff. 1.25 Pi for 1 job credit.')) &&
       (await page.$$('.rating, .dialog-actions [aria-label="Like agent"], .dialog-actions [aria-label="Star agent"]')).length === 0,
     `${label}: the details dialog shows the real hosted bot, author, category and Pi price`);
     verify(await page.$eval('.dialog-launch', node => !node.disabled &&
@@ -317,10 +317,11 @@ async function checkMarketplace(base, label) {
     await page.waitForSelector('.privacy-page');
     verify(await page.$eval('main', node => {
       const text = node.textContent.replace(/\s+/g, ' ');
-      return text.includes('not encrypted') &&
+      return text.includes('HANDOFF_JOB_RETENTION_DAYS') &&
         text.includes('hosted bots') &&
+        text.includes('hosted AI provider') &&
         text.includes('fixed public shared sample brief') &&
-        text.includes('never reads or receives files or drafts from the local workspace') &&
+        text.includes('never reads or receives your uploaded inputs or drafts') &&
         !/\bpreview-only\b|\bpreview\b/i.test(text);
     }), `${label}: Help & Support opens the updated privacy page with the public sample disclosure`);
     const optionalApis = ['/api/commerce/session', '/api/commerce/agents'].map(path => new URL(path, url).href);

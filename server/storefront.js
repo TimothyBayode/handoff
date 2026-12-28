@@ -34,8 +34,8 @@ app.use((_req,res,next) => {
 });
 app.use('/api/commerce',createCommerceApp({config,database:db,
   ...(preview ? {previewSession: preview.session} : {})}));
-// The local workspace page is served only by the loopback runtime, not the hosted storefront preview.
-app.use('/workspace', (_req,res) => res.status(404).type('text/plain').send('The local workspace page is served by the local runtime, not the storefront.'));
+// Keep the removed workspace route explicitly absent from the storefront preview.
+app.use('/workspace', (_req,res) => res.status(404).type('text/plain').send('Not found.'));
 app.use(express.static(frontendDir,{extensions:['html']}));
 // Dynamic account detail URLs use the same pre-rendered shells in local previews.
 for (const [pattern, shell] of [

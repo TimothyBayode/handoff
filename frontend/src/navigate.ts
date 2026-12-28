@@ -15,7 +15,6 @@ function normalizePathname(pathname: string) {
   if (pathname === '/agents' || pathname === '/agents/index.html') return '/agents/'
   if (pathname === '/hires' || pathname === '/hires/index.html') return '/hires/'
   if (pathname === '/sample' || pathname === '/sample/index.html') return '/sample/'
-  if (pathname === '/workspace' || pathname === '/workspace/index.html') return '/workspace/'
   if (pathname === '/activity' || pathname === '/activity/index.html') return '/activity/'
   if (pathname === '/transactions' || pathname === '/transactions/index.html')
     return '/transactions/'

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bell, X } from 'lucide-react'
-import { formatDate, formatDateAndTime, relativeStart } from '../hires/data'
+import { relativeStart } from '../hires/data'
 import { useAccountData } from '../purchases'
 import { usePopover } from './use-popover'
 
@@ -15,48 +15,54 @@ type AccountNotification = {
 
 function buildNotifications(
   hires: ReturnType<typeof useAccountData>['hires'],
-  devices: ReturnType<typeof useAccountData>['devices'],
 ): AccountNotification[] {
-  const agentTitles = new Map(hires.map((hire) => [hire.agentId, hire.agent]))
   const updates: AccountNotification[] = []
 
   for (const hire of hires) {
-    if (hire.kind === 'access') {
-      updates.push({
-        id: `access-${hire.id}`,
-        title: 'Access active',
-        message: `${hire.agent} access is active until ${hire.expiresAt ? formatDate(hire.expiresAt) : 'its expiry date'}.`,
-        time: relativeStart(hire.startedAt),
-        dateTime: hire.startedAt,
-      })
+    if (hire.kind === 'credit') {
+      if ((hire.remaining ?? 0) > 0) {
+        updates.push({
+          id: `credit-ready-${hire.id}`,
+          title: 'Job credit ready',
+          message: `${hire.agent} has ${hire.remaining} job ${hire.remaining === 1 ? 'credit' : 'credits'} ready. Open its desk to assign work.`,
+          time: relativeStart(hire.startedAt),
+          dateTime: hire.startedAt,
+        })
+      }
+    } else if (hire.kind === 'job') {
+      if (hire.status === 'Running') {
+        updates.push({
+          id: `job-running-${hire.id}`,
+          title: 'Hosted job running',
+          message: `${hire.agent} is working on ${hire.task}.`,
+          time: relativeStart(hire.startedAt),
+          dateTime: hire.startedAt,
+        })
+      } else if (hire.status === 'Failed') {
+        updates.push({
+          id: `job-failed-${hire.id}`,
+          title: 'Hosted job failed',
+          message: `${hire.agent} could not finish ${hire.task}. Any reserved credit was refunded.`,
+          time: relativeStart(hire.completedAt ?? hire.startedAt),
+          dateTime: hire.completedAt ?? hire.startedAt,
+        })
+      } else {
+        const drafts = hire.draftCount ?? 0
+        updates.push({
+          id: `job-completed-${hire.id}`,
+          title: 'Drafts ready for review',
+          message: `${hire.agent} finished ${hire.task} with ${drafts} ${drafts === 1 ? 'draft' : 'drafts'} ready to review.`,
+          time: relativeStart(hire.completedAt ?? hire.startedAt),
+          dateTime: hire.completedAt ?? hire.startedAt,
+        })
+      }
     } else {
       updates.push({
         id: `checkout-${hire.id}`,
         title: hire.status === 'Payment Pending' ? 'Payment pending' : 'Checkout awaiting payment',
-        message: `${hire.agent} checkout is ${hire.status.toLowerCase()}. Complete the Pi payment to unlock 30-day access.`,
+        message: `${hire.agent} checkout is ${hire.status.toLowerCase()}. Complete the Pi payment to add one job credit.`,
         time: relativeStart(hire.startedAt),
         dateTime: hire.startedAt,
-      })
-    }
-  }
-
-  for (const device of devices) {
-    const agent = device.agent ? agentTitles.get(device.agent) ?? device.agent : 'a hosted bot'
-    if (device.revoked_at) {
-      updates.push({
-        id: `device-revoked-${device.id}`,
-        title: 'Device access revoked',
-        message: `${device.name} can no longer use ${agent}.`,
-        time: relativeStart(new Date(device.revoked_at).toISOString()),
-        dateTime: new Date(device.revoked_at).toISOString(),
-      })
-    } else {
-      updates.push({
-        id: `device-active-${device.id}`,
-        title: 'Device paired',
-        message: `${device.name} is paired with ${agent}. Last seen ${formatDateAndTime(device.last_seen_at)}.`,
-        time: relativeStart(new Date(device.last_seen_at).toISOString()),
-        dateTime: new Date(device.last_seen_at).toISOString(),
       })
     }
   }
@@ -66,11 +72,11 @@ function buildNotifications(
 
 export default function Notifications() {
   const { id, trigger, panel, open, style, toggle, close } = usePopover({ animate: true })
-  const { account, hires, devices, loading, signedOut, error } = useAccountData()
+  const { account, hires, loading, signedOut, error } = useAccountData()
   const [readAll, setReadAll] = useState(false)
   const notifications = useMemo(
-    () => (account ? buildNotifications(hires, devices) : []),
-    [account, hires, devices],
+    () => (account ? buildNotifications(hires) : []),
+    [account, hires],
   )
   const unreadCount = readAll ? 0 : notifications.length
   const hasUpdates = notifications.length > 0
@@ -164,12 +170,12 @@ export default function Notifications() {
             ) : (
               <p className="notification-empty" role="status">
                 {loading
-                  ? 'Checking your Pi account for purchase and device updates.'
+                  ? 'Checking your Pi account for credit and job updates.'
                   : !account || signedOut
-                    ? 'Sign in with Pi to see your bot access, pending checkouts, and paired devices here.'
+                    ? 'Sign in with Pi to see your job credits, hosted jobs, and pending checkouts here.'
                     : error
                       ? error
-                      : 'No account updates yet. Hire a hosted bot or pair a device to see updates here.'}
+                      : 'No account updates yet. Buy a job credit from a hosted bot or run a hosted job to see updates here.'}
               </p>
             )}
           </section>,

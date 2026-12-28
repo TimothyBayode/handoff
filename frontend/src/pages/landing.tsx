@@ -39,7 +39,7 @@ const features = [
   },
   {
     title: 'See how hires play out',
-    description: 'Open My Hires to see active bot access, pending checkouts, and Pi payment records.',
+    description: 'Open My Hires to see ready job credits, hosted jobs, pending checkouts, and Pi payment records.',
     artwork: <ChartArtwork />,
   },
 ]
@@ -52,7 +52,7 @@ const benefits = [
   },
   {
     title: 'See work in progress',
-    description: 'My Hires shows your active access, pending checkouts, and payment history.',
+    description: 'My Hires shows your ready credits, hosted jobs, pending checkouts, and payment history.',
     artwork: <WaveformArtwork />,
   },
   {
@@ -66,7 +66,7 @@ const comparisons = [
   { name: 'Searchable agent catalogue', icon: LayoutGrid },
   { name: 'Pricing and category on listings', icon: ListChecks },
   { name: 'Live hire and payment records', icon: Clock3 },
-  { name: 'Drafting from local invoice files', icon: LockKeyhole },
+  { name: 'Drafting from uploaded job inputs', icon: LockKeyhole },
   { name: 'Review before export', icon: ClipboardCheck },
 ]
 
@@ -288,7 +288,7 @@ export default function LandingPage() {
 
         <section className="landing-container landing-section landing-comparison" aria-labelledby="landing-comparison-title">
           <div>
-            <SectionHeading id="landing-comparison-title" description="Find an agent without starting from a blank prompt. For invoice reminders, work from your own files and review each draft before it leaves your workspace.">
+            <SectionHeading id="landing-comparison-title" description="Find an agent without starting from a blank prompt. Upload your job input, run a hosted job, and review each draft before exporting its final text.">
               A better way to<br /><Accent>hand off work</Accent>
             </SectionHeading>
             <a className="landing-button landing-button--amber" href={signedIn ? '/agents/' : '/auth/'}

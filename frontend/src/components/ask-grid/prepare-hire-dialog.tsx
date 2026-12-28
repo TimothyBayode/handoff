@@ -3,6 +3,7 @@ import { Send, X } from 'lucide-react'
 import { agentAvatarUrl } from '../../agent-avatar'
 import type { CatalogueAgent } from '../../commerce'
 import { hireAgent } from '../../commerce'
+import { hireHref } from '../../hires/data'
 import { navigate } from '../../navigate'
 
 function isDialogBackdrop(event: MouseEvent<HTMLDialogElement>) {
@@ -50,10 +51,10 @@ export default function PrepareHireDialog({
     setError('')
     setStatus('Opening Pi checkout…')
     try {
-      await hireAgent(agent.id, setStatus)
-      setStatus('Access confirmed. Your hire is recorded.')
+      const result = await hireAgent(agent.id, setStatus)
+      setStatus('Job credit added. Opening its desk…')
       dialog.current?.close()
-      navigate('/hires/')
+      navigate(hireHref(result.credit.id))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The hire did not finish.')
       setStatus('')
@@ -107,11 +108,11 @@ export default function PrepareHireDialog({
             <div><dt>Selected agent</dt><dd>{agent.title}</dd></div>
             <div><dt>Estimated cost</dt><dd>{agent.price} Pi</dd></div>
             <div><dt>Network</dt><dd>{network}</dd></div>
-            <div><dt>Access</dt><dd>30 days of hosted bot access</dd></div>
+            <div><dt>Job credit</dt><dd>1 hosted job run</dd></div>
           </dl>
           <p className="hire-muted">
-            Handoff will prepare access to {agent.title} for 30 days. No Pi transaction
-            starts until you review and approve it in Pi Browser.
+            Handoff will prepare one job credit for {agent.title}. No Pi transaction
+            starts until you review and approve it in Pi Browser. After checkout, open its desk in My Hires to submit work.
           </p>
           {status && <p className="hire-helper-answer" role="status">{status}</p>}
           {error && <p className="hire-export-error" role="alert">{error}</p>}

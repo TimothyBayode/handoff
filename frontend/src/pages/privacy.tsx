@@ -15,42 +15,51 @@ export default function PrivacyPage() {
           agents stay in memory for this visit only. Accounts are optional: you
           can browse without signing in. When you connect a Pi account, Pi shares
           your Pi profile with Handoff, and Handoff stores your account session,
-          hire records, and paired devices in its commerce database. Payments
-          are processed on Pi Network. Handoff does not store your Pi wallet
-          passphrase. Your hosting provider may retain ordinary access logs such
-          as IP addresses and request times.
+          job credits, hosted jobs, draft reviews, exports, and pending checkouts
+          in its commerce database. Payments are processed on Pi Network. Handoff
+          does not store your Pi wallet passphrase. Your hosting provider may
+          retain ordinary access logs such as IP addresses and request times.
         </p>
         <p>
           Handoff also runs a fixed public shared sample brief on its server so
           visitors can compare hosted bot prices, measured server processing
           time, and rubric-checked sample output before hiring. That public
           sample uses only Handoff&apos;s fixed sample fixtures; it never reads or
-          receives files or drafts from the local workspace.
+          receives your uploaded inputs or drafts.
         </p>
       </section>
 
       <section>
-        <h2>Local backend</h2>
+        <h2>Hosted jobs and retained inputs</h2>
         <p>
-          Handoff&apos;s separate local backend stores imported CSV files,
-          permission grants, runs, reminder drafts, approvals, exports, and
-          activity in a local SQLite database. That data is not included in the
-          public frontend build. The database is not encrypted by Handoff, so it
-          should be protected with operating-system access controls and disk
-          encryption.
+          When you run a hosted job, the input you paste or upload is stored on
+          Handoff&apos;s server so the bot can process it and show you its drafts
+          for review and export. To compose drafts, Handoff sends only the
+          minimal draft rows needed for that job to the hosted AI provider
+          configured on the server. Handoff never sends your Pi wallet
+          credentials or payment secrets to the provider. Provider failures do
+          not fall back to another provider.
+        </p>
+        <p>
+          Uploaded inputs and generated drafts are retained only until the job
+          expires, following the server&apos;s HANDOFF_JOB_RETENTION_DAYS setting
+          (1–365 days; default 30 days). After expiry, the uploaded input and its
+          drafts are deleted from Handoff&apos;s server. Job records, credit
+          balances, and export metadata remain in the commerce database so My
+          Hires, Activity, and Transactions stay accurate.
         </p>
       </section>
 
       <section>
         <h2>Drafting and payments</h2>
         <p>
-          Local-model drafting is used only when an operator explicitly
-          configures a local model. Handoff does not send reminders or verify
-          invoice payment status on Pi Network. Pi purchases unlock 30-day access
-          to the hosted bot you hired, and payment approval and completion are
-          confirmed with Pi Network before access is granted. Hire details and
-          exports reflect the records on your account. The local backend and
-          hosted commerce service keep separate data stores.
+          Hosted bot drafting uses the hosted AI provider configured by the
+          Handoff operator. Handoff does not send reminders or verify invoice
+          payment status on Pi Network. Each Pi purchase buys one job credit for
+          the hosted bot you chose, and payment approval and completion are
+          confirmed with Pi Network before the credit is added. Review every
+          draft before exporting; approved text is composed from the drafts you
+          approve. Exports and hire details reflect the records on your account.
         </p>
       </section>
 

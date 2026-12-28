@@ -1,9 +1,22 @@
-import type { CatalogueAgent, PendingIntent, Purchases } from '../commerce'
+import type {
+  CatalogueAgent,
+  Credit,
+  JobSummary,
+  PendingIntent,
+  Purchases,
+} from '../commerce'
 
-export type HireStatus = 'Active' | 'Awaiting Payment' | 'Payment Pending'
-export type HireKind = 'access' | 'payment'
+export type HireStatus =
+  | 'Available'
+  | 'Used'
+  | 'Running'
+  | 'Completed'
+  | 'Failed'
+  | 'Awaiting Payment'
+  | 'Payment Pending'
+export type HireKind = 'credit' | 'job' | 'payment'
 
-export const hireFilters = ['All', 'Active', 'Pending'] as const
+export const hireFilters = ['All', 'Credits', 'Jobs', 'Pending'] as const
 export type HireFilter = (typeof hireFilters)[number]
 
 export type Hire = {
@@ -23,6 +36,12 @@ export type Hire = {
   txid?: string
   memo?: string
   state?: string
+  total?: number
+  used?: number
+  remaining?: number
+  draftCount?: number
+  approvedCount?: number
+  jobError?: string | null
 }
 
 const STROOPS = 10_000_000n
@@ -61,52 +80,93 @@ function pendingStatus(intent: PendingIntent): HireStatus {
   return intent.state === 'approved' ? 'Payment Pending' : 'Awaiting Payment'
 }
 
-export function buildHires(purchases: Purchases, catalogueAgents: CatalogueAgent[]): Hire[] {
+function jobStatus(state: JobSummary['state']): HireStatus {
+  if (state === 'running') return 'Running'
+  if (state === 'failed') return 'Failed'
+  return 'Completed'
+}
+
+function creditRecord(item: Credit, catalogue: Map<string, CatalogueAgent>): Hire {
+  const agent = agentMeta(item.agent, catalogue)
+  const title = agent?.title ?? item.agent
+  const amountStroops = item.amount_stroops ??
+    (agent ? parsePi(agent.price) : null) ?? ''
+  return {
+    id: item.id,
+    kind: 'credit',
+    agentId: item.agent,
+    agent: title,
+    category: agent?.category ?? 'Hosted bot',
+    description: agent?.description ?? 'Hosted job credit record.',
+    task: `${title} job credit`,
+    status: item.remaining > 0 ? 'Available' : 'Used',
+    amountStroops,
+    network: item.network,
+    startedAt: new Date(item.created_at).toISOString(),
+    ...(item.completed_at ? { completedAt: new Date(item.completed_at).toISOString() } : {}),
+    ...(item.txid ? { txid: item.txid } : {}),
+    ...(item.memo ? { memo: item.memo } : {}),
+    total: item.total,
+    used: item.used,
+    remaining: item.remaining,
+  }
+}
+
+function jobRecord(item: JobSummary, catalogue: Map<string, CatalogueAgent>): Hire {
+  const agent = agentMeta(item.agent, catalogue)
+  const title = agent?.title ?? item.agent
+  return {
+    id: item.id,
+    kind: 'job',
+    agentId: item.agent,
+    agent: title,
+    category: agent?.category ?? 'Hosted bot',
+    description: agent?.description ?? 'Hosted job record.',
+    task: item.name,
+    status: jobStatus(item.state),
+    amountStroops: '',
+    network: '',
+    startedAt: new Date(item.started_at).toISOString(),
+    ...(item.finished_at ? { completedAt: new Date(item.finished_at).toISOString() } : {}),
+    expiresAt: new Date(item.expires_at).toISOString(),
+    state: item.state,
+    draftCount: item.draft_count,
+    approvedCount: item.approved_count,
+    jobError: item.error_code,
+  }
+}
+
+function pendingRecord(item: PendingIntent, catalogue: Map<string, CatalogueAgent>): Hire {
+  const agent = agentMeta(item.agent, catalogue)
+  const title = agent?.title ?? item.agent
+  return {
+    id: item.id,
+    kind: 'payment',
+    agentId: item.agent,
+    agent: title,
+    category: agent?.category ?? 'Hosted bot',
+    description: agent?.description ?? 'Hosted job-credit checkout.',
+    task: `${title} checkout`,
+    status: pendingStatus(item),
+    amountStroops: item.amount_stroops,
+    network: item.network ?? 'Pi Network',
+    startedAt: new Date(item.created_at).toISOString(),
+    ...(item.expires_at ? { expiresAt: new Date(item.expires_at).toISOString() } : {}),
+    ...(item.memo ? { memo: item.memo } : {}),
+    state: item.state,
+  }
+}
+
+export function buildHires(
+  purchases: Purchases,
+  jobs: JobSummary[],
+  catalogueAgents: CatalogueAgent[],
+): Hire[] {
   const catalogue = new Map(catalogueAgents.map(agent => [agent.id, agent]))
-  const access = purchases.entitlements.map((item): Hire => {
-    const agent = agentMeta(item.agent, catalogue)
-    const title = agent?.title ?? item.agent
-    const amountStroops = item.amount_stroops ??
-      (agent ? parsePi(agent.price) : null) ?? ''
-    return {
-      id: item.id,
-      kind: 'access',
-      agentId: item.agent,
-      agent: title,
-      category: agent?.category ?? 'Hosted bot',
-      description: agent?.description ?? 'Hosted bot access record.',
-      task: `${title} access`,
-      status: 'Active',
-      amountStroops,
-      network: item.network,
-      startedAt: new Date(item.starts_at).toISOString(),
-      ...(item.completed_at ? { completedAt: new Date(item.completed_at).toISOString() } : {}),
-      expiresAt: new Date(item.expires_at).toISOString(),
-      ...(item.txid ? { txid: item.txid } : {}),
-      ...(item.memo ? { memo: item.memo } : {}),
-    }
-  })
-  const pending = purchases.pending.map((item): Hire => {
-    const agent = agentMeta(item.agent, catalogue)
-    const title = agent?.title ?? item.agent
-    return {
-      id: item.id,
-      kind: 'payment',
-      agentId: item.agent,
-      agent: title,
-      category: agent?.category ?? 'Hosted bot',
-      description: agent?.description ?? 'Hosted bot checkout.',
-      task: `${title} checkout`,
-      status: pendingStatus(item),
-      amountStroops: item.amount_stroops,
-      network: item.network ?? 'Pi Network',
-      startedAt: new Date(item.created_at).toISOString(),
-      ...(item.expires_at ? { expiresAt: new Date(item.expires_at).toISOString() } : {}),
-      ...(item.memo ? { memo: item.memo } : {}),
-      state: item.state,
-    }
-  })
-  return [...access, ...pending].sort((left, right) =>
+  const credits = purchases.credits.map(item => creditRecord(item, catalogue))
+  const jobRecords = jobs.map(item => jobRecord(item, catalogue))
+  const pending = purchases.pending.map(item => pendingRecord(item, catalogue))
+  return [...credits, ...jobRecords, ...pending].sort((left, right) =>
     Date.parse(right.startedAt) - Date.parse(left.startedAt))
 }
 
@@ -135,19 +195,29 @@ export const isHireDetailPath = (pathname: string) =>
   pathname === '/hires/detail/' || hireIdFromPath(pathname) !== null
 
 export const isLiveHire = (hire: Hire) =>
-  hire.kind === 'access' && hire.status === 'Active'
+  (hire.kind === 'credit' && hire.status === 'Available') ||
+  (hire.kind === 'job' && hire.status === 'Running')
+
+export const hireKindLabel = (hire: Hire) =>
+  hire.kind === 'credit' ? 'Job credit' : hire.kind === 'job' ? 'Hosted job' : 'Checkout'
+
+export function formatHireCost(hire: Hire) {
+  if (hire.kind === 'job') return '1 credit'
+  return formatPi(hire.amountStroops)
+}
 
 export function filterHires(hires: Hire[], filter: HireFilter, query: string) {
   const term = query.trim().toLowerCase()
   return hires.filter((hire) => {
     const matchesStatus =
       filter === 'All' ||
-      (filter === 'Active' && hire.status === 'Active') ||
-      (filter === 'Pending' && hire.status !== 'Active')
+      (filter === 'Credits' && hire.kind === 'credit') ||
+      (filter === 'Jobs' && hire.kind === 'job') ||
+      (filter === 'Pending' && hire.kind === 'payment')
     if (!matchesStatus) return false
     const fields = [
       hire.agent, hire.task, hire.category, hire.status, hire.agentId,
-      hire.txid ?? '', hire.network,
+      hire.txid ?? '', hire.network, hire.memo ?? '',
     ]
     return fields.some(value => value.toLowerCase().includes(term))
   })
@@ -155,14 +225,42 @@ export function filterHires(hires: Hire[], filter: HireFilter, query: string) {
 
 export function summarizeHires(hires: Hire[]) {
   let spentStroops = 0n
+  let credits = 0
+  let ready = 0
+  let jobs = 0
+  let running = 0
+  let completed = 0
+  let failed = 0
+  let pending = 0
+  let draftCount = 0
+  let approvedDrafts = 0
   for (const hire of hires) {
-    if (hire.kind !== 'access') continue
-    try { spentStroops += BigInt(hire.amountStroops || '0') } catch { /* Ignore malformed records. */ }
+    if (hire.kind === 'credit') {
+      credits += 1
+      ready += Math.max(0, hire.remaining ?? (hire.status === 'Available' ? 1 : 0))
+      try { spentStroops += BigInt(hire.amountStroops || '0') } catch { /* Ignore malformed records. */ }
+    } else if (hire.kind === 'job') {
+      jobs += 1
+      if (hire.status === 'Running') running += 1
+      else if (hire.status === 'Completed') completed += 1
+      else if (hire.status === 'Failed') failed += 1
+      draftCount += hire.draftCount ?? 0
+      approvedDrafts += hire.approvedCount ?? 0
+    } else {
+      pending += 1
+    }
   }
   return {
     total: hires.length,
-    active: hires.filter(hire => hire.status === 'Active').length,
-    pending: hires.filter(hire => hire.status !== 'Active').length,
+    credits,
+    ready,
+    jobs,
+    running,
+    completed,
+    failed,
+    pending,
+    draftCount,
+    approvedDrafts,
     spentStroops: spentStroops.toString(),
   }
 }

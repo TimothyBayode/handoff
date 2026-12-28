@@ -18,7 +18,7 @@ await build({ configFile, publicDir: false, build: {
   outDir: resolve('frontend/.ssr'),
   emptyOutDir: true
 } });
-const { render, previewPagePaths, localPagePaths = [] } = await import(pathToFileURL(resolve('frontend/.ssr/entry-server.js')).href);
+const { render, previewPagePaths } = await import(pathToFileURL(resolve('frontend/.ssr/entry-server.js')).href);
 const template = await readFile('frontend/out/index.html', 'utf8');
 if (!template.includes('<!--app-html-->') || !template.includes('<!--app-head-->')) {
   throw new Error('The pre-render placeholders are missing from the frontend template.');
@@ -31,7 +31,7 @@ for (const [file, pathname] of Object.entries({
   '404.html': '/404.html',
   '404/index.html': '/404/',
   '_not-found/index.html': '/_not-found/',
-  ...Object.fromEntries([...previewPagePaths, ...localPagePaths].map(path => [`${path.slice(1)}index.html`, path]))
+  ...Object.fromEntries(previewPagePaths.map(path => [`${path.slice(1)}index.html`, path]))
 })) {
   const page = render(pathname);
   const html = template.replace('<!--app-head-->', () => page.headHtml)
@@ -67,8 +67,6 @@ await mkdir('.vercel/output', { recursive: true });
 await cp('frontend/out', '.vercel/output/static', {
   recursive: true, filter: path => basename(path) !== '.handoff-csp.json'
 });
-// The local workspace page only exists on the loopback runtime, never on the hosted marketplace.
-await rm('.vercel/output/static/workspace', { recursive: true, force: true });
 const deployment = deploymentConfig(scriptHashes, previewPagePaths, { piAuth: commerceBuild });
 if (commerceBuild) {
   const { addCommerceFunction } = await import('./build-commerce.mjs');

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import AppShell from '../components/app-shell'
-import DevicePairing from '../components/hires/device-pairing'
 import ExportDialog from '../components/hires/export-dialog'
 import { ActiveHires, HireList, HireSummary } from '../components/hires/hire-list'
 import SearchBar from '../components/search-bar'
@@ -16,7 +15,7 @@ export default function MyHiresPage() {
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
   const exporter = usePopover({ dismissOnScroll: false })
-  const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
+  const { hires, loading, signedOut, error, hydrated, reload } = useAccountData()
   const filtered = filterHires(hires, filter, query)
   const liveHires = filtered.filter(isLiveHire)
   const ready = hydrated && !signedOut && !loading && !error
@@ -89,14 +88,14 @@ export default function MyHiresPage() {
         <section className="hire-state" aria-labelledby="hires-signin-title">
           <h2 id="hires-signin-title">Sign in to view your hires</h2>
           <p className="hire-muted">
-            Your active bot access, pending checkout records, and Pi transaction details appear here after you sign in with Pi.
+            Your job credits, hosted jobs, draft reviews, and Pi payment records appear here after you sign in with Pi.
           </p>
           <a className="hire-button hire-primary" href="/auth/">Sign in with Pi</a>
         </section>
       ) : loading ? (
         <section className="hire-state" role="status" aria-live="polite">
           <h2>Loading your hires…</h2>
-          <p className="hire-muted">Checking your Pi account and hosted bot records.</p>
+          <p className="hire-muted">Checking your Pi account, job credits, and hosted bot jobs.</p>
         </section>
       ) : error ? (
         <section className="hire-state" role="alert">
@@ -130,10 +129,9 @@ export default function MyHiresPage() {
               hires={filtered}
               emptyMessage={hires.length
                 ? 'No hires match your filters.'
-                : 'You have not hired a hosted bot yet. Browse the marketplace to get 30-day access.'}
+                : 'You have not hired a hosted bot yet. Browse the marketplace to buy a job credit, then open its desk to assign work.'}
             />
           </div>
-          <DevicePairing hires={hires} devices={devices} catalogue={catalogue} onChanged={reload} />
         </>
       )}
       <ExportDialog popover={exporter} hires={filtered} />

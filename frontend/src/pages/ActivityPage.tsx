@@ -22,11 +22,8 @@ export default function ActivityPage() {
   const filterIndicator = useRef<HTMLSpanElement>(null)
   const [indicatorReady, setIndicatorReady] = useState(false)
   const filters = usePopover({ anchorToTrigger: true, dismissOnScroll: false })
-  const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
-  const events = useMemo(
-    () => buildActivityEvents(hires, devices, catalogue),
-    [hires, devices, catalogue],
-  )
+  const { hires, loading, signedOut, error, hydrated, reload } = useAccountData()
+  const events = useMemo(() => buildActivityEvents(hires), [hires])
   const filtered = useMemo(
     () => filterActivityEvents(events, filter, 'All time', query),
     [events, filter, query],
@@ -139,14 +136,14 @@ export default function ActivityPage() {
         <section className="hire-state" aria-labelledby="activity-signin-title">
           <h2 id="activity-signin-title">Sign in to view your activity</h2>
           <p className="hire-muted">
-            Your hire, payment, and device activity appears here after you sign in with Pi.
+            Your job credit, hosted job, and payment activity appears here after you sign in with Pi.
           </p>
           <a className="hire-button hire-primary" href="/auth/">Sign in with Pi</a>
         </section>
       ) : loading ? (
         <section className="hire-state" role="status" aria-live="polite">
           <h2>Loading your activity…</h2>
-          <p className="hire-muted">Checking your Pi account, hire records, and paired devices.</p>
+          <p className="hire-muted">Checking your Pi account, job credits, and hosted job records.</p>
         </section>
       ) : error ? (
         <section className="hire-state" role="alert">

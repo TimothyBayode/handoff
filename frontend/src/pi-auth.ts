@@ -4,7 +4,8 @@ export type CommerceConfig = {
   authEnabled: boolean;
   databaseReady: boolean;
   checkoutEnabled: boolean;
-  activationReady: boolean;
+  jobsEnabled: boolean;
+  aiEnabled: boolean;
   sandbox: boolean;
   network: string;
   price: string | null;
@@ -186,7 +187,8 @@ export async function fetchCommerceConfig(signal?: AbortSignal): Promise<Commerc
     authEnabled: body?.authEnabled === true,
     databaseReady: body?.databaseReady === true,
     checkoutEnabled: body?.checkoutEnabled === true,
-    activationReady: body?.activationReady === true,
+    jobsEnabled: body?.jobsEnabled === true,
+    aiEnabled: body?.aiEnabled === true,
     sandbox: body?.sandbox !== false,
     network: typeof body?.network === 'string' ? body.network : 'Pi Testnet',
     price: typeof body?.price === 'string' ? body.price : null,

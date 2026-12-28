@@ -40,7 +40,7 @@ export default function AskAgentCard({
       <p className="ask-agent-description">{agent.description}</p>
       <div className="ask-agent-price">
         <strong>{agent.price} Pi</strong>
-        <span>30-day access</span>
+        <span>1 job credit</span>
       </div>
       <div className="ask-agent-actions">
         <a className="hire-button ask-agent-view" href={askAgentHref(agent.id)}>

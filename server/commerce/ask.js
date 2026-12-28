@@ -126,7 +126,7 @@ export function buildAskResponse({ message, catalogue }) {
       : hasMatches
         ? `I found ${recommendations.length} hosted ${recommendations.length === 1 ? 'bot' : 'bots'} in the Handoff catalogue that fit your goal:`
         : `Here are hosted bots from the Handoff catalogue that may fit your goal:`;
-  const answer = `${prefix} ${listed}. ${comparing ? 'Review the comparison below' : 'Compare them below'}, or open one to hire 30-day access with Pi.`;
+  const answer = `${prefix} ${listed}. ${comparing ? 'Review the comparison below' : 'Compare them below'}, or open one to hire 1 job credit with Pi.`;
 
   return {
     id: randomUUID(),

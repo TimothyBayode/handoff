@@ -118,7 +118,7 @@ export function buildTransactions(hires: Hire[]): Transaction[] {
       ...(hire.memo ? { memo: hire.memo } : {}),
     }
 
-    if (hire.kind === 'access') {
+    if (hire.kind === 'credit') {
       const completedAt = hire.completedAt && Number.isFinite(Date.parse(hire.completedAt))
         ? hire.completedAt
         : undefined
@@ -126,7 +126,7 @@ export function buildTransactions(hires: Hire[]): Transaction[] {
         ...common,
         id: `transaction-${hire.id}`,
         type: 'Agent Hire',
-        description: hire.memo || `${hire.agent} 30-day access`,
+        description: hire.memo || `${hire.agent} · 1 job credit`,
         status: 'Confirmed',
         timestamp: completedAt ?? hire.startedAt,
         ...(completedAt || hire.txid ? { confirmedAt: completedAt ?? hire.startedAt } : {}),
@@ -135,11 +135,13 @@ export function buildTransactions(hires: Hire[]): Transaction[] {
       continue
     }
 
+    if (hire.kind === 'job') continue
+
     transactions.push({
       ...common,
       id: `transaction-${hire.id}`,
       type: 'Payment',
-      description: hire.memo || `Pi payment for ${hire.agent} access`,
+      description: hire.memo || `Pi payment for ${hire.agent} job credit`,
       status: paymentStatus(hire.state),
       timestamp: hire.startedAt,
     })

@@ -1,5 +1,4 @@
-import type { CatalogueAgent, Device } from '../commerce'
-import { formatDateAndTime, formatPi, hireHref, type Hire } from '../hires/data.ts'
+import { formatDateAndTime, formatPi, type Hire } from '../hires/data.ts'
 
 export const activityFilters = [
   'All',
@@ -17,18 +16,18 @@ export type ActivityCategory = Exclude<ActivityFilter, 'All'>
 export type ActivityPeriod = 'Today' | 'All time'
 
 export type ActivityType =
-  | 'Agent completed'
+  | 'Job credit added'
   | 'Transaction confirmed'
-  | 'Agent hired'
+  | 'Hosted job started'
+  | 'Hosted job completed'
+  | 'Hosted job failed'
+  | 'Drafts ready'
+  | 'Drafts approved'
   | 'AI interaction'
   | 'Wallet connected'
-  | 'Agent started'
   | 'Payment sent'
   | 'Payment pending'
-  | 'Permission changed'
   | 'Checkout opened'
-  | 'Device paired'
-  | 'Device revoked'
 
 export type ActivityMeta = { label: string; value: string }
 
@@ -89,14 +88,8 @@ export function shortHash(hash: string) {
   return `${hash.slice(0, 6)}…${hash.slice(-4)}`
 }
 
-export function buildActivityEvents(
-  hires: Hire[],
-  devices: Device[],
-  catalogue: CatalogueAgent[],
-): ActivityEvent[] {
+export function buildActivityEvents(hires: Hire[]): ActivityEvent[] {
   const events: ActivityEvent[] = []
-  const agentTitles = new Map(catalogue.map(agent => [agent.id, agent.title]))
-  const now = Date.now()
   const push = (seed: ActivitySeed) => {
     const event = makeEvent(seed)
     if (event) events.push(event)
@@ -108,65 +101,30 @@ export function buildActivityEvents(
     const baseMetadata: ActivityMeta[] = [
       { label: 'Agent', value: hire.agent },
       { label: 'Category', value: hire.category },
-      { label: 'Hire ID', value: hire.id },
+      { label: 'Record ID', value: hire.id },
     ]
 
-    if (hire.kind === 'access') {
-      const expired = Boolean(hire.expiresAt && Date.parse(hire.expiresAt) <= now)
-      const status = expired ? 'Expired' : 'Active'
+    if (hire.kind === 'credit') {
+      const available = Math.max(0, hire.remaining ?? (hire.status === 'Available' ? 1 : 0))
+      const status = available > 0 ? 'Available' : 'Used'
       push({
-        id: `hire-${hire.id}-hired`,
-        type: 'Agent hired',
+        id: `hire-${hire.id}-credit`,
+        type: 'Job credit added',
         category: 'Hires',
-        title: `You hired ${hire.agent} for hosted bot access.`,
-        description: hire.task,
+        title: `You bought a job credit for ${hire.agent}.`,
+        description: `${available} job ${available === 1 ? 'credit' : 'credits'} ready for hosted work`,
         timestamp: hire.startedAt,
         hireId: hire.id,
         network: hire.network,
         metadata: [
           ...baseMetadata,
-          { label: 'Status', value: status },
-          { label: 'Started', value: formatDateAndTime(hire.startedAt) },
-          ...(hire.expiresAt
-            ? [{ label: 'Expires', value: formatDateAndTime(hire.expiresAt) }]
-            : []),
+          { label: 'Credit status', value: status },
+          { label: 'Credits', value: `${available} remaining of ${hire.total ?? 1} (${hire.used ?? 0} used)` },
+          { label: 'Amount', value: formatPi(hire.amountStroops) },
+          { label: 'Network', value: hire.network },
+          { label: 'Purchased', value: formatDateAndTime(hire.startedAt) },
         ],
       })
-      push({
-        id: `hire-${hire.id}-started`,
-        type: 'Agent started',
-        category: 'Agents',
-        title: `${hire.agent} access started on ${hire.network}.`,
-        description: hire.task,
-        timestamp: hire.startedAt,
-        hireId: hire.id,
-        network: hire.network,
-        metadata: [
-          ...baseMetadata,
-          { label: 'Status', value: status },
-          { label: 'Access started', value: formatDateAndTime(hire.startedAt) },
-          ...(hire.expiresAt
-            ? [{ label: 'Access expires', value: formatDateAndTime(hire.expiresAt) }]
-            : []),
-        ],
-      })
-      if (expired && hire.expiresAt) {
-        push({
-          id: `hire-${hire.id}-ended`,
-          type: 'Agent completed',
-          category: 'Agents',
-          title: `${hire.agent} access ended.`,
-          description: hire.task,
-          timestamp: hire.expiresAt,
-          hireId: hire.id,
-          network: hire.network,
-          metadata: [
-            ...baseMetadata,
-            { label: 'Status', value: 'Expired' },
-            { label: 'Access ended', value: formatDateAndTime(hire.expiresAt) },
-          ],
-        })
-      }
       if (hire.txid || hire.completedAt) {
         const confirmedAt = hire.completedAt ?? hire.startedAt
         push({
@@ -186,9 +144,104 @@ export function buildActivityEvents(
             { label: 'Transaction hash', value: hire.txid ?? 'Not recorded' },
             { label: 'Confirmed', value: formatDateAndTime(confirmedAt) },
             { label: 'Agent', value: hire.agent },
-            { label: 'Hire ID', value: hire.id },
+            { label: 'Record ID', value: hire.id },
           ],
         })
+      }
+      continue
+    }
+
+    if (hire.kind === 'job') {
+      const drafts = hire.draftCount ?? 0
+      const approved = hire.approvedCount ?? 0
+      const jobMetadata: ActivityMeta[] = [
+        ...baseMetadata,
+        { label: 'Input name', value: hire.task },
+        { label: 'Job status', value: hire.status },
+        { label: 'Drafts', value: `${drafts}` },
+        { label: 'Approved drafts', value: `${approved}` },
+      ]
+      if (hire.expiresAt) {
+        jobMetadata.push({ label: 'Expires', value: formatDateAndTime(hire.expiresAt) })
+      }
+      push({
+        id: `hire-${hire.id}-job-start`,
+        type: 'Hosted job started',
+        category: 'Agents',
+        title: `${hire.agent} started a hosted job.`,
+        description: hire.task,
+        timestamp: hire.startedAt,
+        hireId: hire.id,
+        metadata: [
+          ...jobMetadata,
+          { label: 'Started', value: formatDateAndTime(hire.startedAt) },
+        ],
+      })
+      const finishedAt = hire.completedAt ?? hire.startedAt
+      if (hire.status === 'Failed') {
+        push({
+          id: `hire-${hire.id}-job-failed`,
+          type: 'Hosted job failed',
+          category: 'Agents',
+          title: `${hire.agent} could not complete a hosted job.`,
+          description: hire.jobError
+            ? `${hire.task} · ${hire.jobError}`
+            : `${hire.task} · any reserved credit was refunded`,
+          timestamp: finishedAt,
+          hireId: hire.id,
+          metadata: [
+            ...jobMetadata,
+            { label: 'Error code', value: hire.jobError ?? 'Not recorded' },
+            { label: 'Finished', value: formatDateAndTime(finishedAt) },
+          ],
+        })
+      } else if (hire.status === 'Completed') {
+        push({
+          id: `hire-${hire.id}-job-complete`,
+          type: 'Hosted job completed',
+          category: 'Agents',
+          title: `${hire.agent} finished a hosted job.`,
+          description: `${hire.task} · ${drafts} ${drafts === 1 ? 'draft' : 'drafts'} ready for review`,
+          timestamp: finishedAt,
+          hireId: hire.id,
+          metadata: [
+            ...jobMetadata,
+            { label: 'Finished', value: formatDateAndTime(finishedAt) },
+          ],
+        })
+        push({
+          id: `hire-${hire.id}-drafts-ready`,
+          type: 'Drafts ready',
+          category: 'AI',
+          title: `${drafts} ${drafts === 1 ? 'draft is' : 'drafts are'} ready to review from ${hire.agent}.`,
+          description: hire.task,
+          timestamp: finishedAt,
+          hireId: hire.id,
+          metadata: [
+            ...baseMetadata,
+            { label: 'Input name', value: hire.task },
+            { label: 'Drafts', value: `${drafts}` },
+            { label: 'Approved', value: `${approved}` },
+            { label: 'Drafted', value: formatDateAndTime(finishedAt) },
+          ],
+        })
+        if (approved > 0) {
+          push({
+            id: `hire-${hire.id}-drafts-approved`,
+            type: 'Drafts approved',
+            category: 'AI',
+            title: `${approved} ${approved === 1 ? 'draft was' : 'drafts were'} approved for ${hire.agent}.`,
+            description: `${hire.task} · approved text is ready to export`,
+            timestamp: finishedAt,
+            hireId: hire.id,
+            metadata: [
+              ...baseMetadata,
+              { label: 'Input name', value: hire.task },
+              { label: 'Approved drafts', value: `${approved}` },
+              { label: 'Total drafts', value: `${drafts}` },
+            ],
+          })
+        }
       }
       continue
     }
@@ -234,56 +287,9 @@ export function buildActivityEvents(
         { label: 'Network', value: hire.network },
         { label: 'Checkout state', value: hire.state ?? hire.status },
         { label: 'Agent', value: hire.agent },
-        { label: 'Hire ID', value: hire.id },
+        { label: 'Record ID', value: hire.id },
       ],
     })
-  }
-
-  for (const device of devices) {
-    const agentTitle = device.agent
-      ? agentTitles.get(device.agent) ?? device.agent
-      : null
-    push({
-      id: `device-${device.id}-paired`,
-      type: 'Device paired',
-      category: 'Security',
-      title: `Device ${device.name} was paired${agentTitle ? ` for ${agentTitle}` : ''}.`,
-      description: agentTitle
-        ? `${agentTitle} · local Handoff workspace`
-        : 'Local Handoff workspace',
-      timestamp: device.created_at,
-      metadata: [
-        { label: 'Device', value: device.name },
-        ...(device.agent
-          ? [{ label: 'Agent', value: agentTitle ?? device.agent }]
-          : []),
-        { label: 'Status', value: device.revoked_at ? 'Revoked' : 'Active' },
-        { label: 'Paired', value: formatDateAndTime(device.created_at) },
-        { label: 'Last seen', value: formatDateAndTime(device.last_seen_at) },
-        { label: 'Device ID', value: device.id },
-      ],
-    })
-    if (device.revoked_at) {
-      push({
-        id: `device-${device.id}-revoked`,
-        type: 'Device revoked',
-        category: 'Security',
-        title: `Device ${device.name} was revoked.`,
-        description: agentTitle
-          ? `${agentTitle} · local Handoff workspace`
-          : 'Local Handoff workspace',
-        timestamp: device.revoked_at,
-        metadata: [
-          { label: 'Device', value: device.name },
-          ...(device.agent
-            ? [{ label: 'Agent', value: agentTitle ?? device.agent }]
-            : []),
-          { label: 'Status', value: 'Revoked' },
-          { label: 'Revoked', value: formatDateAndTime(device.revoked_at) },
-          { label: 'Device ID', value: device.id },
-        ],
-      })
-    }
   }
 
   return events.sort(

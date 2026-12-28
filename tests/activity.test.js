@@ -18,18 +18,32 @@ const yesterday = new Date(now - DAY - 60_000).toISOString();
 const older = new Date(now - 5 * DAY).toISOString();
 const future = new Date(now + 20 * DAY).toISOString();
 
-const catalogue = [{
-  id: 'follow-up-desk', title: 'Follow-up Desk', description: 'Follow up',
-  category: 'Productivity', author: 'Handoff', price: '1.25',
-}];
-
-function accessHire(id, startedAt, options = {}) {
+function creditHire(id, startedAt, options = {}) {
+  const total = options.total ?? 1;
+  const used = options.used ?? 0;
+  const remaining = options.remaining ?? Math.max(0, total - used);
   return {
-    id, kind: 'access', agentId: 'follow-up-desk', agent: 'Follow-up Desk',
-    category: 'Productivity', description: 'Follow up', task: 'Follow-up Desk access',
-    status: 'Active', amountStroops: '12500000', network: 'Pi Testnet',
-    startedAt, completedAt: startedAt, expiresAt: options.expiresAt ?? future,
+    id, kind: 'credit', agentId: 'follow-up-desk', agent: 'Follow-up Desk',
+    category: 'Productivity', description: 'Follow up', task: 'Follow-up Desk job credit',
+    status: remaining > 0 ? 'Available' : 'Used', amountStroops: '12500000',
+    network: 'Pi Testnet', startedAt,
+    ...(options.completedAt ? { completedAt: options.completedAt } : { completedAt: startedAt }),
+    total, used, remaining,
     ...(options.txid ? { txid: options.txid } : {}),
+  };
+}
+
+function jobHire(id, state, startedAt, options = {}) {
+  return {
+    id, kind: 'job', agentId: 'follow-up-desk', agent: 'Follow-up Desk',
+    category: 'Productivity', description: 'Follow up', task: options.name ?? 'invoices.csv',
+    status: state === 'completed' ? 'Completed' : state === 'failed' ? 'Failed' : 'Running',
+    amountStroops: '', network: '', startedAt,
+    ...(options.finishedAt ? { completedAt: options.finishedAt } : {}),
+    expiresAt: future, state,
+    draftCount: options.draftCount ?? 0,
+    approvedCount: options.approvedCount ?? 0,
+    ...(options.jobError ? { jobError: options.jobError } : {}),
   };
 }
 
@@ -43,39 +57,42 @@ function paymentHire(id, state, startedAt) {
   };
 }
 
-const devices = [
-  { id: 'device-1', name: 'MacBook', agent: 'follow-up-desk', created_at: now - 120_000, last_seen_at: now, revoked_at: null },
-  { id: 'device-2', name: 'Old Laptop', created_at: now - 180_000, last_seen_at: now, revoked_at: now - 30_000 },
-];
-
-test('activity events derive from live hires, payments, and devices', () => {
+test('activity events derive from live credits, hosted jobs, and payments', () => {
   const events = buildActivityEvents([
-    accessHire('hire-1', today, { txid: 'a'.repeat(64) }),
-    accessHire('hire-2', yesterday, { expiresAt: yesterday }),
+    creditHire('credit-1', today, { txid: 'a'.repeat(64) }),
+    creditHire('credit-2', yesterday, { used: 1, remaining: 0 }),
+    jobHire('job-1', 'completed', today, { draftCount: 2, approvedCount: 1 }),
+    jobHire('job-2', 'failed', today, { jobError: 'MODEL_UNAVAILABLE' }),
     paymentHire('pending-1', 'open', today),
     paymentHire('approved-1', 'approved', today),
-  ], devices, catalogue);
+  ]);
 
   const ids = new Set(events.map(event => event.id));
-  assert.ok(ids.has('hire-hire-1-hired'));
-  assert.ok(ids.has('hire-hire-1-started'));
-  assert.ok(ids.has('hire-hire-1-transaction'));
-  assert.ok(ids.has('hire-hire-2-ended'));
+  assert.ok(ids.has('hire-credit-1-credit'));
+  assert.ok(ids.has('hire-credit-1-transaction'));
+  assert.ok(ids.has('hire-credit-2-credit'));
+  assert.ok(ids.has('hire-credit-2-transaction'));
+  assert.ok(ids.has('hire-job-1-job-start'));
+  assert.ok(ids.has('hire-job-1-job-complete'));
+  assert.ok(ids.has('hire-job-1-drafts-ready'));
+  assert.ok(ids.has('hire-job-1-drafts-approved'));
+  assert.ok(ids.has('hire-job-2-job-failed'));
   assert.ok(ids.has('hire-pending-1-checkout'));
   assert.ok(ids.has('hire-pending-1-payment'));
   assert.ok(ids.has('hire-approved-1-payment'));
-  assert.ok(ids.has('device-device-1-paired'));
-  assert.ok(ids.has('device-device-2-paired'));
-  assert.ok(ids.has('device-device-2-revoked'));
+  assert.equal(ids.has('hire-job-2-drafts-ready'), false);
 
-  const approved = events.find(event => event.id === 'hire-approved-1-payment');
-  assert.equal(approved?.type, 'Payment sent');
-  assert.equal(approved?.category, 'Payments');
-  const pending = events.find(event => event.id === 'hire-pending-1-payment');
-  assert.equal(pending?.type, 'Payment pending');
-  const transaction = events.find(event => event.id === 'hire-hire-1-transaction');
+  const approvedPayment = events.find(event => event.id === 'hire-approved-1-payment');
+  assert.equal(approvedPayment?.type, 'Payment sent');
+  assert.equal(approvedPayment?.category, 'Payments');
+  const pendingPayment = events.find(event => event.id === 'hire-pending-1-payment');
+  assert.equal(pendingPayment?.type, 'Payment pending');
+  const transaction = events.find(event => event.id === 'hire-credit-1-transaction');
   assert.equal(transaction?.transactionHash, 'a'.repeat(64));
   assert.equal(transaction?.category, 'Transactions');
+  const failedJob = events.find(event => event.id === 'hire-job-2-job-failed');
+  assert.equal(failedJob?.type, 'Hosted job failed');
+  assert.match(failedJob?.description ?? '', /MODEL_UNAVAILABLE/);
   for (let index = 1; index < events.length; index += 1) {
     assert.ok(Date.parse(events[index - 1].timestamp) >= Date.parse(events[index].timestamp));
   }
@@ -87,25 +104,29 @@ test('activity grouping, filters, counts, and dates follow the selected period',
   assert.match(activityDateGroup(older), /\d{4}/);
 
   const events = buildActivityEvents([
-    accessHire('hire-1', today, { txid: 'b'.repeat(64) }),
-    accessHire('hire-2', yesterday),
+    creditHire('credit-1', today, { txid: 'b'.repeat(64) }),
+    creditHire('credit-2', yesterday),
+    jobHire('job-1', 'completed', today, { draftCount: 2, approvedCount: 1 }),
     paymentHire('pending-1', 'open', today),
-  ], devices, catalogue);
+  ]);
 
   const allTime = filterActivityEvents(events, 'All', 'All time', '');
   const counts = activityCounts(allTime);
   assert.equal(counts.activities, events.length);
   assert.equal(counts.hires, 3);
   assert.equal(counts.transactions, 3);
-  assert.equal(counts.ai, 0);
+  assert.equal(counts.ai, 2);
 
   const todayOnly = filterActivityEvents(events, 'All', 'Today', '');
   assert.ok(todayOnly.length > 0);
   assert.ok(todayOnly.every(event => event.dateGroup === 'Today'));
 
+  const ai = filterActivityEvents(events, 'AI', 'All time', '');
+  assert.equal(ai.length, 2);
+  assert.ok(ai.every(event => event.category === 'AI'));
+
   const security = filterActivityEvents(events, 'Security', 'All time', '');
-  assert.ok(security.length >= 3);
-  assert.ok(security.every(event => event.category === 'Security'));
+  assert.equal(security.length, 0);
 
   const searched = filterActivityEvents(events, 'All', 'All time', 'checkout opened');
   assert.ok(searched.some(event => event.id === 'hire-pending-1-checkout'));
@@ -113,7 +134,7 @@ test('activity grouping, filters, counts, and dates follow the selected period',
 });
 
 test('activity exports include the required columns in the current order', () => {
-  const events = buildActivityEvents([accessHire('hire-1', today, { txid: 'c'.repeat(64) })], [], catalogue);
+  const events = buildActivityEvents([creditHire('credit-1', today, { txid: 'c'.repeat(64) })]);
   const rows = activityExportRows(events);
   assert.deepEqual(rows[0], ['Type', 'Category', 'Activity', 'Details', 'Time', 'Transaction']);
   assert.equal(rows.length, events.length + 1);
@@ -124,10 +145,10 @@ test('activity exports include the required columns in the current order', () =>
 test('activity detail routing and explorer links match Handoff paths', () => {
   assert.equal(explorerTxHref('abc', 'Pi Testnet'), 'https://blockexplorer.minepi.com/testnet/transactions/abc');
   assert.equal(explorerTxHref('abc', 'Pi Network'), 'https://blockexplorer.minepi.com/mainnet/transactions/abc');
-  assert.equal(activityIdFromPath('/activity/hire-hire-1-hired/'), 'hire-hire-1-hired');
+  assert.equal(activityIdFromPath('/activity/hire-credit-1-credit/'), 'hire-credit-1-credit');
   assert.equal(activityIdFromPath('/activity/detail/'), null);
   assert.equal(activityIdFromPath('/activity/'), null);
   assert.equal(isActivityDetailPath('/activity/detail/'), true);
-  assert.equal(isActivityDetailPath('/activity/hire-hire-1-hired/'), true);
+  assert.equal(isActivityDetailPath('/activity/hire-credit-1-credit/'), true);
   assert.equal(isActivityDetailPath('/activity/'), false);
 });

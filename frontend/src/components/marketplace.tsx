@@ -22,6 +22,8 @@ import {
 import { agentAvatarUrl } from '../agent-avatar'
 import { personAvatarUrl } from '../person-avatar'
 import { fetchCatalogue, hireAgent, type CatalogueAgent } from '../commerce'
+import { hireHref } from '../hires/data'
+import { navigate } from '../navigate'
 import { useHydrated } from '../hydrated'
 import { isMobileViewport, subscribeToMobileViewport } from '../viewport'
 import AppShell from './app-shell'
@@ -251,7 +253,7 @@ function AgentDetails({
       <p className="dialog-checkout-note">
         {agent.price === '0'
           ? `Hosted by ${agent.author}. No Pi charge is required for this bot.`
-          : `Hosted by ${agent.author}. ${agent.price} Pi for 30 days of access.`}
+          : `Hosted by ${agent.author}. ${agent.price} Pi for 1 job credit.`}
         {hireFeedback ? ` ${hireFeedback}` : ''}
       </p>
       <div className="dialog-actions">
@@ -419,8 +421,9 @@ export default function Marketplace() {
     setHiring(true)
     setHireFeedback('Opening Pi checkout...')
     try {
-      await hireAgent(agent.id, setHireFeedback)
-      setHireFeedback('Access confirmed. Your hire is recorded.')
+      const result = await hireAgent(agent.id, setHireFeedback)
+      setHireFeedback('Job credit added. Opening its desk…')
+      navigate(hireHref(result.credit.id))
     } catch (error) {
       setHireFeedback(error instanceof Error ? error.message : 'The hire did not finish.')
     } finally {

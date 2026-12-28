@@ -113,7 +113,7 @@ export function localFallbackAnswer(message: string, catalogue: CatalogueAgent[]
   const agents = recommendAgents(message, catalogue)
   const budget = parseAskBudget(message)
   if (comparisonPair(message, catalogue).length === 2) {
-    return 'Here are the hosted bots you asked to compare. Review the comparison below, or open one to hire 30-day access with Pi.'
+    return 'Here are the hosted bots you asked to compare. Review the comparison below, or open one to hire 1 job credit with Pi.'
   }
   if (budget !== null && agents.length === 0) {
     const cheapest = [...catalogue].sort((left, right) => priceValue(left.price) - priceValue(right.price))[0]
@@ -122,7 +122,7 @@ export function localFallbackAnswer(message: string, catalogue: CatalogueAgent[]
       : 'The Handoff catalogue does not have any active hosted bots right now.'
   }
   return agents.length
-    ? `Here are hosted bots from the Handoff catalogue that may fit your goal. Compare them below, or open one to hire 30-day access with Pi.`
+    ? `Here are hosted bots from the Handoff catalogue that may fit your goal. Compare them below, or open one to hire 1 job credit with Pi.`
     : 'No hosted bots are available right now. Try asking again once the catalogue is available.'
 }
 
@@ -152,7 +152,7 @@ export function compareRecommendation(first: CatalogueAgent, second: CatalogueAg
   const firstPrice = priceValue(first.price)
   const secondPrice = priceValue(second.price)
   const priceNote = firstPrice === secondPrice
-    ? `Both are priced at ${first.price} Pi for 30-day access.`
+    ? `Both are priced at ${first.price} Pi for 1 job credit.`
     : firstPrice < secondPrice
       ? `${first.title} costs less at ${first.price} Pi, while ${second.title} is ${second.price} Pi.`
       : `${second.title} costs less at ${second.price} Pi, while ${first.title} is ${first.price} Pi.`

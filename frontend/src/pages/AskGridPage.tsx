@@ -398,7 +398,7 @@ export default function AskGridPage() {
                               <div><dt>Category</dt><dd>{agent.category}</dd></div>
                               <div><dt>Hosted by</dt><dd>{agent.author}</dd></div>
                               <div><dt>Price</dt><dd>{agent.price} Pi</dd></div>
-                              <div><dt>Access</dt><dd>30-day access</dd></div>
+                              <div><dt>Job credit</dt><dd>1 hosted job run</dd></div>
                             </dl>
                           </div>
                         ))}

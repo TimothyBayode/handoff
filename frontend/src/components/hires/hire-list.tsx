@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Activity, BriefcaseBusiness, ChevronLeft, ChevronRight, Clock3, Timer, Wallet } from 'lucide-react'
 import { agentAvatarUrl } from '../../agent-avatar'
 import {
-  formatDate, formatPi, hireHref, relativeStart, summarizeHires,
+  formatDate, formatHireCost, formatPi, hireHref, relativeStart, summarizeHires,
   type Hire, type HireStatus,
 } from '../../hires/data'
 
@@ -26,10 +26,30 @@ export function HireStatusBadge({ status }: { status: HireStatus }) {
 export function HireSummary({ hires }: { hires: Hire[] }) {
   const summary = summarizeHires(hires)
   const cards = [
-    { name: 'Total Hires', value: summary.total, icon: BriefcaseBusiness, note: 'Access and checkout records' },
-    { name: 'Active Access', value: summary.active, icon: Activity, note: 'Current 30-day bot access' },
-    { name: 'Pending', value: summary.pending, icon: Clock3, note: 'Checkouts awaiting Pi confirmation' },
-    { name: 'Total Spent', value: formatPi(summary.spentStroops), icon: Wallet, note: 'Confirmed Pi access payments' },
+    {
+      name: 'Job credits',
+      value: summary.credits,
+      icon: BriefcaseBusiness,
+      note: `${summary.ready} ready to use`,
+    },
+    {
+      name: 'Hosted jobs',
+      value: summary.jobs,
+      icon: Activity,
+      note: `${summary.completed} completed${summary.failed ? ` · ${summary.failed} failed` : ''}`,
+    },
+    {
+      name: 'Pending',
+      value: summary.pending,
+      icon: Clock3,
+      note: 'Checkouts awaiting Pi confirmation',
+    },
+    {
+      name: 'Total spent',
+      value: formatPi(summary.spentStroops),
+      icon: Wallet,
+      note: 'Confirmed Pi job-credit payments',
+    },
   ]
   return (
     <section className="hire-summary" aria-label="Hire summary">
@@ -51,7 +71,7 @@ export function ActiveHires({ hires }: { hires: Hire[] }) {
   return (
     <section aria-labelledby="active-jobs-title" className="hire-section hire-live-section">
       <div className="hire-section-heading">
-        <h2 id="active-jobs-title">Active jobs</h2>
+        <h2 id="active-jobs-title">Active credits and jobs</h2>
       </div>
       <div className="hire-live-grid">
         {hires.map((hire) => (
@@ -60,14 +80,19 @@ export function ActiveHires({ hires }: { hires: Hire[] }) {
               <HireAgent agent={hire.agent} />
             </div>
             <h3>{hire.task}</h3>
-            <p className="hire-current-step">{hire.category}</p>
+            <p className="hire-current-step">
+              {hire.kind === 'credit'
+                ? `${hire.remaining ?? 1} job credit ready · ${hire.category}`
+                : `Hosted job running · ${hire.category}`}
+            </p>
             <div className="hire-live-footer">
               <time dateTime={hire.startedAt}>
                 <Timer size={14} aria-hidden="true" />
                 {relativeStart(hire.startedAt)}
               </time>
               <a className="hire-live-details" href={hireHref(hire.id)}>
-                See more details <ChevronRight size={14} aria-hidden="true" />
+                {hire.kind === 'credit' ? 'Open desk' : 'See more details'}{' '}
+                <ChevronRight size={14} aria-hidden="true" />
               </a>
             </div>
           </article>
@@ -115,7 +140,7 @@ export function HireList({ hires, emptyMessage = 'No hires match your filters.' 
                     <td>{hire.task}</td>
                     <td>{hire.category}</td>
                     <td><HireStatusBadge status={hire.status} /></td>
-                    <td>{formatPi(hire.amountStroops)}</td>
+                    <td>{formatHireCost(hire)}</td>
                     <td><time dateTime={hire.startedAt}>{formatDate(hire.startedAt)}</time></td>
                     <td><a className="hire-text-link" href={hireHref(hire.id)} aria-label={`View hire: ${hire.task}`}>View <ChevronRight size={14} aria-hidden="true" /></a></td>
                   </tr>
@@ -132,9 +157,10 @@ export function HireList({ hires, emptyMessage = 'No hires match your filters.' 
                     <ChevronRight size={18} aria-hidden="true" />
                   </div>
                   <h3 className="hire-mobile-task">{hire.task}</h3>
-                  <div className="hire-mobile-meta"><span>{hire.category}</span><strong>{formatPi(hire.amountStroops)}</strong></div>
+                  <div className="hire-mobile-meta"><span>{hire.category}</span><strong>{formatHireCost(hire)}</strong></div>
                   <div className="hire-mobile-meta">
                     <time dateTime={hire.startedAt}>{formatDate(hire.startedAt)}</time>
+                    <HireStatusBadge status={hire.status} />
                   </div>
                 </a>
               </li>

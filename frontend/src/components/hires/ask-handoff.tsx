@@ -6,16 +6,17 @@ type Prompt = { label: string; filter?: HireFilter; response?: string }
 
 function buildPrompts(hires: Hire[]): Prompt[] {
   const summary = summarizeHires(hires)
-  const active = hires.filter(hire => hire.kind === 'access')
+  const ready = hires.filter(hire => hire.kind === 'credit' && (hire.remaining ?? 0) > 0)
   const pending = hires.filter(hire => hire.kind === 'payment')
   return [
-    { label: 'Show active access', filter: 'Active' },
+    { label: 'Show ready credits', filter: 'Credits' },
+    { label: 'Show hosted jobs', filter: 'Jobs' },
     { label: 'Show pending payments', filter: 'Pending' },
     {
       label: 'How much have I spent?',
-      response: summary.active
-        ? `Confirmed bot access totals ${formatPi(summary.spentStroops)} across ${summary.active} active ${summary.active === 1 ? 'record' : 'records'}. Pending checkouts are not counted until Pi confirms them.`
-        : 'No confirmed Pi access payment is recorded on this account yet. Pending checkouts are not counted until Pi confirms them.',
+      response: summary.credits
+        ? `Confirmed job credit purchases total ${formatPi(summary.spentStroops)} across ${summary.credits} ${summary.credits === 1 ? 'credit record' : 'credit records'}. Pending checkouts are not counted until Pi confirms them.`
+        : 'No confirmed Pi job credit payment is recorded on this account yet. Pending checkouts are not counted until Pi confirms them.',
     },
     {
       label: 'What is pending?',
@@ -24,10 +25,10 @@ function buildPrompts(hires: Hire[]): Prompt[] {
         : 'Nothing is awaiting payment. Every checkout on this account has completed.',
     },
     {
-      label: 'Which bots do I have access to?',
-      response: active.length
-        ? `${active.map(hire => `${hire.agent}${hire.expiresAt ? ` until ${formatDate(hire.expiresAt)}` : ''}`).join('; ')}.`
-        : 'You do not have active bot access yet. Hire a hosted bot from the marketplace to start a 30-day access record.',
+      label: 'Which bots do I have credits for?',
+      response: ready.length
+        ? `${ready.map(hire => `${hire.agent} (${hire.remaining ?? 0} job ${(hire.remaining ?? 0) === 1 ? 'credit' : 'credits'} ready${hire.expiresAt ? ` until ${formatDate(hire.expiresAt)}` : ''})`).join('; ')}.`
+        : 'You do not have a ready job credit yet. Hire a hosted bot from the marketplace to buy one job credit, then open its desk to assign work.',
     },
     {
       label: 'How do I export my records?',

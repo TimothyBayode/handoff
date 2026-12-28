@@ -28,15 +28,27 @@ const fortyDaysAgo = new Date(now - 40 * DAY).toISOString();
 const hundredDaysAgo = new Date(now - 100 * DAY).toISOString();
 const future = new Date(now + 20 * DAY).toISOString();
 
-function accessHire(id, startedAt, options = {}) {
+function creditHire(id, startedAt, options = {}) {
   return {
-    id, kind: 'access', agentId: 'follow-up-desk', agent: 'Follow-up Desk',
-    category: 'Productivity', description: 'Follow up', task: 'Follow-up Desk access',
-    status: 'Active', amountStroops: options.amountStroops ?? '12500000',
+    id, kind: 'credit', agentId: 'follow-up-desk', agent: 'Follow-up Desk',
+    category: 'Productivity', description: 'Follow up', task: 'Follow-up Desk job credit',
+    status: options.remaining === 0 ? 'Used' : 'Available',
+    amountStroops: options.amountStroops ?? '12500000',
     network: options.network ?? 'Pi Testnet', startedAt,
-    completedAt: options.completedAt ?? startedAt, expiresAt: future,
+    completedAt: options.completedAt ?? startedAt,
+    ...(options.remaining !== undefined ? { remaining: options.remaining } : {}),
     ...(options.txid ? { txid: options.txid } : {}),
     ...(options.memo ? { memo: options.memo } : {}),
+  };
+}
+
+function jobHire(id, startedAt) {
+  return {
+    id, kind: 'job', agentId: 'follow-up-desk', agent: 'Follow-up Desk',
+    category: 'Productivity', description: 'Follow up', task: 'invoices.csv',
+    status: 'Completed', amountStroops: '', network: '', startedAt,
+    completedAt: startedAt, expiresAt: future, state: 'completed',
+    draftCount: 2, approvedCount: 1,
   };
 }
 
@@ -52,27 +64,30 @@ function paymentHire(id, state, startedAt, options = {}) {
   };
 }
 
-test('transactions derive from live hires and payments without seeded records', () => {
+test('transactions derive from credits and payments while hosted jobs add no Pi payment', () => {
   const txid = 'a'.repeat(64);
   const transactions = buildTransactions([
-    accessHire('hire-1', today, { txid, memo: 'Handoff Follow-up Desk / 30-day access' }),
+    creditHire('credit-1', today, { txid, memo: 'Handoff Follow-up Desk / 1 job' }),
+    jobHire('job-1', today),
     paymentHire('pending-1', 'open', twoDaysAgo),
     paymentHire('approved-1', 'approved', tenDaysAgo),
   ]);
 
   assert.equal(transactions.length, 3);
-  const hire = transactions.find(item => item.linkedHireId === 'hire-1');
+  const hire = transactions.find(item => item.linkedHireId === 'credit-1');
   assert.equal(hire?.type, 'Agent Hire');
   assert.equal(hire?.status, 'Confirmed');
-  assert.equal(hire?.description, 'Handoff Follow-up Desk / 30-day access');
+  assert.equal(hire?.description, 'Handoff Follow-up Desk / 1 job');
   assert.equal(hire?.amountStroops, '-12500000');
   assert.equal(hire?.asset, 'Pi');
   assert.equal(hire?.txid, txid);
   assert.ok(hire?.confirmedAt);
+  assert.equal(transactions.some(item => item.linkedHireId === 'job-1'), false);
 
   const pending = transactions.find(item => item.linkedHireId === 'pending-1');
   assert.equal(pending?.type, 'Payment');
   assert.equal(pending?.status, 'Pending');
+  assert.equal(pending?.description, 'Pi payment for Prospect Brief Desk job credit');
   assert.equal(pending?.confirmedAt, undefined);
   assert.equal(pending?.txid, undefined);
 
@@ -86,8 +101,8 @@ test('transactions derive from live hires and payments without seeded records', 
 
 test('transaction summary totals complete amounts and pending volume', () => {
   const transactions = buildTransactions([
-    accessHire('hire-1', today, { amountStroops: '12500000' }),
-    accessHire('hire-2', twoDaysAgo, { amountStroops: '7500000' }),
+    creditHire('credit-1', today, { amountStroops: '12500000' }),
+    creditHire('credit-2', twoDaysAgo, { amountStroops: '7500000' }),
     paymentHire('pending-1', 'open', tenDaysAgo, { amountStroops: '15000000' }),
   ]);
   const summary = transactionSummary(transactions);
@@ -104,8 +119,8 @@ test('transaction summary totals complete amounts and pending volume', () => {
 
 test('transaction type, status, network, asset, and text filters use live records', () => {
   const transactions = buildTransactions([
-    accessHire('hire-1', today, { txid: 'f'.repeat(64) }),
-    accessHire('hire-2', twoDaysAgo, { network: 'Pi Network' }),
+    creditHire('credit-1', today, { txid: 'f'.repeat(64) }),
+    creditHire('credit-2', twoDaysAgo, { network: 'Pi Network' }),
     paymentHire('pending-1', 'open', tenDaysAgo),
     paymentHire('approved-1', 'approved', tenDaysAgo),
   ]);
@@ -126,7 +141,7 @@ test('transaction type, status, network, asset, and text filters use live record
 
   assert.equal(count({ query: 'Agent Hire' }), 2);
   assert.equal(count({ query: 'Prospect Brief Desk' }), 2);
-  assert.equal(count({ query: '30-day access' }), 2);
+  assert.equal(count({ query: '1 job credit' }), 2);
   assert.equal(count({ query: 'Awaiting Signature' }), 1);
   assert.equal(count({ query: 'ffffffff' }), 1);
   assert.equal(count({ query: 'no-such-transaction' }), 0);
@@ -146,11 +161,11 @@ test('transaction type, status, network, asset, and text filters use live record
 
 test('period filters and custom date ranges follow transaction timestamps', () => {
   const transactions = buildTransactions([
-    accessHire('hire-today', today),
-    accessHire('hire-2d', twoDaysAgo),
-    accessHire('hire-10d', tenDaysAgo),
-    accessHire('hire-40d', fortyDaysAgo),
-    accessHire('hire-100d', hundredDaysAgo),
+    creditHire('credit-today', today),
+    creditHire('credit-2d', twoDaysAgo),
+    creditHire('credit-10d', tenDaysAgo),
+    creditHire('credit-40d', fortyDaysAgo),
+    creditHire('credit-100d', hundredDaysAgo),
   ]);
   const count = (period, range = null) => filterTransactions(transactions, {
     period, range, now,
@@ -173,10 +188,10 @@ test('period filters and custom date ranges follow transaction timestamps', () =
 
   const localNoon = (year, month, day) => new Date(year, month - 1, day, 12).toISOString();
   const customTransactions = buildTransactions([
-    accessHire('in-range', localNoon(2026, 5, 10)),
-    accessHire('end-day', localNoon(2026, 5, 15)),
-    accessHire('out-of-range', localNoon(2026, 5, 20)),
-    accessHire('before-range', localNoon(2026, 4, 30)),
+    creditHire('in-range', localNoon(2026, 5, 10)),
+    creditHire('end-day', localNoon(2026, 5, 15)),
+    creditHire('out-of-range', localNoon(2026, 5, 20)),
+    creditHire('before-range', localNoon(2026, 4, 30)),
   ]);
   const filtered = filterTransactions(customTransactions, {
     period: 'Custom',
@@ -201,7 +216,7 @@ test('transaction amount formatting shows signed values and an em dash for zero'
 test('transaction exports include every required column in order', () => {
   const txid = 'b'.repeat(64);
   const transactions = buildTransactions([
-    accessHire('hire-1', today, { txid, memo: 'Follow-up access' }),
+    creditHire('credit-1', today, { txid, memo: 'Follow-up credit' }),
   ]);
   const rows = transactionExportRows(transactions);
   assert.deepEqual(rows[0], [
@@ -209,18 +224,18 @@ test('transaction exports include every required column in order', () => {
   ]);
   assert.equal(rows.length, 2);
   assert.deepEqual(rows[1], [
-    rows[1][0], 'Agent Hire', 'Follow-up Desk', 'Follow-up access', '-1.25',
+    rows[1][0], 'Agent Hire', 'Follow-up Desk', 'Follow-up credit', '-1.25',
     'Pi', 'Pi Testnet', 'Confirmed', txid,
   ]);
 });
 
 test('transaction detail routing, hashes, and explorer links match Handoff paths', () => {
   assert.equal(transactionHref('abc'), '/transactions/abc/');
-  assert.equal(transactionIdFromPath('/transactions/transaction-hire-1/'), 'transaction-hire-1');
+  assert.equal(transactionIdFromPath('/transactions/transaction-credit-1/'), 'transaction-credit-1');
   assert.equal(transactionIdFromPath('/transactions/detail/'), null);
   assert.equal(transactionIdFromPath('/transactions/'), null);
   assert.equal(isTransactionDetailPath('/transactions/detail/'), true);
-  assert.equal(isTransactionDetailPath('/transactions/transaction-hire-1/'), true);
+  assert.equal(isTransactionDetailPath('/transactions/transaction-credit-1/'), true);
   assert.equal(isTransactionDetailPath('/transactions/'), false);
   assert.equal(shortTransactionHash('a'.repeat(64)), `${'a'.repeat(8)}…${'a'.repeat(6)}`);
   assert.equal(transactionExplorerHref('abc', 'Pi Testnet'),

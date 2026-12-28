@@ -10,11 +10,8 @@ import { hireHref } from '../hires/data'
 import { useAccountData } from '../purchases'
 
 export default function ActivityDetailPage({ activityId }: { activityId: string | null }) {
-  const { hires, devices, catalogue, loading, signedOut, error, hydrated, reload } = useAccountData()
-  const events = useMemo(
-    () => buildActivityEvents(hires, devices, catalogue),
-    [hires, devices, catalogue],
-  )
+  const { hires, loading, signedOut, error, hydrated, reload } = useAccountData()
+  const events = useMemo(() => buildActivityEvents(hires), [hires])
   const event = activityId ? events.find(item => item.id === activityId) ?? null : null
 
   return (

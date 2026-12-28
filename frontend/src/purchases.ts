@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchCatalogue,
-  fetchDevices,
+  fetchJobs,
   fetchPurchases,
   PURCHASES_EVENT,
   type CatalogueAgent,
-  type Device,
+  type Credit,
+  type JobSummary,
+  type PendingIntent,
   type Purchases,
 } from './commerce'
 import { buildHires, type Hire } from './hires/data'
@@ -17,7 +19,9 @@ export type AccountData = {
   catalogue: CatalogueAgent[]
   catalogueLoading: boolean
   purchases: Purchases | null
-  devices: Device[]
+  credits: Credit[]
+  pending: PendingIntent[]
+  jobs: JobSummary[]
   loading: boolean
   signedOut: boolean
   error: string
@@ -33,10 +37,12 @@ export function useAccountData(): AccountData {
   const [catalogue, setCatalogue] = useState<CatalogueAgent[]>([])
   const [catalogueLoading, setCatalogueLoading] = useState(true)
   const [purchases, setPurchases] = useState<Purchases | null>(null)
-  const [devices, setDevices] = useState<Device[]>([])
+  const [jobs, setJobs] = useState<JobSummary[]>([])
   const [dataLoading, setDataLoading] = useState(false)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const loadedRef = useRef(false)
+  const accountRef = useRef<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,48 +63,67 @@ export function useAccountData(): AccountData {
   useEffect(() => {
     if (sessionLoading) return
     if (!accountId) {
+      accountRef.current = null
+      loadedRef.current = false
       setPurchases(null)
-      setDevices([])
+      setJobs([])
       setDataLoading(false)
       setError('')
       return
     }
+    const accountChanged = accountRef.current !== accountId
+    if (accountChanged) {
+      accountRef.current = accountId
+      loadedRef.current = false
+      setPurchases(null)
+      setJobs([])
+    }
     const controller = new AbortController()
-    setDataLoading(true)
+    setDataLoading(!loadedRef.current)
     setError('')
     void Promise.all([
       fetchPurchases(controller.signal),
-      fetchDevices(controller.signal).catch(() => []),
-    ]).then(([nextPurchases, nextDevices]) => {
+      fetchJobs(controller.signal),
+    ]).then(([nextPurchases, nextJobs]) => {
       if (controller.signal.aborted) return
-      if (nextPurchases === null) {
+      if (nextPurchases === null || nextJobs === null) {
+        loadedRef.current = false
         setPurchases(null)
-        setDevices([])
-        setError('Handoff could not load your hire records. Try again shortly.')
+        setJobs([])
+        setError('Handoff could not load your job credits and hosted jobs. Try again shortly.')
         setDataLoading(false)
         return
       }
+      loadedRef.current = true
       setPurchases(nextPurchases)
-      setDevices(nextDevices ?? [])
+      setJobs(nextJobs)
       setDataLoading(false)
     }).catch((failure) => {
       if (controller.signal.aborted) return
+      loadedRef.current = false
       setError(failure instanceof Error ? failure.message : 'Handoff could not load your account records.')
       setPurchases(null)
-      setDevices([])
+      setJobs([])
       setDataLoading(false)
     })
     return () => controller.abort()
   }, [accountId, sessionLoading, version])
 
   const reload = useCallback(() => setVersion(current => current + 1), [])
-  const hires = useMemo(() => purchases ? buildHires(purchases, catalogue) : [], [purchases, catalogue])
+  const credits = useMemo(() => purchases?.credits ?? [], [purchases])
+  const pending = useMemo(() => purchases?.pending ?? [], [purchases])
+  const hires = useMemo(
+    () => purchases ? buildHires(purchases, jobs, catalogue) : [],
+    [purchases, jobs, catalogue],
+  )
   return {
     account,
     catalogue,
     catalogueLoading,
     purchases,
-    devices,
+    credits,
+    pending,
+    jobs,
     loading: sessionLoading || dataLoading,
     signedOut: !sessionLoading && !accountId,
     error,
