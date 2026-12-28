@@ -1,5 +1,5 @@
-import { guestAvatarUrl, personAvatarUrl } from '../person-avatar'
-import { useCommerceAccount } from '../pi-auth'
+import { personAvatarUrl } from '../person-avatar'
+import { useCommerceAccountState } from '../pi-auth'
 import { toggleTheme, useTheme } from '../theme'
 
 function AppearanceSetting() {
@@ -17,20 +17,45 @@ function AppearanceSetting() {
 }
 
 function AccountProfile() {
-  const account = useCommerceAccount()
+  const { account, loading } = useCommerceAccountState()
+
+  if (loading) {
+    return (
+      <section className="guest-profile" role="status" aria-live="polite">
+        <div>
+          <h2>Checking your Pi account…</h2>
+          <p>Loading your profile.</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (!account) {
+    return (
+      <section className="guest-profile">
+        <div>
+          <h2>Sign in to view your profile</h2>
+          <p>
+            Connect your Pi account to see your Pi profile here.{' '}
+            <a href="/auth/">Sign in with Pi</a>
+          </p>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="guest-profile">
       <img
         className="user-avatar"
-        src={account ? personAvatarUrl(account.id) : guestAvatarUrl}
+        src={personAvatarUrl(account.id)}
         alt=""
         width={64}
         height={64}
       />
       <div>
-        <h2>{account ? account.username || 'Pi account' : 'Guest profile'}</h2>
-        <p>{account ? 'You’re signed in to Handoff with Pi.' : 'You’re browsing Handoff as a guest.'}</p>
+        <h2>{account.username || 'Pi account'}</h2>
+        <p>You’re signed in to Handoff with Pi.</p>
       </div>
     </section>
   )

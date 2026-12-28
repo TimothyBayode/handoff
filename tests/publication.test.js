@@ -67,7 +67,12 @@ test('frontend uses Vite, React, TypeScript, and Tailwind without a global reset
   assert.doesNotMatch(html, /Analytics|@vercel\/analytics/);
   const marketplace = await readFile(new URL('../frontend/src/components/marketplace.tsx', import.meta.url), 'utf8');
   const profileMenu = await readFile(new URL('../frontend/src/components/profile-menu.tsx', import.meta.url), 'utf8');
+  const personAvatar = await readFile(new URL('../frontend/src/person-avatar.ts', import.meta.url), 'utf8');
+  const accountPage = await readFile(new URL('../frontend/src/pages/account.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(profileMenu, /https?:\/\/|\/placeholder-user\.jpg/);
+  assert.doesNotMatch(profileMenu, /guestAvatarUrl|Connect wallet/);
+  assert.doesNotMatch(personAvatar, /preview-guest|guestAvatarUrl/);
+  assert.doesNotMatch(accountPage, /Guest profile|guestAvatarUrl|You’re browsing Handoff as a guest/);
   assert.doesNotMatch(marketplace, /https?:\/\//);
 });
 

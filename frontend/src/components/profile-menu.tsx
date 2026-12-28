@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BotMessageSquare, ChevronDown, LifeBuoy, LogIn, LogOut, Settings } from 'lucide-react'
+import { BotMessageSquare, ChevronDown, LifeBuoy, LogOut, Settings } from 'lucide-react'
 import { navigate } from '../navigate'
-import { guestAvatarUrl, personAvatarUrl } from '../person-avatar'
-import { logoutCommerce, refreshCommerceSession, useCommerceAccount } from '../pi-auth'
+import { personAvatarUrl } from '../person-avatar'
+import { logoutCommerce, type CommerceAccount } from '../pi-auth'
 import { usePopover } from './use-popover'
 
 const links = [
@@ -11,10 +11,9 @@ const links = [
   { label: 'Help & Support', href: '/privacy/#contact', icon: LifeBuoy },
 ]
 
-export default function ProfileMenu() {
+export default function ProfileMenu({ account }: { account: CommerceAccount }) {
   const { id, trigger, panel, open, style, toggle } = usePopover({ animate: true })
-  const account = useCommerceAccount()
-  const avatar = useMemo(() => account ? personAvatarUrl(account.id) : guestAvatarUrl, [account])
+  const avatar = useMemo(() => personAvatarUrl(account.id), [account.id])
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
 
@@ -24,7 +23,6 @@ export default function ProfileMenu() {
     setError('')
     try {
       await logoutCommerce()
-      refreshCommerceSession()
       // Leave the signed-in pages behind so the wrapper reload keeps the visitor here.
       navigate('/')
     } catch {
@@ -60,22 +58,12 @@ export default function ProfileMenu() {
             tabIndex={-1}
             style={style}
           >
-            {account && (
-              <p className="profile-menu-account">Signed in as <strong>{account.username || 'Pi account'}</strong></p>
-            )}
+            <p className="profile-menu-account">Signed in as <strong>{account.username || 'Pi account'}</strong></p>
             <nav aria-label="Account navigation">
-              {account && (
-                <a href="/ask/">
-                  <BotMessageSquare size={16} aria-hidden="true" />
-                  Ask Grid
-                </a>
-              )}
-              {!account && (
-                <a href="/auth/">
-                  <LogIn size={16} aria-hidden="true" />
-                  Connect wallet
-                </a>
-              )}
+              <a href="/ask/">
+                <BotMessageSquare size={16} aria-hidden="true" />
+                Ask Grid
+              </a>
               <a href="/profile/">
                 <img
                   className="user-avatar"
@@ -92,18 +80,16 @@ export default function ProfileMenu() {
                   {label}
                 </a>
               ))}
-              {account && (
-                <button
-                  type="button"
-                  className="profile-menu-signout"
-                  disabled={signingOut}
-                  aria-busy={signingOut}
-                  onClick={() => void signOut()}
-                >
-                  <LogOut size={16} aria-hidden="true" />
-                  {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
-              )}
+              <button
+                type="button"
+                className="profile-menu-signout"
+                disabled={signingOut}
+                aria-busy={signingOut}
+                onClick={() => void signOut()}
+              >
+                <LogOut size={16} aria-hidden="true" />
+                {signingOut ? 'Signing out…' : 'Sign out'}
+              </button>
             </nav>
             {error && <p className="profile-menu-error" role="alert">{error}</p>}
           </section>,

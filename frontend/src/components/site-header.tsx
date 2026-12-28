@@ -45,8 +45,6 @@ export default function SiteHeader({
   const navigation = useRef<HTMLElement>(null)
   const dark = useTheme() === 'dark'
   const { account } = useCommerceAccountState()
-  // Keep account controls hidden until a Pi session exists on every page.
-  const signedOut = !account
 
   // Keep signed-in visits in this document; a full load drops the Pi Browser session.
   function handleLink(event: MouseEvent<HTMLAnchorElement>) {
@@ -206,13 +204,13 @@ export default function SiteHeader({
           <Sun className="theme-icon--light" size={20} aria-hidden="true" />
           <Moon className="theme-icon--dark" size={20} aria-hidden="true" />
         </button>
-        {signedOut ? (
+        {!account ? (
           <SignInButton />
         ) : (
           <>
             <Notifications />
             <span className="header-divider" />
-            <ProfileMenu />
+            <ProfileMenu account={account} />
           </>
         )}
       </div>

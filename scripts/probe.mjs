@@ -305,11 +305,13 @@ async function checkMarketplace(base, label) {
 
     const profileUrl = new URL('/profile/', base).href;
     await page.goto(profileUrl, {waitUntil:'networkidle0'});
-    await page.waitForSelector('.guest-profile img');
-    const guestAvatar = await page.$eval('.guest-profile img', image => image.currentSrc);
-    verify(guestAvatar.startsWith('data:image/svg+xml'), `${label}: the profile page shows a locally generated guest avatar`);
-    await page.goto(profileUrl, {waitUntil:'networkidle0'});
-    verify(await page.$eval('.guest-profile img', (image, avatar) => image.currentSrc === avatar, guestAvatar), `${label}: the guest avatar persists across page loads`);
+    await page.waitForSelector('.guest-profile');
+    verify(await page.$eval('.guest-profile', node => node.textContent.includes('Sign in to view your profile')) &&
+      await page.$eval('.guest-profile a', link => link.getAttribute('href') === '/auth/'),
+    `${label}: the signed-out profile page asks the visitor to sign in with Pi`);
+    verify(await page.$('.guest-profile img') === null &&
+      !(await page.$eval('.guest-profile', node => node.textContent)).includes('Guest profile'),
+    `${label}: the signed-out profile page shows no placeholder guest identity`);
 
     await page.goto(new URL('/privacy/#contact', base).href, {waitUntil:'networkidle0'});
     await page.waitForSelector('.privacy-page');

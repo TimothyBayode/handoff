@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 export type CommerceConfig = {
   authEnabled: boolean;
@@ -49,9 +49,65 @@ const SIGN_IN_URL = '/api/commerce/auth/pi';
 const LOGOUT_URL = '/api/commerce/logout';
 const SESSION_TOKEN_KEY = 'handoff.commerce.session';
 const CSRF_TOKEN_KEY = 'handoff.commerce.csrf';
-const SESSION_EVENT = 'handoff:session';
 const SDK_TIMEOUT_MS = 20_000;
 const SIGN_IN_TIMEOUT_MS = 60_000;
+
+type CommerceAccountState = {
+  account: CommerceAccount | null;
+  loading: boolean;
+};
+
+const serverAccountState: CommerceAccountState = { account: null, loading: true };
+let clientAccountState: CommerceAccountState = serverAccountState;
+let accountListeners = new Set<() => void>();
+let accountRequest: Promise<CommerceAccount | null> | null = null;
+let accountVersion = 0;
+let accountStarted = false;
+
+function setAccountState(account: CommerceAccount | null, loading: boolean) {
+  if (account === clientAccountState.account && loading === clientAccountState.loading) return;
+  clientAccountState = { account, loading };
+  for (const listener of accountListeners) listener();
+}
+
+function subscribeAccountState(listener: () => void) {
+  accountListeners.add(listener);
+  return () => {
+    accountListeners.delete(listener);
+  };
+}
+
+function loadAccountState(): Promise<CommerceAccount | null> {
+  if (accountRequest) return accountRequest;
+  accountStarted = true;
+  const version = accountVersion;
+  setAccountState(clientAccountState.account, true);
+  const request = fetchCommerceSession().then(
+    account => {
+      if (version === accountVersion) {
+        accountRequest = null;
+        setAccountState(account, false);
+      }
+      return account;
+    },
+    () => {
+      if (version === accountVersion) {
+        accountRequest = null;
+        setAccountState(null, false);
+      }
+      return null;
+    },
+  );
+  accountRequest = request;
+  return request;
+}
+
+function applyAccountState(account: CommerceAccount | null) {
+  accountVersion += 1;
+  accountRequest = null;
+  accountStarted = true;
+  setAccountState(account, false);
+}
 
 let sdkPromise: Promise<PiSdk> | null = null;
 let sdkInitPromise: Promise<void> | null = null;
@@ -161,38 +217,24 @@ export function hasCommerceSessionToken(): boolean {
   return readSessionToken() !== null;
 }
 
-/** Re-reads the account after an in-document sign-in. */
+/** Re-reads the account after an in-document session change. */
 export function refreshCommerceSession() {
-  globalThis.dispatchEvent?.(new Event(SESSION_EVENT));
+  accountVersion += 1;
+  accountRequest = null;
+  accountStarted = true;
+  void loadAccountState();
 }
 
-export function useCommerceAccountState(): {
-  account: CommerceAccount | null;
-  loading: boolean;
-} {
-  const [state, setState] = useState<{ account: CommerceAccount | null; loading: boolean }>({
-    account: null,
-    loading: true,
-  });
-  const [version, setVersion] = useState(0);
+export function useCommerceAccountState(): CommerceAccountState {
+  const state = useSyncExternalStore(
+    subscribeAccountState,
+    () => clientAccountState,
+    () => serverAccountState,
+  );
 
   useEffect(() => {
-    const refresh = () => setVersion(current => current + 1);
-    window.addEventListener(SESSION_EVENT, refresh);
-    return () => window.removeEventListener(SESSION_EVENT, refresh);
+    if (!accountStarted) void loadAccountState();
   }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetchCommerceSession(controller.signal)
-      .then(session => {
-        if (!controller.signal.aborted) setState({ account: session, loading: false });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ account: null, loading: false });
-      });
-    return () => controller.abort();
-  }, [version]);
 
   return state;
 }
@@ -282,7 +324,7 @@ export async function signInWithPi(
   if (!session || session.id !== account?.id) {
     throw commerceError('Handoff could not confirm your session.', 'SESSION_NOT_CONFIRMED');
   }
-  refreshCommerceSession();
+  applyAccountState(session);
   return session;
 }
 
@@ -322,6 +364,7 @@ export async function logoutCommerce(): Promise<void> {
     }
   }
   writeSessionToken(null);
+  applyAccountState(null);
 }
 
 export function signInMessage(error: unknown): string {
