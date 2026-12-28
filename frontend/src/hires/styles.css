@@ -803,7 +803,6 @@
 .sample-compare-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 11px; background: var(--card); color: var(--foreground); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .sample-compare-link:hover { background: var(--muted); }
 .results-toolbar:has(.sample-compare-link) { flex-wrap: wrap; gap: 8px; }
-.hire-compare-note { margin: -10px 0 0; }
 .hire-detail-note { padding: 0 2px; }
 .hire-deliverable { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
 .hire-deliverable-heading { align-items: flex-end; margin-bottom: 0; }
@@ -831,6 +830,5 @@
   .sample-metrics { grid-template-columns: 1fr; }
   .sample-card { padding: 14px; border-radius: 19px; }
   .sample-compare-link { order: 3; flex-basis: 100%; }
-  .hire-compare-note { margin-top: -14px; }
   .hire-deliverable-heading { align-items: flex-start; flex-direction: column; }
 }

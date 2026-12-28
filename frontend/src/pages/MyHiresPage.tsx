@@ -107,9 +107,6 @@ export default function MyHiresPage() {
       ) : (
         <>
           <HireSummary hires={hires} />
-          <p className="hire-compare-note">
-            <a className="hire-text-link" href="/sample/">Compare hosted bots on the same sample brief</a>
-          </p>
           {liveHires.length > 0 && (
             <div className="hires-panel">
               <ActiveHires hires={liveHires} />
