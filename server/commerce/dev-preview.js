@@ -41,8 +41,17 @@ export async function seedPreviewData(database, config, now = Date.now()) {
       RETURNING *`, [randomUUID(), DEV_PREVIEW_UID, 'Preview Pioneer', now])).rows[0];
     const accountId = account.id;
 
-    await tx.query('DELETE FROM relay_jobs WHERE account_id=$1', [accountId]);
-    await tx.query('DELETE FROM relay_job_credits WHERE account_id=$1', [accountId]);
+    const paymentIds = `SELECT p.id FROM relay_payments p
+      JOIN relay_intents i ON i.id=p.intent_id WHERE i.account_id=$1`;
+    const entitlementIds = `SELECT id FROM relay_entitlements
+      WHERE account_id=$1 OR payment_id IN (${paymentIds})`;
+    await tx.query(`DELETE FROM relay_jobs WHERE account_id=$1 OR credit_id IN (
+      SELECT id FROM relay_job_credits WHERE account_id=$1 OR payment_id IN (${paymentIds}))`, [accountId]);
+    await tx.query(`DELETE FROM relay_job_credits WHERE account_id=$1 OR payment_id IN (${paymentIds})`, [accountId]);
+    await tx.query(`DELETE FROM relay_pairings WHERE account_id=$1 OR entitlement_id IN (${entitlementIds})`, [accountId]);
+    await tx.query(`DELETE FROM relay_devices WHERE account_id=$1 OR entitlement_id IN (${entitlementIds})`, [accountId]);
+    await tx.query(`DELETE FROM relay_deliverables WHERE account_id=$1 OR entitlement_id IN (${entitlementIds})`, [accountId]);
+    await tx.query(`DELETE FROM relay_entitlements WHERE account_id=$1 OR payment_id IN (${paymentIds})`, [accountId]);
     await tx.query(`DELETE FROM relay_payments WHERE intent_id IN (
       SELECT id FROM relay_intents WHERE account_id=$1)`, [accountId]);
     await tx.query('DELETE FROM relay_intents WHERE account_id=$1', [accountId]);

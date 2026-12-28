@@ -81,3 +81,50 @@ test('dev preview seeds a local account and signs in without Pi', async t => {
   assert.equal(stalePurchases.status, 200);
   assert.equal((await stalePurchases.json()).credits.length, 3);
 });
+
+test('dev preview resets dependent purchase rows on repeated prepare', async t => {
+  const db = await openEmbeddedCommerceDatabase(':memory:');
+  t.after(() => db.close());
+  const config = commerceConfig({
+    HANDOFF_PI_AUTH_ENABLED: '0',
+    HANDOFF_PI_CHECKOUT_ENABLED: '0',
+    HANDOFF_PI_NETWORK: 'Pi Testnet',
+    HANDOFF_PI_SANDBOX: '1',
+  });
+  const preview = createDevPreview({ database: db, config });
+  const first = await preview.prepare();
+  const accountId = first.accountId;
+  const now = Date.now();
+
+  await db.query(`INSERT INTO relay_entitlements(id,account_id,payment_id,agent,network,starts_at,expires_at)
+    VALUES('preview-entitlement',$1,'preview-payment-follow-up','follow-up-desk','Pi Testnet',$2,$3)`,
+  [accountId, now, now + 86_400_000]);
+  await db.query(`INSERT INTO relay_pairings(id,account_id,entitlement_id,code_hash,expires_at,used_at,created_at)
+    VALUES('preview-pairing',$1,'preview-entitlement','hash', $2, NULL, $3)`, [accountId, now, now]);
+  await db.query(`INSERT INTO relay_devices(id,account_id,entitlement_id,public_key,name,revoked_at,created_at,last_seen_at)
+    VALUES('preview-device',$1,'preview-entitlement','public-key','Preview device',NULL,$2,$2)`, [accountId, now]);
+  await db.query(`INSERT INTO relay_deliverables(id,account_id,entitlement_id,agent,source,version,request,content,quality,delivery_ms,created_at)
+    VALUES('preview-deliverable',$1,'preview-entitlement','follow-up-desk','preview',1,'','content','good',10,$2)`, [accountId, now]);
+  await db.query(`INSERT INTO relay_jobs(id,account_id,credit_id,agent,name,content,state,idempotency_key,report,error_code,created_at,started_at,finished_at,expires_at)
+    VALUES('preview-job',$1,'preview-credit-follow-up','follow-up-desk','Preview job','content','completed','key','report',NULL,$2,$2,$2,$3)`,
+  [accountId, now, now + 86_400_000]);
+  await db.query(`INSERT INTO relay_job_drafts(id,job_id,account_id,input_name,item_id,item_label,source_row,body,meta,state,created_at)
+    VALUES('preview-draft','preview-job',$1,'input.csv','item','Label',1,'body','{}','pending',$2)`, [accountId, now]);
+  await db.query(`INSERT INTO relay_job_exports(id,job_id,account_id,content,created_at)
+    VALUES('preview-export','preview-job',$1,'export',$2)`, [accountId, now]);
+
+  const second = await preview.prepare();
+  assert.deepEqual({ hires: second.hires, credits: second.credits, pending: second.pending }, {
+    hires: 3, credits: 3, pending: 1,
+  });
+  for (const table of [
+    'relay_jobs', 'relay_job_drafts', 'relay_job_exports', 'relay_payments',
+    'relay_entitlements', 'relay_pairings', 'relay_devices', 'relay_deliverables',
+  ]) {
+    const expected = table === 'relay_payments' ? 3 : 0;
+    const count = Number((await db.query(`SELECT count(*) AS count FROM ${table}`)).rows[0].count);
+    assert.equal(count, expected, table);
+  }
+  assert.equal(Number((await db.query('SELECT count(*) AS count FROM relay_job_credits')).rows[0].count), 3);
+  assert.equal(Number((await db.query('SELECT count(*) AS count FROM relay_intents')).rows[0].count), 4);
+});
