@@ -105,7 +105,7 @@ export default function AuthPage() {
           {desktopSignIn && (
             <>
               <DesktopQrLogin onApproved={handleDesktopApproved} />
-              <p className="auth-divider">or continue in Pi Browser on this device</p>
+              <p className="auth-divider">or continue if you opened Handoff in the Pi browser</p>
             </>
           )}
           <button
