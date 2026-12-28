@@ -708,10 +708,32 @@ async function checkAuth(url, label) {
         root.scrollWidth === root.clientWidth;
     }), `${label}: the mobile auth page stacks the strips around the sign-in control`);
 
+    const authConfigUrl = new URL('/api/commerce/config', url).href;
     const authSessionUrl = new URL('/api/commerce/session', url).href;
     verify(await page.$eval('.auth-feedback', node => node.textContent === '') &&
-      !requests.some(value => new URL(value).pathname.startsWith('/api/') && value !== authSessionUrl),
-      `${label}: opening the auth page makes only the optional session lookup`);
+      requests.every(value => {
+        const path = new URL(value).pathname;
+        return !path.startsWith('/api/') ||
+          value === authSessionUrl || value === authConfigUrl;
+      }),
+      `${label}: opening the auth page makes only the optional session and config lookups`);
+  } finally { await context.close(); }
+}
+
+async function checkDesktopAuth(url, label) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    const desktopUrl = new URL('/auth/desktop/', url);
+    trackErrors(page, desktopUrl.href);
+    await page.setViewport({width:390,height:844});
+    await page.goto(desktopUrl.href,{waitUntil:'networkidle0'});
+    verify(await page.title() === 'Approve PC Sign In - Handoff' &&
+      await page.$eval('#desktop-approval-title', node => node.textContent === 'This sign-in link is not valid'),
+    `${label}: the desktop approval route explains an invalid link`);
+    verify(await page.$eval('.auth-desktop-panel a.auth-button', link =>
+      link.getAttribute('href') === '/' && link.textContent.includes('Open Handoff')),
+    `${label}: the desktop approval route offers a way back to Handoff`);
   } finally { await context.close(); }
 }
 
@@ -723,6 +745,7 @@ try {
   await checkTransactions(base, 'local');
   await checkAskGrid(base, 'local');
   await checkAuth(base, 'local');
+  await checkDesktopAuth(base, 'local');
   await checkSample(base, 'local');
 
   const staticApp = express();
@@ -774,6 +797,7 @@ try {
     await checkTransactions(previewBase, 'catalogue');
     await checkAskGrid(previewBase, 'catalogue');
     await checkAuth(previewBase, 'catalogue');
+    await checkDesktopAuth(previewBase, 'catalogue');
     await checkSample(previewBase, 'catalogue');
     for (const path of ['/api/workspace','/workspace/','/data/handoff.db','/server/store.js','/frontend/app/page.tsx','/.env','/.handoff-csp.json']) {
       const response = await fetch(previewBase + path);

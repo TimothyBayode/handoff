@@ -5,6 +5,7 @@ import App, { pageForPath, pageTitle } from './App'
 export const previewPagePaths = [
   '/agents/',
   '/auth/',
+  '/auth/desktop/',
   '/hires/',
   '/hires/detail/',
   '/sample/',

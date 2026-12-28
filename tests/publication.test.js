@@ -23,8 +23,11 @@ test('Vercel uses the static frontend export and generated deployment configurat
     route.src === '^/transactions/(?!detail/?$)[A-Za-z0-9_-]+/?$' && route.dest === '/transactions/detail/index.html'));
   assert.ok(deploymentConfig([], ['/ask/']).routes.some(route =>
     route.src === '^/ask/?$' && route.dest === '/ask/index.html'));
+  assert.ok(deploymentConfig([], ['/auth/desktop/']).routes.some(route =>
+    route.src === '^/auth/desktop/?$' && route.dest === '/auth/desktop/index.html'));
   const entryServer = await readFile(new URL('../frontend/src/entry-server.tsx', import.meta.url), 'utf8');
   assert.match(entryServer, /'\/ask\/'/);
+  assert.match(entryServer, /'\/auth\/desktop\/'/);
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   assert.match(csp, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com\/embed\/;/);

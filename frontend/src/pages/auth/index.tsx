@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { agentAvatarUrl } from '../../agent-avatar'
+import DesktopQrLogin from '../../components/desktop-qr-login'
 import { navigate } from '../../navigate'
 import { fetchCommerceConfig, fetchCommerceSession, signInMessage, signInWithPi } from '../../pi-auth'
 
@@ -23,13 +24,26 @@ const scrollerAvatars = scrollerSeeds.map(agentAvatarUrl)
 export default function AuthPage() {
   const [feedback, setFeedback] = useState('')
   const [pending, setPending] = useState(false)
+  const [desktopSignIn, setDesktopSignIn] = useState(false)
+  const handleDesktopApproved = useCallback(() => navigate('/agents/'), [])
 
   // A confirmed session never needs the sign-in screen again.
   useEffect(() => {
     const controller = new AbortController()
     void fetchCommerceSession(controller.signal)
-      .then(account => {
-        if (account && !controller.signal.aborted) navigate('/agents/')
+      .then(async account => {
+        if (controller.signal.aborted) return
+        if (account) {
+          navigate('/agents/')
+          return
+        }
+        try {
+          const config = await fetchCommerceConfig(controller.signal)
+          if (controller.signal.aborted) return
+          setDesktopSignIn(config.authEnabled && config.databaseReady)
+        } catch {
+          // The Pi button reports configuration problems if the visitor continues there.
+        }
       })
       .catch(() => {
         // A failed lookup leaves the sign-in control in place.
@@ -87,7 +101,13 @@ export default function AuthPage() {
           <a href="/privacy/">Privacy Policy</a>
         </p>
 
-        <div className="auth-wallets">
+        <div className={`auth-wallets${desktopSignIn ? ' has-desktop-login' : ''}`}>
+          {desktopSignIn && (
+            <>
+              <DesktopQrLogin onApproved={handleDesktopApproved} />
+              <p className="auth-divider">or continue in Pi Browser on this device</p>
+            </>
+          )}
           <button
             className="auth-button"
             type="button"

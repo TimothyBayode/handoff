@@ -47,6 +47,9 @@ const SDK_URL = 'https://sdk.minepi.com/pi-sdk.js';
 const CONFIG_URL = '/api/commerce/config';
 const SESSION_URL = '/api/commerce/session';
 const SIGN_IN_URL = '/api/commerce/auth/pi';
+const DESKTOP_START_URL = '/api/commerce/auth/desktop/start';
+const DESKTOP_STATUS_URL = '/api/commerce/auth/desktop/status';
+const DESKTOP_APPROVE_URL = '/api/commerce/auth/desktop/approve';
 const LOGOUT_URL = '/api/commerce/logout';
 const SESSION_TOKEN_KEY = 'handoff.commerce.session';
 const CSRF_TOKEN_KEY = 'handoff.commerce.csrf';
@@ -330,6 +333,112 @@ export async function signInWithPi(
   return session;
 }
 
+export type DesktopLoginStart = {
+  code: string;
+  pollToken: string;
+  expiresAt: number;
+  approvalUrl: string;
+};
+
+export type DesktopLoginPoll =
+  | { state: 'pending' }
+  | { state: 'expired' }
+  | { state: 'approved'; account: CommerceAccount };
+
+/** Starts a single-use desktop sign-in request and returns the URL to draw as a QR code. */
+export async function startDesktopLogin(signal?: AbortSignal): Promise<DesktopLoginStart> {
+  const result = await readJson(await fetch(DESKTOP_START_URL, {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: '{}',
+  }));
+  if (
+    typeof result?.code !== 'string' ||
+    !/^[a-f0-9]{36}$/.test(result.code) ||
+    typeof result?.pollToken !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(result.pollToken) ||
+    typeof result?.approvalUrl !== 'string' ||
+    !result.approvalUrl ||
+    typeof result?.expiresAt !== 'number'
+  ) {
+    throw commerceError('Handoff could not start a QR sign-in. Try again.', 'DESKTOP_LOGIN_INVALID');
+  }
+  return {
+    code: result.code,
+    pollToken: result.pollToken,
+    expiresAt: result.expiresAt,
+    approvalUrl: result.approvalUrl,
+  };
+}
+
+/**
+ * Polls the PC sign-in request. An approved response is confirmed as a normal
+ * session before the account state is updated, matching Pi Browser sign-in.
+ */
+export async function pollDesktopLogin(
+  pollToken: string,
+  signal?: AbortSignal,
+): Promise<DesktopLoginPoll> {
+  const result = await readJson(await fetch(DESKTOP_STATUS_URL, {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ pollToken }),
+  }));
+  if (result?.state === 'pending') return { state: 'pending' };
+  if (result?.state === 'expired') return { state: 'expired' };
+  if (result?.state !== 'approved') {
+    throw commerceError('Handoff returned an unexpected sign-in response.', 'DESKTOP_LOGIN_INVALID');
+  }
+  const account = readCommerceAccount(result.account);
+  if (!account || typeof result.token !== 'string' || !result.token || typeof result.csrf !== 'string' || !result.csrf) {
+    throw commerceError('Handoff returned an incomplete sign-in response.', 'DESKTOP_LOGIN_INVALID');
+  }
+  writeSessionToken(result.token);
+  writeCsrfToken(result.csrf);
+  let session: CommerceAccount | null;
+  try {
+    session = await fetchCommerceSession(signal);
+  } catch {
+    clearStoredSession();
+    throw commerceError('Handoff could not confirm your session.', 'SESSION_NOT_CONFIRMED');
+  }
+  if (!session || session.id !== account.id) {
+    clearStoredSession();
+    throw commerceError('Handoff could not confirm your session.', 'SESSION_NOT_CONFIRMED');
+  }
+  applyAccountState(session);
+  return { state: 'approved', account: session };
+}
+
+function clearStoredSession() {
+  writeSessionToken(null);
+  writeCsrfToken(null);
+}
+
+/** Approves the QR request from a signed-in phone session. */
+export async function approveDesktopLogin(code: string): Promise<void> {
+  const csrf = readCsrfToken();
+  if (!csrf) {
+    throw commerceError('Reload and sign in again before approving this PC sign-in.', 'CSRF_DENIED');
+  }
+  const token = readSessionToken();
+  await readJson(await fetch(DESKTOP_APPROVE_URL, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Handoff-CSRF': csrf,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ code }),
+  }));
+}
+
 /**
  * Ends the server session and forgets the local token. The server expires the
  * HttpOnly cookie, which is the piece this page cannot clear on its own.
@@ -367,6 +476,34 @@ export async function logoutCommerce(): Promise<void> {
   }
   writeSessionToken(null);
   applyAccountState(null);
+}
+
+export function desktopLoginMessage(error: unknown): string {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === 'DESKTOP_LOGIN_INVALID') {
+    return 'This PC sign-in link is invalid or expired. Refresh the QR code on your computer and scan again.';
+  }
+  if (code === 'DESKTOP_LOGIN_NOT_FOUND' || code === 'DESKTOP_LOGIN_EXPIRED') {
+    return 'This PC sign-in request expired or was already used. Refresh the QR code on your computer.';
+  }
+  if (code === 'SESSION_REQUIRED' || code === 'CSRF_DENIED') {
+    return 'Sign in with Pi on this phone again, then approve the PC sign-in.';
+  }
+  if (code === 'SESSION_NOT_CONFIRMED') {
+    return 'Handoff could not confirm the sign-in on this computer. Refresh the QR code and try again.';
+  }
+  if (code === 'AUTH_DISABLED') return 'Pi sign-in is not configured for this deployment.';
+  if (code === 'RATE_LIMITED') return 'Too many sign-in attempts. Wait ten minutes, then try again.';
+  if (code === 'SERVICE_UNAVAILABLE') {
+    return 'Handoff could not reach its account service. Try again shortly.';
+  }
+  if (code === 'HOST_DENIED' || code === 'ORIGIN_DENIED') {
+    return 'This address cannot start a PC sign-in. Open Handoff from its public URL.';
+  }
+  if (code === 'BAD_BODY' || code === 'JSON_REQUIRED' || code === 'ORIGIN_REQUIRED') {
+    return 'Reload this page and scan the latest QR code from your computer.';
+  }
+  return 'Sign-in did not finish. Refresh the QR code and try again.';
 }
 
 export function signInMessage(error: unknown): string {
