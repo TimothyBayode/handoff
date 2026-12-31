@@ -66,7 +66,7 @@ export default function PrivacyPage() {
       <section id="contact">
         <h2>Contact</h2>
         <p>
-          <a href="mailto:kuskomanass@gmail.com">kuskomanass@gmail.com</a>
+          <a href="mailto:hello@timothybayode.xyz">hello@timothybayode.xyz</a>
         </p>
       </section>
     </main>

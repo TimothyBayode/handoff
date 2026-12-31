@@ -8,7 +8,7 @@ import { usePopover } from './use-popover'
 
 const links = [
   { label: 'Setting', href: '/settings/', icon: Settings },
-  { label: 'Help & Support', href: '/privacy/#contact', icon: LifeBuoy },
+  { label: 'Help & Support', href: '/privacy-policy/#contact', icon: LifeBuoy },
 ]
 
 export default function ProfileMenu({ account }: { account: CommerceAccount }) {

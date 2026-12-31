@@ -1,30 +1,16 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import {
-  ArrowUpRight, Check, ChevronUp, ClipboardCheck, Clock3, FileText, LayoutGrid, ListChecks,
-  LockKeyhole, Menu, Minus,
+  Check, ClipboardCheck, Clock3, FileText, LayoutGrid, ListChecks,
+  LockKeyhole, Minus,
 } from 'lucide-react'
 import {
   BriefArtwork, CatalogueArtwork, ChartArtwork, HeroArtwork,
   MatchArtwork, StatusArtwork, WaveformArtwork,
 } from './landing/artwork'
 import { useCommerceAccount } from '../pi-auth'
-import { navigate } from '../navigate'
-
-// Keep the signed-in dashboard click inside this document so Pi Browser keeps the session.
-function openDashboard(event: MouseEvent<HTMLAnchorElement>) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return
-  }
-  event.preventDefault()
-  navigate('/agents/')
-}
+import BackToTopButton from '../components/back-to-top-button'
+import LandingHeader, { openDashboard } from '../components/landing-header'
+import SiteFooter from '../components/site-footer'
 
 const features = [
   {
@@ -97,132 +83,13 @@ function SectionHeading({ id, children, description }: {
   )
 }
 
-function getCurrentYear() {
-  return String(new Date().getFullYear())
-}
-
-function FooterAttribution() {
-  const [year, setYear] = useState(() => {
-    // Start with the exported year so hydration agrees with the static page.
-    return typeof document === 'undefined'
-      ? getCurrentYear()
-      : document.querySelector('.landing-footer-legal time')?.textContent ?? getCurrentYear()
-  })
-  useEffect(() => { setYear(getCurrentYear()) }, [])
-
-  return (
-    <div className="landing-footer-legal">Handoff ©️ <time dateTime={year}>{year}</time></div>
-  )
-}
-
-function BackToTopButton() {
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
-    function updateVisibility() {
-      const { scrollHeight, clientHeight } = document.documentElement
-      const scrollableHeight = scrollHeight - clientHeight
-      setVisible(scrollableHeight > 0 && window.scrollY >= scrollableHeight / 3)
-    }
-
-    const resizeObserver = new ResizeObserver(updateVisibility)
-    resizeObserver.observe(document.body)
-    window.addEventListener('scroll', updateVisibility, { passive: true })
-    window.addEventListener('resize', updateVisibility)
-    updateVisibility()
-
-    return () => {
-      resizeObserver.disconnect()
-      window.removeEventListener('scroll', updateVisibility)
-      window.removeEventListener('resize', updateVisibility)
-    }
-  }, [])
-
-  function scrollToTop() {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document.querySelector<HTMLElement>('.landing-wordmark--header')?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
-  }
-
-  return (
-    <button className="landing-back-to-top" type="button" aria-label="Back to top" disabled={!visible} onClick={scrollToTop}>
-      <ChevronUp size={24} strokeWidth={3} aria-hidden="true" />
-    </button>
-  )
-}
-
-function LandingHeader({ signedIn }: { signedIn: boolean }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const header = useRef<HTMLElement>(null)
-  const menuToggle = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    const bar = header.current
-    const landing = bar?.parentElement
-    if (!bar || !landing) return
-
-    const updateAnchorOffset = () => {
-      const inset = Number.parseFloat(getComputedStyle(bar).insetBlockStart) || 0
-      landing.style.setProperty('--landing-anchor-offset', `${inset + bar.offsetHeight + 12}px`)
-    }
-
-    const observer = new ResizeObserver(updateAnchorOffset)
-    observer.observe(bar)
-    updateAnchorOffset()
-
-    return () => {
-      observer.disconnect()
-      landing.style.removeProperty('--landing-anchor-offset')
-    }
-  }, [])
-
-  return (
-    <header ref={header} className="landing-bar" onKeyDown={event => {
-      if (event.key !== 'Escape' || !menuOpen) return
-      event.preventDefault()
-      setMenuOpen(false)
-      menuToggle.current?.focus({ preventScroll: true })
-    }}>
-      <a className="landing-wordmark landing-wordmark--header" href="/" aria-label="Handoff home">
-        <img className="landing-wordmark-mark" src="/favicon.jpg" alt="" width={30} height={30} />
-        <span>Handoff</span>
-      </a>
-      <button
-        ref={menuToggle}
-        className="landing-menu-toggle"
-        type="button"
-        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-        aria-expanded={menuOpen}
-        aria-controls="landing-header-menu"
-        onClick={() => setMenuOpen(open => !open)}
-      >
-        <Menu size={24} aria-hidden="true" />
-      </button>
-      <div className="landing-header-menu" id="landing-header-menu">
-        <div className="landing-header-menu-content">
-          <nav className="landing-nav" aria-label="Landing navigation">
-            <a href="#how-it-works">How it works</a>
-            <a href="#">Showcase</a>
-            <a href="#">Enterprise</a>
-            <a href="#">Resources</a>
-          </nav>
-          <a className="landing-button landing-button--amber" href={signedIn ? '/agents/' : '/auth/'}
-            onClick={signedIn ? openDashboard : undefined}>
-            {signedIn ? 'Open dashboard' : 'Get Started'}
-          </a>
-        </div>
-      </div>
-    </header>
-  )
-}
-
 export default function LandingPage() {
   // Signed-in visitors get the dashboard instead of a second sign-in prompt.
   const signedIn = Boolean(useCommerceAccount())
 
   return (
     <div className="landing">
-      <LandingHeader signedIn={signedIn} />
+      <LandingHeader />
 
       <main>
         <section className="landing-hero" aria-labelledby="landing-title">
@@ -320,26 +187,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <div className="landing-container">
-          <div className="landing-footer-top">
-            <a className="landing-wordmark" href="/" aria-label="Handoff home">Handoff</a>
-          </div>
-          <div className="landing-footer-links">
-            <div className="landing-footer-contact">
-              <strong>Reach out to us</strong>
-              <a href="/privacy/#contact"><span className="landing-accent-tile" aria-hidden="true"><ArrowUpRight /></span> Contact Handoff</a>
-            </div>
-            <nav aria-label="Footer navigation">
-              <div><strong>Features</strong><a href="#features">Overview</a><a href="#benefits">Benefits</a></div>
-              <div><strong>Explore</strong><a href="/agents/">Agents</a><a href="/hires/">My Hires</a><a href="/sample/">Compare bots</a></div>
-              <div><strong>Help</strong><a href="/auth/">Sign in</a><a href="/privacy/">Privacy</a></div>
-            </nav>
-          </div>
-          <div className="landing-footer-watermark" aria-hidden="true">Handoff</div>
-          <FooterAttribution />
-        </div>
-      </footer>
+      <SiteFooter />
       <BackToTopButton />
     </div>
   )

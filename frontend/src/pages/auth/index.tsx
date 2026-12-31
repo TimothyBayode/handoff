@@ -97,8 +97,8 @@ export default function AuthPage() {
         <h1 id="auth-title">Sign In to Continue</h1>
         <p className="auth-agreement">
           By connecting your Pi profile, you agree to our<br className="auth-agreement-break" />{' '}
-          <a href="/privacy/#hosted-bots">Terms of Service</a> and our{' '}
-          <a href="/privacy/">Privacy Policy</a>
+          <a href="/terms-of-use/">Terms of Use</a> and our{' '}
+          <a href="/privacy-policy/">Privacy Policy</a>
         </p>
 
         <div className={`auth-wallets${desktopSignIn ? ' has-desktop-login' : ''}`}>

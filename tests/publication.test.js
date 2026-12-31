@@ -25,9 +25,15 @@ test('Vercel uses the static frontend export and generated deployment configurat
     route.src === '^/ask/?$' && route.dest === '/ask/index.html'));
   assert.ok(deploymentConfig([], ['/auth/desktop/']).routes.some(route =>
     route.src === '^/auth/desktop/?$' && route.dest === '/auth/desktop/index.html'));
+  assert.ok(deploymentConfig([], ['/privacy-policy/', '/terms-of-use/']).routes.some(route =>
+    route.src === '^/privacy-policy/?$' && route.dest === '/privacy-policy/index.html'));
+  assert.ok(deploymentConfig([], ['/privacy-policy/', '/terms-of-use/']).routes.some(route =>
+    route.src === '^/terms-of-use/?$' && route.dest === '/terms-of-use/index.html'));
   const entryServer = await readFile(new URL('../frontend/src/entry-server.tsx', import.meta.url), 'utf8');
   assert.match(entryServer, /'\/ask\/'/);
   assert.match(entryServer, /'\/auth\/desktop\/'/);
+  assert.match(entryServer, /'\/privacy-policy\/'/);
+  assert.match(entryServer, /'\/terms-of-use\/'/);
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   assert.match(csp, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com\/embed\/;/);
@@ -79,6 +85,27 @@ test('frontend uses Vite, React, TypeScript, and Tailwind without a global reset
   assert.doesNotMatch(marketplace, /https?:\/\//);
 });
 
+test('privacy policy and terms of use pages cover hosted data practices and footer links', async () => {
+  const footer = await readFile(new URL('../frontend/src/components/site-footer.tsx', import.meta.url), 'utf8');
+  assert.match(footer, /<strong>Help<\/strong>.*href="\/privacy-policy\/">Privacy Policy<\/a>.*href="\/terms-of-use\/">Terms of Use<\/a>/);
+  const header = await readFile(new URL('../frontend/src/components/landing-header.tsx', import.meta.url), 'utf8');
+  const landing = await readFile(new URL('../frontend/src/pages/landing.tsx', import.meta.url), 'utf8');
+  const layout = await readFile(new URL('../frontend/src/components/policy-layout.tsx', import.meta.url), 'utf8');
+  assert.match(header, /export default function LandingHeader/);
+  assert.match(landing, /<LandingHeader \/>/);
+  assert.match(layout, /<LandingHeader \/>/);
+  assert.doesNotMatch(layout, /SiteHeader|topbar/);
+  const privacy = await readFile(new URL('../frontend/src/pages/privacy-policy.tsx', import.meta.url), 'utf8');
+  const terms = await readFile(new URL('../frontend/src/pages/terms-of-use.tsx', import.meta.url), 'utf8');
+  assert.match(privacy, /HANDOFF_JOB_RETENTION_DAYS/);
+  assert.match(privacy, /hosted AI provider/);
+  assert.match(privacy, /Pi wallet passphrase/);
+  assert.match(privacy, /never reads or receives your uploaded inputs or drafts/);
+  assert.match(privacy, /href="\/terms-of-use\/"/);
+  assert.match(terms, /one hosted job per credit/);
+  assert.match(terms, /href="\/privacy-policy\/"/);
+});
+
 test('frontend source, assets and runtime versions match their recorded baseline', async () => {
   const reference = JSON.parse(await readFile(new URL('./fixtures/frontend-ui.json', import.meta.url), 'utf8'));
   const files = {
@@ -87,6 +114,8 @@ test('frontend source, assets and runtime versions match their recorded baseline
     landing: 'src/pages/landing.tsx',
     landingStyles: 'src/pages/landing/styles.css',
     privacy: 'src/pages/privacy.tsx',
+    privacyPolicy: 'src/pages/privacy-policy.tsx',
+    termsOfUse: 'src/pages/terms-of-use.tsx',
     notFound: 'src/pages/not-found.tsx',
     auth: 'src/pages/auth/index.tsx',
     authStyles: 'src/pages/auth/styles.css',

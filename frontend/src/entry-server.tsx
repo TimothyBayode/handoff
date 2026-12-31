@@ -8,6 +8,8 @@ export const previewPagePaths = [
   '/auth/desktop/',
   '/hires/',
   '/hires/detail/',
+  '/privacy-policy/',
+  '/terms-of-use/',
   '/sample/',
   '/activity/',
   '/activity/detail/',

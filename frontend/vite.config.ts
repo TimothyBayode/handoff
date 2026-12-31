@@ -20,7 +20,7 @@ function prerenderedPages(): Plugin {
           try {
             const pathname = new URL(req.url || '/', 'http://localhost')
               .pathname
-            if (['/privacy', '/profile', '/settings'].includes(pathname)) {
+            if (['/privacy', '/profile', '/settings', '/privacy-policy', '/terms-of-use'].includes(pathname)) {
               res.statusCode = 308
               res.setHeader('Location', `${pathname}/`)
               res.end()

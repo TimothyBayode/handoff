@@ -9,6 +9,8 @@ import TransactionsPage from './pages/TransactionsPage'
 import TransactionDetailPage from './pages/TransactionDetailPage'
 import AskGridPage from './pages/AskGridPage'
 import PrivacyPage from './pages/privacy'
+import PrivacyPolicyPage from './pages/privacy-policy'
+import TermsOfUsePage from './pages/terms-of-use'
 import SamplePage from './pages/SamplePage'
 import AuthPage from './pages/auth/index'
 import DesktopAuthPage from './pages/auth/desktop'
@@ -34,6 +36,10 @@ export function pageForPath(pathname: string) {
     return 'ask-grid'
   if (['/privacy', '/privacy/', '/privacy/index.html'].includes(pathname))
     return 'privacy'
+  if (['/privacy-policy', '/privacy-policy/', '/privacy-policy/index.html'].includes(pathname))
+    return 'privacy-policy'
+  if (['/terms-of-use', '/terms-of-use/', '/terms-of-use/index.html'].includes(pathname))
+    return 'terms-of-use'
   if (['/sample', '/sample/', '/sample/index.html'].includes(pathname))
     return 'sample'
   if (['/auth/desktop', '/auth/desktop/', '/auth/desktop/index.html'].includes(pathname))
@@ -52,6 +58,8 @@ export function pageTitle(page: ReturnType<typeof pageForPath>) {
   if (page === 'hires') return 'My Hires - Handoff'
   if (page === 'hire-detail') return 'Hire Details - Handoff'
   if (page === 'sample') return 'Sample Brief - Handoff'
+  if (page === 'privacy-policy') return 'Privacy Policy - Handoff'
+  if (page === 'terms-of-use') return 'Terms of Use - Handoff'
   if (page === 'activity') return 'Activity - Handoff'
   if (page === 'activity-detail') return 'Activity Details - Handoff'
   if (page === 'transactions') return 'Transactions - Handoff'
@@ -89,6 +97,10 @@ export default function App({ pathname }: { pathname: string }) {
       return <AskGridPage />
     case 'privacy':
       return <PrivacyPage />
+    case 'privacy-policy':
+      return <PrivacyPolicyPage />
+    case 'terms-of-use':
+      return <TermsOfUsePage />
     case 'sample':
       return <SamplePage />
     case 'auth':

@@ -673,8 +673,8 @@ async function checkAuth(url, label) {
       return Math.abs(panel.top + panel.height / 2 - innerHeight / 2) <= 1;
     }), `${label}: the sign-in content is centred on the page vertically`);
     verify(await page.$eval('.auth-agreement', node => node.textContent.startsWith('By connecting your Pi profile, you agree to our')) &&
-      await page.$eval('.auth-agreement a[href="/privacy/#hosted-bots"]', link => link.textContent === 'Terms of Service') &&
-      await page.$eval('.auth-agreement a[href="/privacy/"]', link => link.textContent === 'Privacy Policy') &&
+      await page.$eval('.auth-agreement a[href="/terms-of-use/"]', link => link.textContent === 'Terms of Use') &&
+      await page.$eval('.auth-agreement a[href="/privacy-policy/"]', link => link.textContent === 'Privacy Policy') &&
       (await page.$$('.auth-exit')).length === 0,
     `${label}: the agreement names the Pi profile and the Exit control is gone`);
     verify(await page.evaluate(() =>
